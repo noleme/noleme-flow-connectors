@@ -14,9 +14,7 @@
 
     <modules>
         <module>archive</module>
-        <module>aws</module>
         <module>commons</module>
-        <module>http</module>
         <module>kafka</module>
         <module>tablesaw</module>
     </modules>
