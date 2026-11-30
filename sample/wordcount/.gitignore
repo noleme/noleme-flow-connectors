@@ -1,6 +1,0 @@
-**DS_Store
-.gitignore~
-/target
-*.iml
-/data/*
-!/data/text.txt
