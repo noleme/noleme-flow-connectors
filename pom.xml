@@ -4,7 +4,7 @@
 
     <groupId>com.noleme</groupId>
     <artifactId>noleme-flow-connect-parent</artifactId>
-    <version>0.8.3</version>
+    <version>0.9.0</version>
 
     <name>Noleme Flow Connectors</name>
     <description>Library providing utilities for building noleme-flow based ETLs</description>
@@ -56,19 +56,20 @@
 
     <properties>
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
-        <maven.compiler.release>11</maven.compiler.release>
-        <noleme-flow.version>0.18</noleme-flow.version>
-        <noleme-vault.version>0.19</noleme-vault.version>
-        <noleme-commons.version>0.17.1</noleme-commons.version>
-        <noleme-json.version>0.10</noleme-json.version>
-        <slf4j.version>1.7.36</slf4j.version>
-        <junit.version>5.10.0</junit.version>
-        <maven-surefire.version>3.3.1</maven-surefire.version>
-        <maven-source.version>3.3.0</maven-source.version>
+        <maven.compiler.release>25</maven.compiler.release>
+        <noleme-flow.version>0.19.0</noleme-flow.version>
+        <aws.version>2.61.6</aws.version>
+        <jackson.version>2.23.1</jackson.version>
+        <kafka.version>4.4.0</kafka.version>
+        <slf4j.version>2.0.20</slf4j.version>
+        <junit.version>5.11.4</junit.version>
+        <maven-surefire.version>3.6.1</maven-surefire.version>
+        <maven-source.version>3.3.1</maven-source.version>
         <maven-release.version>3.0.1</maven-release.version>
-        <maven-javadoc.version>3.4.1</maven-javadoc.version>
+        <maven-jar.version>3.5.1</maven-jar.version>
+        <maven-javadoc.version>3.11.2</maven-javadoc.version>
         <maven-gpg.version>3.1.0</maven-gpg.version>
-        <maven-compiler.version>3.13.0</maven-compiler.version>
+        <maven-compiler.version>3.15.0</maven-compiler.version>
     </properties>
 
     <dependencies>
@@ -110,6 +111,18 @@
                 <groupId>org.apache.maven.plugins</groupId>
                 <artifactId>maven-surefire-plugin</artifactId>
                 <version>${maven-surefire.version}</version>
+            </plugin>
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-jar-plugin</artifactId>
+                <version>${maven-jar.version}</version>
+                <configuration>
+                    <archive>
+                        <manifestEntries>
+                            <Automatic-Module-Name>${module.name}</Automatic-Module-Name>
+                        </manifestEntries>
+                    </archive>
+                </configuration>
             </plugin>
             <plugin>
                 <groupId>org.apache.maven.plugins</groupId>
