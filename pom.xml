@@ -36,14 +36,14 @@
     </developers>
 
     <issueManagement>
-        <system>GitLab</system>
-        <url>https://gitlab.com/noleme/noleme-flow-connectors/issues</url>
+        <system>GitHub</system>
+        <url>https://github.com/noleme/noleme-flow-connectors/issues</url>
     </issueManagement>
 
     <licenses>
         <license>
             <name>MIT License</name>
-            <url>https://gitlab.com/noleme/noleme-flow-connectors/blob/master/LICENSE</url>
+            <url>https://github.com/noleme/noleme-flow-connectors/blob/master/LICENSE</url>
             <distribution>repo</distribution>
         </license>
     </licenses>
@@ -68,7 +68,8 @@
         <maven-release.version>3.0.1</maven-release.version>
         <maven-jar.version>3.5.1</maven-jar.version>
         <maven-javadoc.version>3.11.2</maven-javadoc.version>
-        <maven-gpg.version>3.1.0</maven-gpg.version>
+        <maven-gpg.version>3.2.7</maven-gpg.version>
+        <central-publishing.version>0.10.0</central-publishing.version>
         <maven-compiler.version>3.15.0</maven-compiler.version>
     </properties>
 
@@ -181,27 +182,17 @@
                 </executions>
             </plugin>
             <plugin>
-                <groupId>org.sonatype.plugins</groupId>
-                <artifactId>nexus-staging-maven-plugin</artifactId>
-                <version>1.7.0</version>
+                <groupId>org.sonatype.central</groupId>
+                <artifactId>central-publishing-maven-plugin</artifactId>
+                <version>${central-publishing.version}</version>
                 <extensions>true</extensions>
                 <configuration>
-                    <serverId>ossrh</serverId>
-                    <nexusUrl>https://oss.sonatype.org/</nexusUrl>
-                    <autoReleaseAfterClose>true</autoReleaseAfterClose>
+                    <publishingServerId>central</publishingServerId>
+                    <tokenAuth>true</tokenAuth>
+                    <autoPublish>true</autoPublish>
+                    <waitUntil>published</waitUntil>
                 </configuration>
             </plugin>
         </plugins>
     </build>
-
-    <distributionManagement>
-        <snapshotRepository>
-            <id>ossrh</id>
-            <url>https://oss.sonatype.org/content/repositories/snapshots</url>
-        </snapshotRepository>
-        <repository>
-            <id>ossrh</id>
-            <url>https://oss.sonatype.org/service/local/staging/deploy/maven2</url>
-        </repository>
-    </distributionManagement>
 </project>
