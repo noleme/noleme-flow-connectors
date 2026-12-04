@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 http://maven.apache.org/xsd/maven-4.0.0.xsd">
+    <modelVersion>4.0.0</modelVersion>
+
+    <name>Noleme Flow Connectors: Test Support</name>
+
+    <parent>
+        <groupId>com.noleme</groupId>
+        <artifactId>noleme-flow-connect-parent</artifactId>
+        <version>0.9.0</version>
+    </parent>
+
+    <artifactId>noleme-flow-connect-test-support</artifactId>
+    <packaging>jar</packaging>
+
+    <!-- What the tests of the other modules share: it isn't published -->
+    <properties>
+        <module.name>com.noleme.flow.connect.support</module.name>
+        <skipPublishing>true</skipPublishing>
+    </properties>
+
+    <dependencies>
+        <!-- Optional: a module brings the client that it is about, and the others do without -->
+        <dependency>
+            <groupId>software.amazon.awssdk</groupId>
+            <artifactId>s3</artifactId>
+            <version>${aws.version}</version>
+            <optional>true</optional>
+        </dependency>
+
+        <dependency>
+            <groupId>org.apache.kafka</groupId>
+            <artifactId>kafka-clients</artifactId>
+            <version>${kafka.version}</version>
+            <optional>true</optional>
+        </dependency>
+    </dependencies>
+</project>
