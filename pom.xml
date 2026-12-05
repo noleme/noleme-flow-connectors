@@ -13,6 +13,7 @@
     <packaging>pom</packaging>
 
     <modules>
+        <module>commons</module>
         <module>test-support</module>
     </modules>
 
