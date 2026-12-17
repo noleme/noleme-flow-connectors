@@ -17,6 +17,7 @@
         <module>jdbc</module>
         <module>kafka</module>
         <module>s3</module>
+        <module>tablesaw</module>
         <module>test-support</module>
     </modules>
 
