@@ -1,139 +1,125 @@
 # Noleme Flow Connectors
 
-[![Maven Build](https://github.com/noleme/noleme-flow-connectors/actions/workflows/maven-build.yml/badge.svg?branch=master)](https://github.com/noleme/noleme-flow-connectors/actions/workflows/maven.yml)
-[![Maven Central Repository](https://maven-badges.herokuapp.com/maven-central/com.noleme/noleme-flow-connect-parent/badge.svg)](https://maven-badges.herokuapp.com/maven-central/com.noleme/noleme-flow-connect-parent)
+[![Maven Build](https://github.com/noleme/noleme-flow-connectors/actions/workflows/maven-build.yml/badge.svg?branch=master)](https://github.com/noleme/noleme-flow-connectors/actions/workflows/maven-build.yml)
+[![Maven Central Version](https://img.shields.io/maven-central/v/com.noleme/noleme-flow-connect-parent)](https://central.sonatype.com/artifact/com.noleme/noleme-flow-connect-parent)
 ![GitHub](https://img.shields.io/github/license/noleme/noleme-flow-connectors)
 [![FOSSA Status](https://app.fossa.com/api/projects/git%2Bgithub.com%2Fnoleme%2Fnoleme-flow-connectors.svg?type=shield)](https://app.fossa.com/projects/git%2Bgithub.com%2Fnoleme%2Fnoleme-flow-connectors?ref=badge_shield)
 
-This library provides utilities for building `noleme-flow` based ETLs.
-
-Implementations found in this package shouldn't be tied to any specific Noleme project.
+This library provides ready-made steps for building [`noleme-flow`](https://github.com/noleme/noleme-flow) based ETLs: files, JSON, HTTP, S3, Kafka, SQL databases, tables and archives.
 
 _Note: This library is considered as "in beta" and as such significant API changes may occur without prior warning._
 
 ## I. Installation
 
-_TODO_
+The library requires Java 25+ and `noleme-flow` 0.19+.
+Each connector is a library of its own, in order to use one, add the following in your `pom.xml`:
+
+```xml
+<dependency>
+    <groupId>com.noleme</groupId>
+    <artifactId>noleme-flow-connect-commons</artifactId>
+    <version>0.9.0</version>
+</dependency>
+```
+
+If you need to stay on an older JDK, the `0.8.x` versions work with Java 11 and `noleme-flow` 0.18.
 
 ## II. Notes on Structure and Design
 
-This repository is made up of several `noleme-flow-connect` libraries helping with situations ranging from accessing files on AWS all the way to dataframe library integrations, or even kafka consumer/producer features. 
+| library | what it is for |
+|---|---|
+| [`noleme-flow-connect-commons`](doc/02-commons.md) | files, JSON and other formats, text, gzip, HTTP, `Generator` implementations |
+| [`noleme-flow-connect-s3`](doc/03-s3.md) | the objects of Amazon S3, and of compatible stores |
+| [`noleme-flow-connect-kafka`](doc/04-kafka.md) | reading topics as streams, and sending records |
+| [`noleme-flow-connect-jdbc`](doc/05-jdbc.md) | querying and writing SQL databases |
+| [`noleme-flow-connect-tablesaw`](doc/06-tablesaw.md) | tables, with [Tablesaw](https://github.com/jtablesaw/tablesaw) |
+| [`noleme-flow-connect-dflib`](doc/10-dflib.md) | tables, with [DFLib](https://dflib.org) |
+| [`noleme-flow-connect-archive`](doc/07-archive.md) | the files of a tar or a zip |
 
-The `noleme-flow-connect` libraries stand at various maturity levels, many are still experimental, some have been used in production, most can be largely improved upon and changes to how their API work or the implementations behind them are to be expected ; although for the more mature ones we do our best to not wreak havoc without due cause.
+Each of them has two layers:
 
-| Library  | Maturity | Activity | Description |
-| ------------- | ------------- | ------------- | ------------- |
-| `noleme-flow-connect-etl` | Exp. | Medium | Experimental. The most ambitious one, and a bit of an outlier: its goal is to focus on enabling better reusability and composition of Flow fragments |
-| `noleme-flow-connect-archive` | Medium | Low | Transformers for manipulating file archives |
-| `noleme-flow-connect-aws` | Low | Low | Transformers for manipulating files on AWS ; maturity is high enough for it to be functional, but API design needs an overhaul |
-| `noleme-flow-connect-bitey-dataframe` | Exp. | Low | Experimental. Transformers for manipulating Bitey Dataframes, along with a `noleme-vault` module for managing mapping configuration |
-| `noleme-flow-connect-commons` | Medium | Medium | Transformers for all common use-cases such as collection-based `Generator` implementations, filesystem extractors and basic JSON/YML transformers |
-| `noleme-flow-connect-http` | Medium | Low | Transformers for manipulating basic HTTP sources, relies on `java.net.http.HttpClient` |
-| `noleme-flow-connect-jsoup` | Exp. | Low | Experimental. Transformers for extracting data from documents, leveraging the JSoup library |
-| `noleme-flow-connect-kafka` | Exp. | High | Experimental. Transformers for interacting with Kafka both as an input (consumers) and output (producers), along with a `noleme-vault` module for configuration |
-| `noleme-flow-connect-tablesaw` | Medium | Medium | Transformers for manipulating Tablesaw Dataframes, along with a `noleme-vault` module for managing mapping configuration |
-| `noleme-flow-connect-text` | Exp. | Low | Experimental. Transformers for manipulating text and perform (at the moment) very basic tokenization operations |
+* steps, which do one thing each and are combined by your flow
+* slices, small assemblies of these steps for what many flows need and is easy to get wrong
 
-_TODO_
+More details on this in the [first section](doc/01-principles.md) of the documentation.
 
 ## III. Usage
 
-Note that sample "toy" programs are also provided: `sample-wordcount` [here](./sample/wordcount).
+Most of the syntax actually comes from `noleme-flow`, it could be a good idea to start by having a look at it [there](https://github.com/noleme/noleme-flow).
 
-We'll also write down a basic example of ETL pipeline leveraging some features found in these libraries, we won't touch on the `ETL` classes, these are covered in the sample project.
-
-Most of the syntax is actually from `noleme-flow`, it could be a good idea to start by having a look at it [there](https://github.com/noleme/noleme-flow).
-
-Let us start by imagining we have a tiny CSV dataset like this:
+Let us say we have a CSV with the orders of a shop:
 
 ```csv
-key,value,metadata
-0,234,interesting
-1,139,not_interesting
-3,982,interesting
+id,customer,amount
+1,ada,1500
+2,bob,200
+3,ada,2000
 ```
 
-Here is what a pipeline for manipulating this could look like:
+Below is a flow that reads it, computes the total for each customer, and writes them to another file:
 
 ```java
-var flow = Flow
-    .from(new FileStreamer(), "path/to/my.csv") //We open an inpustream from the CSV file
-    .pipe(new TablesawCSVParser()) //We interpret it as CSV and transform it into a tablesaw dataframe
-    .pipe(Tablesaw::print) // We print the dataframe to stdout
-;
-
-Flow.runAsPipeline(flow);
+static Recipient<Path> report(Path orders, Path totals)
+{
+    return Flow.from(() -> orders)
+        .open(Files::newInputStream)
+        .pipe(FlowTablesaw.readCsv(Map.of("amount", LONG))) // the other columns are strings
+        .pipe(table -> table.summarize("amount", sum).by("customer"))
+        .pipe(sums -> Table.create(
+            sums.column("customer"),
+            sums.doubleColumn("Sum [amount]").asLongColumn().setName("total") // Tablesaw's sums are doubles
+        ))
+        .pipe(sums -> sums.sortDescendingOn("total"))
+        .pipe(FlowTablesaw.writeCsv())
+        .join(Flow.from(() -> totals), FlowFile.write())
+        .collect()
+    ;
+}
 ```
 
-Running the above should display the following, granted a logger configured for printing `INFO` level information:
-
-```log
-[main] INFO com.noleme.flow.connect.commons.transformer.filesystem.FileStreamer - Initializing stream from filesystem at data/my.csv
-[main] INFO com.noleme.flow.connect.tablesaw.transformer.TablesawCSVParser - Extracting CSV data into dataframe...
-[main] INFO com.noleme.flow.connect.tablesaw.transformer.TablesawCSVParser - Extracted 3 lines into dataframe.
-
- index  |  key  |  value  |     metadata      |
------------------------------------------------
-     0  |    0  |    234  |      interesting  |
-     1  |    1  |    139  |  not_interesting  |
-     2  |    3  |    982  |      interesting  |
-(row_count=3)
-```
-
-Note that it added an `index` column, we can remove it by specifying a `TableProperties` object with `setAddRowIndex(false)`.
-Let's also add a filter, and a persistence operation:
+We can run it like any other flow:
 
 ```java
-var tableProperties = new TableProperties().setAddRowIndex(false);
-
-var flow = Flow
-    .from(new FileStreamer(), "path/to/my.csv")
-    .pipe(new TablesawCSVParser(tableProperties))
-    .pipe(Criterion.whereIsEqualTo("metadata", "interesting")) //We use a helper query feature, note that there are many other ways to do that, notably using the tablesaw API
-    .sink(new TablesawCSVWrite("path/to/my-filtered.csv")) //We dump the dataframe as CSV into another file
-;
-
-Flow.runAsPipeline(flow);
+var totals = report(Path.of("orders.csv"), Path.of("totals.csv"));
+Flow.createPipeline(totals).run();
 ```
 
-Upon running, the above should produce a CSV file like this one:
+After which `totals.csv` contains:
 
 ```csv
-key,value,metadata
-0,234,interesting
-3,982,interesting
+customer,total
+ada,3500
+bob,200
 ```
 
-Will wrap-up this very simple example by replacing the source by one loading the file from AWS:
+Replacing the first and the last step is all it takes for reading from S3 or from an API instead, or for writing to a database.
 
-```java
-var tableProperties = new TableProperties().setAddRowIndex(false);
+All the examples of the documentation can be found in the [`samples`](samples/src/main/java/com/noleme/flow/connect/samples) module, where they are run by tests.
 
-var flow = Flow
-    .from(new AmazonS3Streamer(s3, "my-bucket"), "my.csv") // Given a properly configured AmazonS3 instance
-    .pipe(new TablesawCSVParser(tableProperties))
-    .pipe(Criterion.whereIsEqualTo("metadata", "interesting"))
-    .sink(new TablesawCSVWrite("path/to/my-filtered.csv")) // We still write the output to the filesystem
-;
+## IV. Documentation
 
-Flow.runAsPipeline(flow);
-``` 
+* [Principles](doc/01-principles.md)
+  * [Opening, Streaming, Joining](doc/01-principles.md#opening-streaming-joining)
+  * [How Much an Item Should Hold](doc/01-principles.md#how-much-an-item-should-hold)
+  * [Slices](doc/01-principles.md#slices)
+  * [When Something Fails](doc/01-principles.md#when-something-fails)
+* [Files, JSON, Text & HTTP](doc/02-commons.md)
+* [S3](doc/03-s3.md)
+* [Kafka](doc/04-kafka.md)
+* [SQL Databases](doc/05-jdbc.md)
+* [Tables with Tablesaw](doc/06-tablesaw.md)
+* [Archives](doc/07-archive.md)
+* [Combining Connectors](doc/08-combining.md)
+* [Migrating from 0.8](doc/09-from-0.8.md)
+* [Tables with DFLib](doc/10-dflib.md)
 
-As the reader can guess, the general idea is to define the execution plan (general structure and type transitions) separately from the choice of implementation used for performing the transformations.
-For instance, here, we would likely make the `Extractor` and `Loader` swappable, while retaining the interpretation as a CSV and subsequent filtering.
-Some situations may call for entire little pipelines with remote extracting, unzipping, streaming, etc.
-The goal was to make it possible to focus on the core logic and retain control over how the pipeline interacts with the outside world.
-
-_TODO_
-
-## IV. Dev Installation
+## V. Dev Installation
 
 This project will require you to have the following:
 
-* Java 11+
+* Java 25+
 * Git (versioning)
-* Maven (dependency resolving, publishing and packaging) 
-
+* Maven (dependency resolving, publishing and packaging)
 
 ## License
 [![FOSSA Status](https://app.fossa.com/api/projects/git%2Bgithub.com%2Fnoleme%2Fnoleme-flow-connectors.svg?type=large)](https://app.fossa.com/projects/git%2Bgithub.com%2Fnoleme%2Fnoleme-flow-connectors?ref=badge_large)

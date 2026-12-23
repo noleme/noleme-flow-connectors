@@ -1,0 +1,302 @@
+# Kafka
+
+`noleme-flow-connect-kafka` reads Kafka topics as streams, and sends records.
+It makes sure that a record is only committed once your flow is done with it, that records come in the order of their times, and that several instances of a flow can share the work.
+
+```xml
+<dependency>
+    <groupId>com.noleme</groupId>
+    <artifactId>noleme-flow-connect-kafka</artifactId>
+    <version>0.9.0</version>
+</dependency>
+```
+
+## Steps
+
+| step | from → to | |
+|---|---|---|
+| `FlowKafka.connect(settings, idleAfter)` | `Extractor<KafkaReader>` | the reader of a run, to be opened by it |
+| `FlowKafka.share(settings, idleAfter, topics...)` | `Extractor<KafkaReader>` | same, for several instances that [share the work](#several-instances) |
+| `FlowKafka.read(topic)` | `KafkaReader → Generator<ConsumerRecord>` | endless |
+| `FlowKafka.readAvailable(topic)` | `KafkaReader → Generator<ConsumerRecord>` | stops once there is nothing more to read |
+| `FlowKafka.time()` | `ConsumerRecord → Instant` | for `timed` |
+| `FlowKafka.key()` | `ConsumerRecord → Object` | for `setMaxParallelism(n, key)`, which keeps records with the same key in order |
+| `FlowKafka.send(producer)` | `Loader<ProducerRecord>` | waits until the brokers have the record |
+| `FlowKafka.sendAll(producer)` | `Loader<Collection<ProducerRecord>>` | waits once for all of them, a lot faster |
+| `FlowKafka.refuse(producer, topic)` | `Loader<DeadLetter<ConsumerRecord>>` | sends what a step fails on to another topic |
+
+Records are made of bytes in both directions, decoding them is up to a step of your flow.
+That way, a record that can't be decoded is an item that fails, instead of a stream that does.
+
+## Reading a Topic
+
+First, a reader:
+
+```java
+static Extractor<KafkaReader> connect()
+{
+    return FlowKafka.connect(Map.of(
+        "bootstrap.servers", "localhost:9092",
+        "group.id", "totals"
+    ), Duration.ofSeconds(15)); // how long the others wait for a partition that has nothing: ZERO without joins nor windows
+}
+```
+
+The settings are those of the Kafka client. A `group.id` is required, as this is what a run uses to know where the previous one stopped.
+
+> 💡 `idleAfter` is how long a partition can have nothing new before the others go on without it, see [the order of records](#the-order-of-records). If you neither use joins nor windows, `Duration.ZERO` is what you want.
+
+From there, a flow opens the reader and streams a topic:
+
+```java
+static Node topicToTopic(Extractor<KafkaReader> kafka, Producer<byte[], byte[]> producer)
+{
+    return Flow.open(kafka).stream(FlowKafka.read("orders")).setMaxParallelism(64, FlowKafka.key()) // in order for a customer
+        .pipe(ConsumerRecord::value)
+        .pipe(FlowJson.parseBytes(Order.class))
+        .interruptIf(order -> order.amount() < 1_000)
+        .pipe(order -> new ProducerRecord<>("large-orders", bytes(order.customer()), bytes(order.id())))
+        .sink(FlowKafka.send(producer)) // an order is committed once this is done
+    ;
+}
+```
+
+A few things to know about it:
+
+* a record is committed once its item is done, whatever the parallelism
+* if the run stops, the next one reads again what wasn't done: records are handled at least once, so writes should bear being done twice
+* all the topics of a run share a single consumer, and are committed together
+* a new partition is found within 10 seconds, and read from its start
+
+`readAvailable` is for a job that is started from time to time, and stops once it has read everything:
+
+```java
+static Recipient<Path> everyNight(Extractor<KafkaReader> kafka, Path target)
+{
+    var file = Flow.open(() -> new PendingFile(target));
+
+    /* It stops once there is nothing more to read, and the next run goes on from there */
+    var written = Flow.open(kafka).stream(FlowKafka.readAvailable("orders"))
+        .pipe(ConsumerRecord::value)
+        .join(file, (order, out) -> out.appendLine(order))
+        .accumulate(Collection::size)
+    ;
+    return file.waitFor(written).pipe(PendingFile::commit).collect();
+}
+```
+
+Avro, or any other format, is a matter of using its library in a step:
+
+```java
+static Node avro(Extractor<KafkaReader> kafka, Schema schema, Loader<GenericRecord> save)
+{
+    return Flow.open(kafka).stream(FlowKafka.read("measures")).setMaxParallelism(16)
+        .pipe(ConsumerRecord::value)
+        /* Avro itself: a reader isn't thread-safe, so each item has its own */
+        .pipe(value -> new GenericDatumReader<GenericRecord>(schema).read(null, DecoderFactory.get().binaryDecoder(value, null)))
+        .sink(save)
+    ;
+}
+```
+
+## Records That Can't Be Read
+
+By default, a record that can't be decoded fails the run, and the next run fails on it again.
+The usual way out is to send these to a topic of their own:
+
+```java
+static Node refusedRecords(Extractor<KafkaReader> kafka, Producer<byte[], byte[]> producer, Loader<Order> save)
+{
+    var parse = FlowJson.parseBytes(Order.class);
+
+    return Flow.open(kafka).stream(FlowKafka.read("orders")).setMaxParallelism(64)
+        /* A record that can't be read goes to another topic, and the stream goes on */
+        .pipe(record -> parse.transform(record.value())).nonFatal(FlowKafka.refuse(producer, "orders-refused"))
+        .sink(save) // a failure here isn't about the record: it stops the run, and nothing is lost
+    ;
+}
+```
+
+They are sent as they came, along with a `refused-because` header.
+
+## Sending
+
+`send` waits for the brokers, and fails if they refuse the record.
+One after the other, that is around 150 records per second: either raise `setMaxParallelism`, or send them in batches.
+
+```java
+static Node fileToTopic(Path orders, Producer<byte[], byte[]> producer)
+{
+    var lines = FlowText.lines();
+
+    return Flow.from(() -> orders)
+        .open(Files::newInputStream)
+        .stream(in -> BatchGenerator.of(lines.transform(in), 1_000))
+        .pipe(batch -> batch.stream().map(line -> new ProducerRecord<byte[], byte[]>("orders", bytes(line))).toList())
+        .sink(FlowKafka.sendAll(producer))
+    ;
+}
+```
+
+If one of a batch is refused the step fails, but the others may have been sent.
+
+## Time and Joins
+
+Kafka records have a time, which is all that [windows](https://github.com/noleme/noleme-flow/blob/master/doc/09-time-and-windows.md) need.
+Totals per minute look like this:
+
+```java
+record Total(Instant minute, String customer, long amount) {}
+
+static Node totalsPerMinute(Extractor<KafkaReader> kafka, Producer<byte[], byte[]> producer)
+{
+    return Flow.open(kafka).stream(FlowKafka.read("orders"))
+        .timed(FlowKafka.time(), Watermarks.bounded(Duration.ofSeconds(10)).idleAfter(Duration.ofMinutes(1)))
+        .pipe(ConsumerRecord::value)
+        .pipe(FlowJson.parseBytes(Order.class))
+        .accumulate(Window.tumbling(Duration.ofMinutes(1)), (minute, orders) -> CommonsSamples.totals(orders).entrySet().stream()
+            .map(total -> new Total(minute, total.getKey(), total.getValue()))
+            .map(total -> new ProducerRecord<>("totals", bytes(total.customer() + "@" + minute), bytes("" + total.amount())))
+            .toList()
+        )
+        .sink(FlowKafka.sendAll(producer)) // the minute's orders are committed once this is done
+    ;
+}
+```
+
+> 🚨 If the flow stops and starts again, a minute can come a second time with only some of its orders. The first result is the complete one, so this is the one to keep.
+
+Joining two topics is where things usually get complicated.
+Here, orders wait for their payment for up to ten minutes:
+
+```java
+record Payment(String order, long amount) {}
+
+record Paid(Order order, Payment payment) {}
+
+static <T> Slice<FlowOut<KafkaReader>, FlowOut<T>> topic(String name, Class<T> type)
+{
+    return Slice.of(name, kafka -> kafka.stream(FlowKafka.read(name)).setMaxParallelism(16)
+        .timed(FlowKafka.time(), Watermarks.bounded(Duration.ofSeconds(10)).idleAfter(Duration.ofMinutes(1)))
+        .pipe(ConsumerRecord::value)
+        .pipe(FlowJson.parseBytes(type))
+    );
+}
+```
+
+```java
+static Node paidOrders(Extractor<KafkaReader> kafka, Producer<byte[], byte[]> producer)
+{
+    var reader = Flow.open(kafka); // one consumer for both topics, and one commit
+    var orders = reader.pipe(topic("orders", Order.class));
+    var payments = reader.pipe(topic("payments", Payment.class));
+
+    return orders
+        .join(Window.after(Duration.ofMinutes(10), payments).on(Order::id, Payment::order), Paid::new)
+        .interruptIf(paid -> paid.payment().amount() < paid.order().amount())
+        .pipe(paid -> new ProducerRecord<>("paid-orders", bytes(paid.order().customer()), bytes(paid.order().id())))
+        .sink(FlowKafka.send(producer))
+    ;
+}
+```
+
+A join can also look for the last value known at the time of an item, e.g. the discount of a customer:
+
+```java
+record Price(String customer, double discount) {}
+
+static Node discounted(Extractor<KafkaReader> kafka, Producer<byte[], byte[]> producer)
+{
+    var reader = Flow.open(kafka);
+    var orders = reader.pipe(topic("orders", Order.class));
+    var prices = reader.pipe(topic("prices", Price.class));
+
+    return orders
+        /* The customer's last price at the time of the order, if there is one */
+        .join(Window.before(Duration.ofDays(1), prices).latest().on(Order::customer, Price::customer), (order, price) ->
+            order.amount() * (1 - price.map(Price::discount).orElse(0.0))
+        )
+        .pipe(amount -> new ProducerRecord<byte[], byte[]>("discounted", bytes("" + amount)))
+        .sink(FlowKafka.send(producer))
+    ;
+}
+```
+
+### The Order of Records
+
+Kafka only orders records inside of a partition.
+When a topic has several of them, the reader merges them by time: the oldest record always goes first.
+Without this, reading a backlog would bring a partition days ahead of another one, and joins would miss most of their matches.
+
+A partition with nothing to read holds the others back until the brokers confirm that it is at its end.
+But a partition whose producer is late, or whose broker is being replaced, looks just the same: `idleAfter` is how long to wait for it.
+
+* for joins, set it to the longest hiccup you want to bear, and the `idleAfter` of the stream's `Watermarks` to more than that
+* it delays the records of a topic whose partitions aren't all busy by as much
+
+> 🚨 A record that is more than a minute ahead of the ones around it is taken for the mistake of a clock, and doesn't hold its partition back. Your flow still has to leave it out before `timed`, or it will make the others late.
+
+## Several Instances
+
+With `connect`, a run reads every partition of its topics.
+Two runs of the same flow would both read everything, and overwrite each other's commits.
+
+`share` makes several instances of a flow share the partitions instead, and nothing else changes in the flow:
+
+```java
+static Extractor<KafkaReader> share()
+{
+    return FlowKafka.share(Map.of(
+        "bootstrap.servers", "localhost:9092",
+        "group.id", "totals"
+    ), Duration.ofSeconds(15), "orders", "payments"); // the topics that they share
+}
+```
+
+When an instance comes or goes, the others finish what they have in progress, commit it, and go on with the partitions they have been given.
+Some records are handled twice around that time.
+
+There are a few constraints:
+
+* topics that are joined need the same number of partitions, and the same keys
+* an instance only sees its own partitions: totals need the partition as a part of their key
+* a shared topic can't be joined with one that every instance reads whole, except for its last value with `Window.soFar`
+* it is for flows that go on, `readAvailable` can't be used with it
+
+## Slices
+
+| slice | from → to | |
+|---|---|---|
+| `ReadTopic(records, parse, watermarks, maxParallelism)` | `KafkaReader → T` | the values of a topic with the time of their record, ready for windows |
+
+Along with [`WriteWindows`](/doc/02-commons.md#slices), it turns an endless topic into an object per hour:
+
+```java
+static Node topicToBucket(Extractor<KafkaReader> kafka, S3Client s3)
+{
+    var lateness = Watermarks.bounded(Duration.ofMinutes(1)).idleAfter(Duration.ofMinutes(5));
+
+    return Flow.open(kafka)
+        .pipe(new ReadTopic<>(FlowKafka.read("orders"), FlowJson.parseBytes(Order.class), lateness, 16))
+        .pipe(new WriteWindows<>(
+            Duration.ofHours(1),
+            orders -> FlowGzip.compress().transform(FlowJson.write().transform(orders)),
+            hour -> new S3Location("orders", hour + ".json.gz"),
+            FlowS3.writeIfAbsent(s3)
+        ))
+    ;
+}
+```
+
+## What Can Go Wrong
+
+| | |
+|---|---|
+| no broker answers when the flow starts | the run fails after 60 seconds |
+| a record can't be decoded | the run fails, and so does the next one, unless the record is [put aside](#records-that-cant-be-read) |
+| a later step fails | the run fails, and the next one reads again what wasn't done |
+| the brokers refuse a record, or don't answer | `send` fails after the client's own retries, 2 minutes by default |
+| a broker goes away while reading | the topics that have a partition on it wait for another broker to take over, for up to a minute, then go on without that partition and log it |
+| a commit fails for a passing reason | it is sent again ; only the last one, as the run ends, makes it fail |
+| the process is killed | records that were done but not committed yet are done twice |
+| a topic has nothing new for a week | nothing: brokers forget what a group has committed after a while, so the reader sends it again every hour |
