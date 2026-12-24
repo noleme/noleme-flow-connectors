@@ -1,6 +1,7 @@
 **DS_Store
 .gitignore~
 /target
+.flattened-pom.xml
 *.iml
 src/test/java/Throwaway*
 release.properties
