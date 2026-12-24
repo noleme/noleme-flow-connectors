@@ -9,7 +9,7 @@
     <parent>
         <groupId>com.noleme</groupId>
         <artifactId>noleme-flow-connect-parent</artifactId>
-        <version>0.9.0</version>
+        <version>${revision}</version>
     </parent>
 
     <artifactId>noleme-flow-connect-dflib</artifactId>
