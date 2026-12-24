@@ -18,6 +18,7 @@
         <module>dflib</module>
         <module>jdbc</module>
         <module>kafka</module>
+        <module>resilience4j</module>
         <module>s3</module>
         <module>samples</module>
         <module>tablesaw</module>
@@ -72,6 +73,7 @@
         <aws.version>2.61.6</aws.version>
         <jackson.version>2.23.1</jackson.version>
         <kafka.version>4.4.0</kafka.version>
+        <resilience4j.version>2.4.0</resilience4j.version>
         <slf4j.version>2.0.20</slf4j.version>
         <junit.version>6.1.3</junit.version>
         <maven-surefire.version>3.7.0</maven-surefire.version>
