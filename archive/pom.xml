@@ -9,21 +9,34 @@
     <parent>
         <groupId>com.noleme</groupId>
         <artifactId>noleme-flow-connect-parent</artifactId>
-        <version>0.8.3</version>
+        <version>0.9.0</version>
     </parent>
 
     <artifactId>noleme-flow-connect-archive</artifactId>
     <packaging>jar</packaging>
 
     <properties>
-        <compress.version>1.26.2</compress.version>
+        <module.name>com.noleme.flow.connect.archive</module.name>
     </properties>
 
     <dependencies>
         <dependency>
+            <groupId>com.noleme</groupId>
+            <artifactId>noleme-flow-connect-commons</artifactId>
+            <version>${project.version}</version>
+        </dependency>
+
+        <dependency>
             <groupId>org.apache.commons</groupId>
             <artifactId>commons-compress</artifactId>
-            <version>${compress.version}</version>
+            <version>1.28.0</version>
+        </dependency>
+
+        <dependency>
+            <groupId>com.noleme</groupId>
+            <artifactId>noleme-flow-connect-test-support</artifactId>
+            <version>${project.version}</version>
+            <scope>test</scope>
         </dependency>
     </dependencies>
 </project>

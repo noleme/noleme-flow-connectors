@@ -1,0 +1,229 @@
+# SQL Databases
+
+`noleme-flow-connect-jdbc` streams the rows of a query, looks up values, and writes collections in a transaction.
+It has no dependency of its own, the driver and the connection pool are yours to pick.
+
+```xml
+<dependency>
+    <groupId>com.noleme</groupId>
+    <artifactId>noleme-flow-connect-jdbc</artifactId>
+    <version>0.9.0</version>
+</dependency>
+```
+
+## Steps
+
+| step | from → to | |
+|---|---|---|
+| `FlowJdbc.query(sql)`, `query(sql, parameters)` | `Connection → ResultSet` | |
+| `FlowJdbc.rows(row)` | `ResultSet → Generator<O>` | rows are read as they are needed |
+| `FlowJdbc.lookup(database, sql, binding, row)` | `I → List<O>` | a query per item, for a few rows |
+| `FlowJdbc.writeAll(database, sql, binding)` | `Loader<Collection<I>>` | a transaction for the whole collection |
+
+What a row becomes is a lambda, there is no mapping by name.
+The examples below use this one:
+
+```java
+static Order order(ResultSet row) throws SQLException
+{
+    return new Order(row.getString("id"), row.getString("customer"), row.getLong("amount"), Instant.parse(row.getString("at")));
+}
+```
+
+## Reading
+
+A connection is opened, then a query, and the rows are streamed out of it:
+
+```java
+static Recipient<Long> streamRows(DataSource database)
+{
+    return Flow.open(database::getConnection)
+        .open(FlowJdbc.query("select * from orders order by id"))
+        .stream(FlowJdbc.rows(JdbcSamples::order)).setMaxParallelism(8) // rows are read as they are needed
+        .pipe(Order::amount)
+        .accumulate(amounts -> amounts.stream().mapToLong(Long::longValue).sum())
+        .collect()
+    ;
+}
+```
+
+`query` turns auto-commit off and sets a fetch size of 1,000 rows.
+Without both, PostgreSQL's driver loads every row in memory before giving the first one.
+
+> 🚨 As a result, a statement that changes rows shouldn't be given to `query`: nothing would commit it.
+
+A query can have parameters:
+
+```java
+static Recipient<Path> export(DataSource database, String customer, Path target)
+{
+    var file = Flow.open(() -> new PendingFile(target));
+
+    var written = Flow.open(database::getConnection)
+        .open(FlowJdbc.query("select * from orders where customer = ?", query -> query.setString(1, customer)))
+        .stream(FlowJdbc.rows(JdbcSamples::order))
+        .pipe(FlowJson.write())
+        .join(file, (order, out) -> out.appendLine(order))
+        .accumulate(Collection::size)
+    ;
+    return file.waitFor(written).pipe(PendingFile::commit).collect();
+}
+```
+
+A value can also be looked up for each item, typically for adding something to it:
+
+```java
+record Named(Order order, List<String> names) {}
+
+static Recipient<Collection<Named>> enrich(Path orders, DataSource database)
+{
+    var each = Flow.from(() -> orders)
+        .open(Files::newInputStream)
+        .stream(FlowJson.values(Order.class)).setMaxParallelism(8) // no more than the pool has connections
+    ;
+    var names = each.pipe(FlowJdbc.lookup(
+        database,
+        "select name from customers where id = ?",
+        (query, order) -> query.setString(1, order.customer()),
+        row -> row.getString("name")
+    ));
+    return each
+        .join(names, Named::new)
+        .accumulate()
+        .collect()
+    ;
+}
+```
+
+> 💡 Each lookup takes a connection, keep `setMaxParallelism` below the size of your pool.
+
+## Writing
+
+`writeAll` takes a collection, so what goes in a transaction is up to the flow.
+Here, 500 rows at a time:
+
+```java
+private static final String SAVE = "insert into orders (id, customer, amount, at) values (?, ?, ?, ?) on conflict (id) do update set amount = excluded.amount";
+
+private static final FlowJdbc.Binding<Order> ORDER = (statement, order) -> {
+    statement.setString(1, order.id());
+    statement.setString(2, order.customer());
+    statement.setLong(3, order.amount());
+    statement.setString(4, order.at().toString());
+};
+```
+
+```java
+static Node load(Path orders, DataSource database)
+{
+    var lines = FlowText.lines();
+
+    return Flow.from(() -> orders)
+        .open(Files::newInputStream)
+        .stream(in -> BatchGenerator.of(lines.transform(in), 500))
+        .pipe(batch -> batch.stream().map(String::getBytes).toList())
+        .pipe(Flow.aggregate(FlowJson.parseBytes(Order.class))) // each value of the batch
+        .sink(FlowJdbc.writeAll(database, SAVE, ORDER)) // a transaction per batch
+    ;
+}
+```
+
+Batches that were written before a failure stay in the database, and the next run writes them again.
+This is why the SQL above says what to do with a row that exists already.
+
+Accumulating the stream first makes it a single transaction:
+
+```java
+static Node allOrNothing(Path orders, DataSource database)
+{
+    return Flow.from(() -> orders)
+        .open(Files::newInputStream)
+        .stream(FlowJson.values(Order.class)).setMaxParallelism(8)
+        .interruptIf(order -> order.amount() == 0)
+        .accumulate() // they are all held in memory, for a single transaction
+        .sink(FlowJdbc.writeAll(database, SAVE, ORDER))
+    ;
+}
+```
+
+Copying from a database to another one, starting from the last row that was copied:
+
+```java
+record Asked(Connection connection, String after) {}
+
+static Node copyNewRows(DataSource from, DataSource to)
+{
+    var last = Flow.from(() -> "").pipe(FlowJdbc.lookup(
+        to,
+        "select coalesce(max(id), '') as last from orders",
+        (_, _) -> {},
+        row -> row.getString("last")
+    ));
+    return Flow.open(from::getConnection)
+        .join(last, (connection, after) -> new Asked(connection, after.getFirst()))
+        .open(asked -> FlowJdbc.query("select * from orders where id > ? order by id", query -> query.setString(1, asked.after())).transform(asked.connection()))
+        .stream(rows -> BatchGenerator.of(FlowJdbc.rows(JdbcSamples::order).transform(rows), 500))
+        .sink(FlowJdbc.writeAll(to, SAVE, ORDER))
+    ;
+}
+```
+
+And with windows, totals for each hour:
+
+```java
+record Hourly(Instant hour, String customer, long amount) {}
+
+static Node hourlyTotals(DataSource database, FlowOut<Order> orders)
+{
+    return orders
+        .timed(Order::at, Watermarks.bounded(Duration.ofMinutes(5)))
+        .accumulate(Window.tumbling(Duration.ofHours(1)), (hour, inHour) -> {
+            var totals = new ArrayList<Hourly>();
+            CommonsSamples.totals(inHour).forEach((customer, amount) -> totals.add(new Hourly(hour, customer, amount)));
+            return totals;
+        })
+        /* The first result of an hour is the complete one: a run that starts again mustn't replace it */
+        .sink(FlowJdbc.writeAll(database, "insert into totals (hour, customer, amount) values (?, ?, ?) on conflict (hour, customer) do nothing", (statement, total) -> {
+            statement.setString(1, total.hour().toString());
+            statement.setString(2, total.customer());
+            statement.setLong(3, total.amount());
+        }))
+    ;
+}
+```
+
+## Slices
+
+| slice | from → to | |
+|---|---|---|
+| `QueryEach(database, sql, binding, row)` | `I → O` | a query per item, whose rows are streamed |
+
+It is the counterpart of `lookup` for queries which return a lot of rows.
+Here, each customer has their own file:
+
+```java
+static Recipient<Collection<Path>> filePerCustomer(DataSource database, List<String> customers, Path directory)
+{
+    var each = Flow.stream(() -> new IterableGenerator<>(customers)).setMaxParallelism(2); // two connections at once
+
+    return each
+        .pipe(new QueryEach<>(database, "select * from orders where customer = ?", (query, customer) -> query.setString(1, customer), JdbcSamples::order))
+        .pipe(FlowJson.write())
+        .pipe(new WriteLines(each.pipe(customer -> directory.resolve(customer + ".jsonl")))) // a stream in a stream: a file per customer
+        .accumulate()
+        .collect()
+    ;
+}
+```
+
+## What Can Go Wrong
+
+| | |
+|---|---|
+| a row is refused | the whole collection is rolled back, and the run fails |
+| the connection drops while rows are read | the run fails |
+| the connection drops while rows are written | the run fails, and the database rolls back |
+| the pool is empty | it depends on the pool, most of them wait for a while and then fail |
+| a run is interrupted while the database computes an answer | the parallel runtime stops right away, the pipeline one waits for the answer |
+
+> 💡 PostgreSQL is the one database we have tried this on, along with SQLite. For MySQL, the driver likely needs `useCursorFetch=true` in its URL to stream rows.

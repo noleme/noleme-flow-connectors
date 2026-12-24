@@ -1,35 +1,25 @@
 package com.noleme.flow.connect.commons.generator;
 
 import com.noleme.flow.actor.generator.Generator;
+import com.noleme.flow.actor.generator.Next;
 
 import java.util.Iterator;
 
 /**
- * @author Pierre Lecerf (plecerf@lumiomedical.com)
- * Created on 2020/12/02
+ * Streams the elements of a collection, or of anything iterable.
  */
-public class IterableGenerator<T> implements Generator<T>
+public final class IterableGenerator<T> implements Generator<T>
 {
     private final Iterator<T> iterator;
 
-    /**
-     *
-     * @param iterable
-     */
     public IterableGenerator(Iterable<T> iterable)
     {
         this.iterator = iterable.iterator();
     }
 
     @Override
-    public boolean hasNext()
+    public Next<T> next()
     {
-        return this.iterator.hasNext();
-    }
-
-    @Override
-    public T generate()
-    {
-        return this.iterator.hasNext() ? this.iterator.next() : null;
+        return this.iterator.hasNext() ? Next.item(this.iterator.next()) : Next.end();
     }
 }
