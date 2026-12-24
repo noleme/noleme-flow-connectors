@@ -18,6 +18,7 @@
         <module>dflib</module>
         <module>jdbc</module>
         <module>kafka</module>
+        <module>micrometer</module>
         <module>s3</module>
         <module>samples</module>
         <module>tablesaw</module>
