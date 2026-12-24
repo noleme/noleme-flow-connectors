@@ -9,7 +9,7 @@ There is a [similar library](/doc/06-tablesaw.md) for Tablesaw. Neither needs th
 <dependency>
     <groupId>com.noleme</groupId>
     <artifactId>noleme-flow-connect-dflib</artifactId>
-    <version>0.9.0</version>
+    <version>0.9</version>
 </dependency>
 ```
 

@@ -7,7 +7,7 @@ It only depends on [Jackson](https://github.com/FasterXML/jackson), the rest is 
 <dependency>
     <groupId>com.noleme</groupId>
     <artifactId>noleme-flow-connect-commons</artifactId>
-    <version>0.9.0</version>
+    <version>0.9</version>
 </dependency>
 ```
 
