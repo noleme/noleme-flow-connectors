@@ -139,14 +139,14 @@ static Node paidOrders(Extractor<KafkaReader> kafka, Loader<Paid> save)
         .stream(FlowKafka.read("payments")).setMaxParallelism(16).name("payments")
         .timed(FlowKafka.time(), lateness)
         .pipe(ConsumerRecord::value)
-        .pipe(FlowJson.parseBytes(Payment.class)).name("parse-payment")
+        .pipe(FlowJson.parseBytes(Payment.class))
     ;
     return reader
         .stream(FlowKafka.read("orders")).setMaxParallelism(16).name("orders") // its lag, and the orders that come late
         .timed(FlowKafka.time(), lateness)
         .pipe(ConsumerRecord::value)
-        .pipe(FlowJson.parseBytes(Order.class)).name("parse-order")
-        .join(Window.after(Duration.ofMinutes(10), payments).on(Order::id, Payment::order), Paid::new).name("paid") // what is unmatched
+        .pipe(FlowJson.parseBytes(Order.class))
+        .join(Window.after(Duration.ofMinutes(10), payments).on(Order::id, Payment::order), Paid::new).name("paid") // what is unmatched, or dropped
         .sink(save).name("save")
     ;
 }
@@ -157,8 +157,8 @@ It includes the lateness that `Watermarks` allows, 10 seconds here, and it shoul
 
 A few things to know about it:
 
-* it has no value (`NaN`) between runs, nor before the first item: alert on the absence of runs separately
-* a stream that has nothing new doesn't progress, so its lag grows, even if there is nothing to catch up with or if the stream is over while others go on
+* it has no value (`NaN`) between runs, before the first item, or once the stream is over: alert on the absence of runs separately
+* a stream that has nothing new doesn't progress, so its lag grows, even if there is nothing to catch up with
 * a stream that doesn't go through a window has none, even with `timed`
 
 ### Is Anything Lost?
@@ -169,9 +169,9 @@ A few things to know about it:
 |---|---|---|
 | `late` | the item came after its stream was past its time | the stream, `orders` or `payments` |
 | `unmatched` | it left its window without a match | the side of the join, `paid/key` for orders and `paid/other key` for payments |
-| `dropped` | another stream stopped before the item got what it waits for, e.g. `readAvailable` has read everything ; the next run gets it again | the step that gave the value held by the window, `parse-order` or `parse-payment`, or the step where the item waits |
+| `dropped` | another stream stopped before the item got what it waits for, e.g. `readAvailable` has read everything ; the next run gets it again | the side of the join, as for `unmatched`, or the step where the item waits |
 
-> 🚨 The last step before a window needs a name for `dropped` items to be counted.
+> 🚨 The join needs a name for its `unmatched` and `dropped` items to be counted.
 
 A run that fails or is interrupted doesn't count what it had in progress.
 

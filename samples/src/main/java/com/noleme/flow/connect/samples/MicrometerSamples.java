@@ -78,14 +78,14 @@ final class MicrometerSamples
             .stream(FlowKafka.read("payments")).setMaxParallelism(16).name("payments")
             .timed(FlowKafka.time(), lateness)
             .pipe(ConsumerRecord::value)
-            .pipe(FlowJson.parseBytes(Payment.class)).name("parse-payment")
+            .pipe(FlowJson.parseBytes(Payment.class))
         ;
         return reader
             .stream(FlowKafka.read("orders")).setMaxParallelism(16).name("orders") // its lag, and the orders that come late
             .timed(FlowKafka.time(), lateness)
             .pipe(ConsumerRecord::value)
-            .pipe(FlowJson.parseBytes(Order.class)).name("parse-order")
-            .join(Window.after(Duration.ofMinutes(10), payments).on(Order::id, Payment::order), Paid::new).name("paid") // what is unmatched
+            .pipe(FlowJson.parseBytes(Order.class))
+            .join(Window.after(Duration.ofMinutes(10), payments).on(Order::id, Payment::order), Paid::new).name("paid") // what is unmatched, or dropped
             .sink(save).name("save")
         ;
     }

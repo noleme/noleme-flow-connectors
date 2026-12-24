@@ -15,6 +15,8 @@ import com.noleme.flow.compiler.RunException;
 import com.noleme.flow.listener.FlowEvent;
 import com.noleme.flow.listener.FlowListener;
 import com.noleme.flow.listener.FlowRun;
+import com.noleme.flow.listener.FlowStep;
+import com.noleme.flow.listener.StepState;
 import com.noleme.flow.node.Node;
 import com.noleme.flow.slice.Slice;
 import io.micrometer.core.instrument.Counter;
@@ -39,6 +41,8 @@ import java.util.Collection;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
+import java.util.Set;
 import java.util.concurrent.Callable;
 import java.util.concurrent.ConcurrentLinkedQueue;
 import java.util.concurrent.CountDownLatch;
@@ -320,15 +324,15 @@ class FlowMetricsTest
         ), this.series("items.missed"));
     }
 
-    /* The payments stop, as when a process is told to: the orders that wait for them aren't done. The step that gave them is told */
+    /* The payments stop, as when a process is told to: the orders that wait for them aren't done */
     @ParameterizedTest @EnumSource
     void itemsDropped(Watched runtime) throws Exception
     {
-        var orders = seconds("orders", 1, 2, 3).pipe(at -> at).name("kept");
+        var orders = seconds("orders", 1, 2, 3);
         var payments = Flow.stream(() -> Next::<Instant>stop).name("payments").timed(at -> at, Watermarks.bounded(Duration.ZERO));
         runtime.create(this.metrics(), orders.join(Window.after(Duration.ofSeconds(10), payments).on(at -> at, at -> at), (order, _) -> order).name("paid")).run();
 
-        assertEquals(Map.of("items.missed reason=dropped step=kept", 3.0), this.series("items.missed"));
+        assertEquals(Map.of("items.missed reason=dropped step=paid/key", 3.0), this.series("items.missed"));
     }
 
     /* An order waits until the payments are past its time */
@@ -347,34 +351,39 @@ class FlowMetricsTest
         assertEquals(0, this.series().get("items state=waiting step=orders"));
     }
 
+    /* It has none before the first item, nor once the stream is over */
     @ParameterizedTest @EnumSource
     void lag(Watched runtime) throws Exception
     {
         this.clock.add(Duration.ofSeconds(100).minusMillis(this.clock.wallTime()));
         var metrics = this.metrics();
-        var started = new AtomicReference<Map<String, Double>>();
-        var ending = new AtomicReference<Map<String, Double>>();
+        var seen = new ConcurrentLinkedQueue<Double>();
         FlowListener listener = event -> {
-            if (event instanceof FlowEvent.RunEnded)
-                ending.set(this.series("lag"));
             metrics.on(event);
-            if (event instanceof FlowEvent.RunStarted)
-                started.set(this.series("lag"));
+            seen.add(this.series().get("lag step=orders"));
         };
-        /* Two lines for one name: the stream that is the furthest behind counts */
         var orders = seconds("orders", 7, 9);
-        var cards = Flow.stream(() -> items(List.of(Instant.ofEpochSecond(8)))).name("payments").timed(at -> at, Watermarks.bounded(Duration.ZERO));
-        var transfers = Flow.stream(() -> items(List.of(Instant.ofEpochSecond(6)))).name("payments").timed(at -> at, Watermarks.bounded(Duration.ZERO));
-        var nodes = Stream.of(cards, transfers)
-            .map(payments -> orders.join(Window.after(Duration.ofSeconds(1), payments).on(at -> at, at -> at), (order, _) -> order))
-            .toArray(Node[]::new)
-        ;
-        runtime.create(listener, nodes).run();
+        runtime.create(listener, orders.join(Window.after(Duration.ofSeconds(1), seconds("payments", 7, 9)).on(at -> at, at -> at), (order, _) -> order)).run();
 
-        assertEquals(Map.of("lag step=orders", Double.NaN, "lag step=payments", Double.NaN), started.get());
-        assertEquals(91, ending.get().get("lag step=orders"), 1e-6);
-        assertEquals(94, ending.get().get("lag step=payments"), 1e-6);
-        assertEquals(started.get(), this.series("lag"));
+        assertEquals(Double.NaN, seen.peek());
+        assertTrue(seen.contains(93.0), seen::toString);
+        assertEquals(Map.of("lag step=orders", Double.NaN, "lag step=payments", Double.NaN), this.series("lag"));
+    }
+
+    /* Two lines for one name, and two runs: the stream that is the furthest behind counts */
+    @Test
+    void lagOfStreamsWithTheSameName()
+    {
+        this.clock.add(Duration.ofSeconds(100).minusMillis(this.clock.wallTime()));
+        var cards = new FlowStep(Optional.of("payments"), "payments(Payments.java:1)", FlowStep.Kind.GENERATOR, true);
+        var transfers = new FlowStep(Optional.of("payments"), "payments(Payments.java:2)", FlowStep.Kind.GENERATOR, true);
+        var metrics = this.metrics();
+
+        metrics.on(new FlowEvent.RunStarted(new Reached(Map.of(cards, 8, transfers, 6))));
+        assertEquals(Map.of("lag step=payments", 94.0), this.series("lag"));
+
+        metrics.on(new FlowEvent.RunStarted(new Reached(Map.of(cards, 5, transfers, 9))));
+        assertEquals(Map.of("lag step=payments", 95.0), this.series("lag"));
     }
 
     @ParameterizedTest @EnumSource
@@ -535,6 +544,24 @@ class FlowMetricsTest
         public Integer transform(Integer input)
         {
             return input * 2;
+        }
+    }
+
+    /**
+     * A run whose streams are at these seconds.
+     */
+    private record Reached(Map<FlowStep, Integer> seconds) implements FlowRun
+    {
+        @Override
+        public Set<FlowStep> steps()
+        {
+            return this.seconds.keySet();
+        }
+
+        @Override
+        public StepState state(FlowStep step)
+        {
+            return new StepState(0, 0, 0, Optional.of(Instant.ofEpochSecond(this.seconds.get(step))));
         }
     }
 
