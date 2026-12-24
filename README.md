@@ -98,20 +98,40 @@ All the examples of the documentation can be found in the [`samples`](samples/sr
 
 ## IV. Documentation
 
-* [Principles](doc/01-principles.md)
-  * [Opening, Streaming, Joining](doc/01-principles.md#opening-streaming-joining)
-  * [How Much an Item Should Hold](doc/01-principles.md#how-much-an-item-should-hold)
-  * [Slices](doc/01-principles.md#slices)
-  * [When Something Fails](doc/01-principles.md#when-something-fails)
+### Principles
+
+What all modules have in common is described in the [principles](doc/01-principles.md):
+
+* [Opening, Streaming, Joining](doc/01-principles.md#opening-streaming-joining)
+* [How Much an Item Should Hold](doc/01-principles.md#how-much-an-item-should-hold)
+* [Slices](doc/01-principles.md#slices)
+* [When Something Fails](doc/01-principles.md#when-something-fails)
+
+### Modules
+
+Each module has its own page:
+
 * [Files, JSON, Text & HTTP](doc/02-commons.md)
 * [S3](doc/03-s3.md)
 * [Kafka](doc/04-kafka.md)
 * [SQL Databases](doc/05-jdbc.md)
 * [Tables with Tablesaw](doc/06-tablesaw.md)
-* [Archives](doc/07-archive.md)
-* [Combining Connectors](doc/08-combining.md)
-* [Migrating from 0.8](doc/09-from-0.8.md)
 * [Tables with DFLib](doc/10-dflib.md)
+* [Archives](doc/07-archive.md)
+
+### Recipes
+
+Examples which [combine several connectors](doc/08-combining.md):
+
+* [From a Bucket to a Database](doc/08-combining.md#from-a-bucket-to-a-database)
+* [From a Database to a Bucket](doc/08-combining.md#from-a-database-to-a-bucket)
+* [Keeping What an API Returned](doc/08-combining.md#keeping-what-an-api-returned)
+* [An Endless Topic into Objects](doc/08-combining.md#an-endless-topic-into-objects)
+* [Testing a Flow](doc/08-combining.md#testing-a-flow)
+
+### Migration
+
+* [Migrating from 0.8](doc/09-from-0.8.md)
 
 ## V. Dev Installation
 
