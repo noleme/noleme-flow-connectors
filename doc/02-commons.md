@@ -440,4 +440,4 @@ The other ones are covered in the pages of the connectors they are combined with
 | two contents of a stream have the same name | `SaveFiles` and `SaveObjects` keep the last one that was written |
 | an item fails halfway through a `PendingFile`, in a flow that goes on after it | `commit()` fails, as a part of that item is in the file |
 | an HTTP connection drops | the step that reads fails, and the run with it ; the JDK's message doesn't tell which URL it was |
-| an HTTP response stalls | on JDK 25 it waits forever, even with a timeout on the request ; on JDK 27 the timeout covers it |
+| an HTTP response stalls | on JDK 25 it waits forever, even with a timeout on the request ; on JDK 27 the timeout covers it ; a [time limit](/doc/12-resilience.md#time-limits) works on both |

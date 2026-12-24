@@ -35,6 +35,7 @@ If you need to stay on an older JDK, the `0.8.x` versions work with Java 11 and 
 | [`noleme-flow-connect-tablesaw`](doc/06-tablesaw.md) | tables, with [Tablesaw](https://github.com/jtablesaw/tablesaw) |
 | [`noleme-flow-connect-dflib`](doc/10-dflib.md) | tables, with [DFLib](https://dflib.org) |
 | [`noleme-flow-connect-archive`](doc/07-archive.md) | the files of a tar or a zip |
+| [`noleme-flow-connect-resilience4j`](doc/12-resilience.md) | retries, time limits and circuit breakers, with [resilience4j](https://resilience4j.readme.io) |
 
 Each of them has two layers:
 
@@ -118,6 +119,7 @@ Each module has its own page:
 * [Tables with Tablesaw](doc/06-tablesaw.md)
 * [Tables with DFLib](doc/10-dflib.md)
 * [Archives](doc/07-archive.md)
+* [Retries & Time Limits](doc/12-resilience.md)
 
 ### Recipes
 
