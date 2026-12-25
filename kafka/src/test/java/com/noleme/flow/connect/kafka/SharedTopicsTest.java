@@ -111,23 +111,26 @@ class SharedTopicsTest
         assertEquals(Set.of("true"), this.written.get("second"));
     }
 
-    /* The group waits for them, so that nothing is handled twice */
+    /* The group waits for them, so that nothing is handled twice. An interrupt doesn't: what just ended may not be committed */
     @ParameterizedTest @EnumSource
     void recordsInProgressEndBeforeThePartitionsGo(Runner runner) throws Exception
     {
-        var handled = new CopyOnWriteArrayList<String>();
+        var byFirst = new CopyOnWriteArrayList<String>();
+        var bySecond = new CopyOnWriteArrayList<String>();
         for (int i = 0; i < 100; i++)
             this.broker.send("orders", i % PARTITIONS, Instant.ofEpochSecond(i), "order " + i);
-        var first = this.start(runner, "first", this.slowly(handled));
-        this.await(() -> handled.size() > 10);
-        var second = this.start(runner, "second", this.slowly(handled));
+        var first = this.start(runner, "first", this.slowly(byFirst));
+        this.await(() -> byFirst.size() > 10);
+        var second = this.start(runner, "second", this.slowly(bySecond));
         this.await(() -> this.broker.committed("orders") > 60);
+        assertNoneTwice(Stream.concat(byFirst.stream(), bySecond.stream()).toList());
+
         first.stop();
         this.await(() -> this.broker.isDone("orders"));
         second.stop();
-
-        assertEquals(100, handled.size(), handled::toString);
-        assertEquals(100, Set.copyOf(handled).size());
+        assertNoneTwice(byFirst);
+        assertNoneTwice(bySecond);
+        assertEquals(100, Stream.concat(byFirst.stream(), bySecond.stream()).distinct().count());
     }
 
     /* It froze, or lost the brokers. What it had in progress is another one's by then, and can't be committed */
@@ -498,6 +501,11 @@ class SharedTopicsTest
             var failures = this.instances.stream().map(instance -> Optional.ofNullable(instance.failure().get())).flatMap(Optional::stream).toList();
             assertTrue(System.nanoTime() - start < Duration.ofSeconds(20).toNanos(), () -> "it didn't get there: " + this.all().size() + " pairs, " + failures);
         }
+    }
+
+    private static void assertNoneTwice(List<String> handled)
+    {
+        assertEquals(handled.stream().distinct().toList(), handled);
     }
 
     private static void assertRefused(String why, Executable run)
