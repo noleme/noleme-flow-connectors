@@ -36,6 +36,7 @@ If you need to stay on an older JDK, the `0.8.x` versions work with Java 11 and 
 | [`noleme-flow-connect-dflib`](doc/10-dflib.md) | tables, with [DFLib](https://dflib.org) |
 | [`noleme-flow-connect-archive`](doc/07-archive.md) | the files of a tar or a zip |
 | [`noleme-flow-connect-micrometer`](doc/11-micrometer.md) | the metrics of a flow, with [Micrometer](https://micrometer.io) |
+| [`noleme-flow-connect-resilience4j`](doc/12-resilience.md) | retries, time limits and circuit breakers, with [resilience4j](https://resilience4j.readme.io) |
 
 Connectors have two layers:
 
@@ -120,6 +121,7 @@ Each module has its own page:
 * [Tables with DFLib](doc/10-dflib.md)
 * [Archives](doc/07-archive.md)
 * [Metrics with Micrometer](doc/11-micrometer.md)
+* [Retries & Time Limits](doc/12-resilience.md)
 
 ### Recipes
 

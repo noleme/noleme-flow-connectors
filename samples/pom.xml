@@ -49,6 +49,11 @@
         </dependency>
         <dependency>
             <groupId>com.noleme</groupId>
+            <artifactId>noleme-flow-connect-resilience4j</artifactId>
+            <version>${project.version}</version>
+        </dependency>
+        <dependency>
+            <groupId>com.noleme</groupId>
             <artifactId>noleme-flow-connect-s3</artifactId>
             <version>${project.version}</version>
         </dependency>
@@ -68,6 +73,16 @@
             <groupId>com.fasterxml.jackson.dataformat</groupId>
             <artifactId>jackson-dataformat-yaml</artifactId>
             <version>${jackson.version}</version>
+        </dependency>
+        <dependency>
+            <groupId>dev.failsafe</groupId>
+            <artifactId>failsafe</artifactId>
+            <version>3.3.2</version>
+        </dependency>
+        <dependency>
+            <groupId>io.github.resilience4j</groupId>
+            <artifactId>resilience4j-ratelimiter</artifactId>
+            <version>${resilience4j.version}</version>
         </dependency>
         <dependency>
             <groupId>org.apache.avro</groupId>
