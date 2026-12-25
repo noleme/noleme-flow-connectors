@@ -249,9 +249,11 @@ class PendingFileTest
         @Override
         public void write(byte[] bytes, int offset, int length) throws IOException
         {
-            this.out.write(bytes, offset, Math.min(this.left, length));
-            this.left -= length;
-            if (this.left < 0)
+            int written = Math.min(this.left, length);
+            this.out.write(bytes, offset, written);
+            this.left -= written;
+            /* It stays full: other items may still write to it */
+            if (written < length)
                 throw new IOException("no space left");
         }
     }
