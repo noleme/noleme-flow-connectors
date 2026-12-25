@@ -91,6 +91,12 @@ Steps with the same name add up.
 * `failed`, which makes the run fail
 * `ended`, for a generator whose stream is over
 
+Timers also count, so this is how many times each step completed, was interrupted or failed:
+
+```promql
+sum by (step, outcome) (noleme_flow_step_seconds_count{flow="invoices"})
+```
+
 A failure that isn't the one of a step, e.g. closing a connection, only shows on `noleme.flow.run`.
 
 ## Which Question Each One Answers
