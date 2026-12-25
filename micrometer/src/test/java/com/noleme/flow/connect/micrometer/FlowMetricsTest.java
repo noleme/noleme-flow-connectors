@@ -43,6 +43,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import java.util.UUID;
 import java.util.concurrent.Callable;
 import java.util.concurrent.ConcurrentLinkedQueue;
 import java.util.concurrent.CountDownLatch;
@@ -552,6 +553,12 @@ class FlowMetricsTest
      */
     private record Reached(Map<FlowStep, Integer> seconds) implements FlowRun
     {
+        @Override
+        public UUID uid()
+        {
+            return new UUID(0, 0);
+        }
+
         @Override
         public Set<FlowStep> steps()
         {
