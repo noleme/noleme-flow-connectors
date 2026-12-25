@@ -209,9 +209,10 @@ class KafkaReaderTest
         this.broker.send("b", 0, "old");
         var isAdded = new AtomicBoolean();
         this.runUntil(runner, () -> {
-            if (this.broker.connections() == 1 && isAdded.compareAndSet(false, true))
+            /* The reader has started by then: what comes before that is old to it */
+            if (this.broker.committed("b", 0) == 1 && isAdded.compareAndSet(false, true))
             {
-                this.broker.sendWhen(() -> this.broker.committed("b", 0) == 1, "b", 0, "b0");
+                this.broker.send("b", 0, "b0");
                 this.broker.addPartition("b");
                 this.broker.send("b", 1, "b1");
             }

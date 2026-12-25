@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 http://maven.apache.org/xsd/maven-4.0.0.xsd">
+    <modelVersion>4.0.0</modelVersion>
+
+    <name>Noleme Flow Connectors: Micrometer</name>
+
+    <parent>
+        <groupId>com.noleme</groupId>
+        <artifactId>noleme-flow-connect-parent</artifactId>
+        <version>${revision}</version>
+    </parent>
+
+    <artifactId>noleme-flow-connect-micrometer</artifactId>
+    <packaging>jar</packaging>
+
+    <properties>
+        <module.name>com.noleme.flow.connect.micrometer</module.name>
+        <micrometer.version>1.18.0</micrometer.version>
+    </properties>
+
+    <dependencies>
+        <dependency>
+            <groupId>io.micrometer</groupId>
+            <artifactId>micrometer-core</artifactId>
+            <version>${micrometer.version}</version>
+        </dependency>
+
+        <dependency>
+            <groupId>com.noleme</groupId>
+            <artifactId>noleme-flow-connect-test-support</artifactId>
+            <version>${project.version}</version>
+            <scope>test</scope>
+        </dependency>
+    </dependencies>
+</project>
