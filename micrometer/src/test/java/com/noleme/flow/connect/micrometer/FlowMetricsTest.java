@@ -28,6 +28,7 @@ import io.micrometer.core.instrument.Timer;
 import io.micrometer.core.instrument.simple.SimpleConfig;
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.Timeout;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
 
@@ -336,13 +337,17 @@ class FlowMetricsTest
         assertEquals(Map.of("items.missed reason=dropped step=paid/key", 3.0), this.series("items.missed"));
     }
 
-    /* An order waits until the payments are past its time */
-    @ParameterizedTest @EnumSource
+    /* An order waits until the payments are past its time. They only come once one does: on their own, they could be ahead of the orders */
+    @ParameterizedTest @EnumSource @Timeout(20)
     void itemsThatWait(Watched runtime) throws Exception
     {
         var waiting = new ConcurrentLinkedQueue<Double>();
         var metrics = this.metrics();
-        var last = seconds("orders", 1, 2, 3).join(Window.before(Duration.ofSeconds(1), seconds("payments", 1, 2, 3)).latest().on(_ -> 1, _ -> 1), (order, _) -> order);
+        var payments = Flow.stream(() -> {
+            var seconds = items(List.of(1, 2, 3));
+            return () -> waiting.stream().anyMatch(items -> items > 0) ? seconds.next() : Next.skip();
+        }).name("payments").pipe(Instant::ofEpochSecond).timed(at -> at, Watermarks.bounded(Duration.ZERO));
+        var last = seconds("orders", 1, 2, 3).join(Window.before(Duration.ofSeconds(1), payments).latest().on(_ -> 1, _ -> 1), (order, _) -> order);
         runtime.create(event -> {
             metrics.on(event);
             waiting.add(this.series().get("items state=waiting step=orders"));
