@@ -11,7 +11,7 @@ _Note: This library is considered as "in beta" and as such significant API chang
 
 ## I. Installation
 
-The library requires Java 25+ and `noleme-flow` 0.19+.
+The library requires Java 25+ and `noleme-flow` 0.20+.
 Each connector is a library of its own, in order to use one, add the following in your `pom.xml`:
 
 ```xml
