@@ -77,7 +77,8 @@ class ContentsTest
             files.add(in);
             /* So that the others have the time to open theirs */
             Thread.sleep(5);
-            most.accumulateAndGet((int) files.stream().filter(ContentsTest::isOpen).count(), Math::max);
+            /* A copy: once one is closed, another one may be opened, and be found here too */
+            most.accumulateAndGet((int) List.copyOf(files).stream().filter(ContentsTest::isOpen).count(), Math::max);
             if (files.size() > 4 && fails.get())
                 throw new IOException("made up");
         });

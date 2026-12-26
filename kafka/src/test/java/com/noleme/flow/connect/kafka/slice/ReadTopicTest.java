@@ -8,6 +8,7 @@ import com.noleme.flow.compiler.RunException;
 import com.noleme.flow.connect.kafka.FlowKafka;
 import com.noleme.flow.connect.kafka.KafkaReader;
 import com.noleme.flow.connect.support.Broker;
+import com.noleme.flow.connect.support.Overlap;
 import com.noleme.flow.connect.support.Runner;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
@@ -17,7 +18,6 @@ import java.time.Instant;
 import java.util.Collection;
 import java.util.List;
 import java.util.concurrent.CopyOnWriteArrayList;
-import java.util.concurrent.atomic.AtomicInteger;
 import java.util.stream.IntStream;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -49,14 +49,15 @@ class ReadTopicTest
         for (int i = 0; i < 40; i++)
             this.broker.sendWithKey("numbers", i % 2, Instant.ofEpochSecond(i), "" + i % 3, "" + i);
         var handled = new CopyOnWriteArrayList<Integer>();
-        var inProgress = new AtomicInteger();
-        var most = new AtomicInteger();
+        /* One of each key */
+        int expected = runner == Runner.SERIAL ? 1 : 3;
+        var inProgress = new Overlap(expected);
         runner.run(this.numbers(4).sink(i -> {
-            most.accumulateAndGet(inProgress.incrementAndGet(), Math::max);
-            /* The first ones take the longest: without the keys, those after them would overtake them */
-            Thread.sleep(i < 3 ? 20 : 1);
-            handled.add(i);
-            inProgress.decrementAndGet();
+            try (var _ = inProgress.enter()) {
+                /* The first ones take the longest: without the keys, those after them would overtake them */
+                Thread.sleep(i < 3 ? 20 : 1);
+                handled.add(i);
+            }
         }));
 
         for (int key = 0; key < 3; key++)
@@ -64,7 +65,7 @@ class ReadTopicTest
             int one = key;
             assertEquals(IntStream.range(0, 40).filter(i -> i % 3 == one).boxed().toList(), handled.stream().filter(i -> i % 3 == one).toList());
         }
-        assertEquals(runner == Runner.SERIAL ? 1 : 3, most.get());
+        assertEquals(expected, inProgress.most());
     }
 
     @ParameterizedTest @EnumSource

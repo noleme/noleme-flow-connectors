@@ -21,6 +21,7 @@ import org.junit.jupiter.params.provider.EnumSource;
 
 import java.time.Duration;
 import java.time.Instant;
+import java.time.InstantSource;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -58,6 +59,9 @@ class SharedTopicsTest
     /* What each instance wrote */
     private final Map<String, Set<String>> written = new ConcurrentHashMap<>();
     private final List<Instance> instances = new ArrayList<>();
+    /* What idleAfter goes by. It only moves when a test says so: a stream that a slow machine holds back isn't idle */
+    private final AtomicReference<Instant> now = new AtomicReference<>(Instant.EPOCH);
+    private final CountDownLatch paid = new CountDownLatch(1);
 
     /* Each order is paid 5 s later, and only 1 s apart from others: an instance that takes a partition over needs what the last one read */
     @ParameterizedTest @EnumSource
@@ -85,10 +89,12 @@ class SharedTopicsTest
     @ParameterizedTest @EnumSource
     void streamsArentIdleWhileTheGroupDeals(Runner runner) throws Exception
     {
-        this.broker.dealAfter(IDLE_AFTER.multipliedBy(3));
+        this.broker.dealAfter(Duration.ofDays(1));
         this.sendAPaymentAfterItsOrder();
         var instance = this.start(runner, "first", this.arePaid("first"));
-        this.await(() -> !this.all().isEmpty());
+        this.passIdleAfter();
+        this.broker.dealAfter(Duration.ZERO);
+        this.awaitThePaidOrder();
         instance.stop();
 
         assertEquals(Set.of("true"), this.all());
@@ -100,12 +106,13 @@ class SharedTopicsTest
     {
         this.broker.topic("orders", 1).topic("payments", 1);
         var first = this.start(runner, "first", this.arePaid("first"));
-        this.await(() -> this.broker.connections() == 1);
+        this.await(() -> this.broker.isDealt(1));
         var second = this.start(runner, "second", this.arePaid("second"));
-        Thread.sleep(IDLE_AFTER.multipliedBy(2));
+        this.await(() -> this.broker.isDealt(2));
+        this.passIdleAfter();
         first.stop();
         this.sendAPaymentAfterItsOrder();
-        this.await(() -> !this.all().isEmpty());
+        this.awaitThePaidOrder();
         second.stop();
 
         assertEquals(Set.of("true"), this.written.get("second"));
@@ -146,7 +153,7 @@ class SharedTopicsTest
         }));
         this.await(() -> handled.size() == 1);
         this.broker.expel();
-        this.await(this.broker::isDealt);
+        this.await(() -> this.broker.isDealt(1));
         assertEquals(1, handled.size());
         assertFalse(this.broker.isDone("orders"));
 
@@ -166,12 +173,12 @@ class SharedTopicsTest
         var first = this.start(runner, "first", this.slowly(handled));
         this.await(() -> this.broker.committed("orders") == 2);
         var second = this.start(runner, "second", this.slowly(handled));
-        this.await(this.broker::isDealt);
+        this.await(() -> this.broker.isDealt(2));
         for (int i = 0; i < 2; i++)
             this.broker.send("orders", i, Instant.ofEpochSecond(2), "meanwhile");
         this.await(() -> this.broker.committed("orders") == 4);
         second.stop();
-        this.await(this.broker::isDealt);
+        this.await(() -> this.broker.isDealt(1));
         this.broker.send("orders", 0, Instant.ofEpochSecond(3), "after");
         this.await(() -> this.broker.committed("orders", 0) == 3);
 
@@ -420,16 +427,37 @@ class SharedTopicsTest
         }
     }
 
+    /* The pauses let the streams see that they are quiet, before and after: if they are too short, the test only shows less */
+    private void passIdleAfter() throws InterruptedException
+    {
+        Thread.sleep(100);
+        this.now.updateAndGet(now -> now.plus(IDLE_AFTER.multipliedBy(2)));
+        Thread.sleep(100);
+    }
+
     private void sendAPaymentAfterItsOrder()
     {
         this.broker.send("orders", 0, Instant.ofEpochSecond(10), "order 1");
         this.broker.sendWhen(new After(() -> this.broker.delivered("orders") > 0, IDLE_AFTER.dividedBy(4)), "payments", 0, Instant.ofEpochSecond(9), "payment 1");
     }
 
+    /* Once it has its payment, the order still waits for another one, until that stream is idle */
+    private void awaitThePaidOrder() throws InterruptedException
+    {
+        this.await(() -> this.paid.getCount() == 0);
+        this.await(() -> {
+            this.now.updateAndGet(now -> now.plus(IDLE_AFTER));
+            return !this.all().isEmpty();
+        });
+    }
+
     private Node arePaid(String instance)
     {
         var kafka = Flow.open(this.share("orders", "payments"));
-        var payments = timed(kafka.stream(FlowKafka.read("payments")));
+        var payments = timed(kafka.stream(FlowKafka.read("payments"))).pipe(payment -> {
+            this.paid.countDown();
+            return payment;
+        });
         return timed(kafka.stream(FlowKafka.read("orders")))
             .join(Window.before(Duration.ofSeconds(10), payments).latest().on(SharedTopicsTest::number, SharedTopicsTest::number), (order, payment) -> payment.isPresent())
             .sink(isPaid -> this.written.get(instance).add("" + isPaid))
@@ -472,7 +500,7 @@ class SharedTopicsTest
         var failure = new AtomicReference<Exception>();
         var instance = new Instance(name, failure, Thread.ofVirtual().start(() -> {
             try {
-                runner.run(flow);
+                runner.run((InstantSource) this.now::get, flow);
             }
             catch (Exception e) {
                 failure.set(e);

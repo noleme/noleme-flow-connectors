@@ -10,6 +10,7 @@ import com.noleme.flow.connect.support.Runner;
 import com.noleme.flow.node.Node;
 import org.apache.kafka.clients.consumer.ConsumerRecord;
 import org.apache.kafka.common.KafkaException;
+import org.apache.kafka.common.TopicPartition;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
@@ -160,7 +161,9 @@ class KafkaReaderTest
             this.broker.letAWeekGoBy();
             this.broker.send("a", 0, "a" + week);
             int records = week;
-            this.runUntil(runner, () -> this.written.size() == records && this.broker.isDone("a"), this.untilHalted());
+            int before = this.broker.commits().size();
+            /* The stream of b may start after that of a, whose commit then doesn't have it: the next one does */
+            this.runUntil(runner, () -> this.written.size() == records && this.broker.isDone("a") && this.isInACommit(before, "b"), this.untilHalted());
         }
         assertEquals(List.of("a1", "a2", "a3"), this.written);
         assertEquals(1, this.broker.delivered("b"));
@@ -247,11 +250,14 @@ class KafkaReaderTest
     @Test
     void aTopicThatIsOverIsntReadAnyMore() throws Exception
     {
-        try (var reader = this.connect().extract()) {
+        var consumer = this.broker.consumer();
+        try (var reader = new KafkaReader(consumer, Duration.ZERO)) {
             var a = reader.read("a");
             var b = (AutoCloseable) reader.read("b");
             b.close();
-            Thread.sleep(50);
+            /* A poll that began before that may still read it */
+            while (!consumer.paused().contains(new TopicPartition("b", 0)))
+                Thread.sleep(1);
             this.broker.send("b", 0, "b0");
             this.broker.send("a", 0, "a0");
             this.broker.send("a", 1, "a1");
@@ -279,6 +285,11 @@ class KafkaReaderTest
         var kafka = Flow.open(this.connect());
         var halt = kafka.stream(FlowKafka.read("b")).pipe(record -> new String(record.value()));
         return kafka.stream(FlowKafka.read("a")).until(halt, "halt"::equals).sink(this::write);
+    }
+
+    private boolean isInACommit(int after, String topic)
+    {
+        return this.broker.commits().stream().skip(after).flatMap(Set::stream).anyMatch(partition -> partition.topic().equals(topic));
     }
 
     private Extractor<KafkaReader> connect()

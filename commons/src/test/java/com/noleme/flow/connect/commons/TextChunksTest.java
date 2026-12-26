@@ -20,7 +20,6 @@ import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
-import java.time.Duration;
 import java.util.Collection;
 import java.util.Collections;
 import java.util.List;
@@ -31,7 +30,6 @@ import java.util.stream.IntStream;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertThrows;
-import static org.junit.jupiter.api.Assertions.assertTimeout;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class TextChunksTest
@@ -63,13 +61,14 @@ class TextChunksTest
         assertEquals("[" + "b".repeat(100) + "] end", cut("b".repeat(100), 3));
     }
 
-    /* 64 MB without a line break: a second or more if it's copied each time that something is read */
+    /* 1 MB without a line break: 500 times as much if it's copied each time that something is read */
     @Test
     void aVeryLongLineIsntCopiedOverAndOver() throws Exception
     {
-        var in = new Chunks(Collections.nCopies(1_024, "x".repeat(65_536).getBytes()), false);
-        var chunks = new TextChunks(in, 1_024);
-        assertTimeout(Duration.ofSeconds(1), () -> assertEquals(1_024 * 65_536, ((Next.Item<InputStream>) chunks.next()).value().available()));
+        int length = 1_024 * 1_024;
+        var in = new Copied(length);
+        assertEquals(length, ((Next.Item<InputStream>) new TextChunks(in, 1_024).next()).value().available());
+        assertTrue(in.copied < 2 * length, () -> in.copied + " bytes were copied");
     }
 
     /* As a network gives it: a few bytes at a time */
@@ -175,4 +174,27 @@ class TextChunksTest
     }
 
     private record Row(int id, String note) {}
+
+    /**
+     * Counts what was already in each new array that it's read into: that was copied from the one before.
+     */
+    private static final class Copied extends ByteArrayInputStream
+    {
+        private byte[] last;
+        private long copied;
+
+        private Copied(int length)
+        {
+            super(new byte[length]);
+        }
+
+        @Override
+        public synchronized int read(byte[] bytes, int offset, int length)
+        {
+            if (bytes != this.last)
+                this.copied += offset;
+            this.last = bytes;
+            return super.read(bytes, offset, length);
+        }
+    }
 }

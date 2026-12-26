@@ -12,6 +12,8 @@ import io.github.resilience4j.circuitbreaker.CircuitBreaker;
 import io.github.resilience4j.ratelimiter.RateLimiter;
 import io.github.resilience4j.ratelimiter.RateLimiterConfig;
 import io.github.resilience4j.timelimiter.TimeLimiter;
+import io.github.resilience4j.timelimiter.TimeLimiterConfig;
+import io.github.resilience4j.timelimiter.internal.TimeLimiterImpl;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Timeout;
@@ -26,9 +28,14 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Duration;
 import java.util.List;
+import java.util.concurrent.Callable;
 import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.Future;
 import java.util.concurrent.FutureTask;
+import java.util.concurrent.Semaphore;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.locks.LockSupport;
+import java.util.function.Supplier;
 
 import static com.noleme.flow.connect.samples.Orders.A;
 import static com.noleme.flow.connect.samples.Orders.B;
@@ -64,26 +71,39 @@ class ResilienceSamplesTest
     @ParameterizedTest @EnumSource
     void ask(Runner runner) throws Exception
     {
-        var limiter = TimeLimiter.of(Duration.ofSeconds(2));
         var breaker = CircuitBreaker.ofDefaults("orders");
         var down = this.answers("/1", FakeWeb.page(503, "down"), FakeWeb.page(503, "down"), FakeWeb.page(200, new String(Orders.json(A))));
-        /* It starts to answer, and never ends */
-        var stalled = this.answers("/2", exchange -> {
-            exchange.sendResponseHeaders(200, 100);
-            exchange.getResponseBody().write('{');
-            exchange.getResponseBody().flush();
-            this.await();
-        }, FakeWeb.page(200, new String(Orders.json(B))));
+        var other = this.web.put("/2", Orders.json(B));
 
-        var orders = ResilienceSamples.ask(this.client, List.of(down, stalled), limiter, breaker, ResilienceSamples.patient());
+        var orders = ResilienceSamples.ask(this.client, List.of(down, other), TimeLimiter.of(Duration.ofSeconds(30)), breaker, ResilienceSamples.patient());
         assertEquals(List.of(A, B), List.copyOf(runner.run(orders).get(orders)));
-        assertEquals(5, this.web.requests().size());
-        assertEquals(3, breaker.getMetrics().getNumberOfFailedCalls());
+        assertEquals(4, this.web.requests().size());
+        assertEquals(2, breaker.getMetrics().getNumberOfFailedCalls());
 
         /* Nothing is asked once the breaker is open, nor tried again */
         breaker.transitionToOpenState();
         assertThrows(RunException.class, () -> runner.run(orders));
-        assertEquals(5, this.web.requests().size());
+        assertEquals(4, this.web.requests().size());
+    }
+
+    @ParameterizedTest @EnumSource
+    void askWhatStalls(Runner runner) throws Exception
+    {
+        var breaker = CircuitBreaker.ofDefaults("orders");
+        var stalls = new Semaphore(0);
+        /* It starts to answer, and never ends */
+        var stalled = this.answers("/1", exchange -> {
+            exchange.sendResponseHeaders(200, 100);
+            exchange.getResponseBody().write('{');
+            exchange.getResponseBody().flush();
+            stalls.release();
+            this.await();
+        }, FakeWeb.page(200, new String(Orders.json(A))));
+
+        var orders = ResilienceSamples.ask(this.client, List.of(stalled), onceItStalls(stalls), breaker, ResilienceSamples.patient());
+        assertEquals(List.of(A), List.copyOf(runner.run(orders).get(orders)));
+        assertEquals(2, this.web.requests().size());
+        assertEquals(1, breaker.getMetrics().getNumberOfFailedCalls());
     }
 
     @ParameterizedTest @EnumSource
@@ -178,6 +198,23 @@ class ResilienceSamplesTest
         thread.interrupt();
         run.get();
         assertEquals(1, calls.get());
+    }
+
+    /* The time starts with the stall: a machine that is slow to ask, or to answer, doesn't reach the limit */
+    private static TimeLimiter onceItStalls(Semaphore stalls)
+    {
+        return new TimeLimiterImpl("limit", TimeLimiterConfig.custom().timeoutDuration(Duration.ofMillis(200)).build()) {
+            @Override
+            public <T, F extends Future<T>> Callable<T> decorateFutureSupplier(Supplier<F> attempts)
+            {
+                return super.decorateFutureSupplier(() -> {
+                    var attempt = attempts.get();
+                    while (!attempt.isDone() && !stalls.tryAcquire())
+                        LockSupport.parkNanos(1_000_000);
+                    return attempt;
+                });
+            }
+        };
     }
 
     /* The last one is for all the requests that follow */

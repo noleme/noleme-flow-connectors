@@ -110,16 +110,15 @@ class CommitsTest
     void aPartitionThatDoesntAnswer()
     {
         this.broker.lose("orders", 1, true);
-        long start = System.nanoTime();
         this.commits.start(BOTH);
         this.commits.commit(0);
         assertEquals(List.of(Set.of(BUSY)), this.broker.commits());
+        assertEquals(Duration.ZERO, this.broker.waited());
 
         this.broker.lose("orders", 1, false);
         this.commits.start(BOTH);
         this.commits.commit(1_000);
         assertEquals(List.of(Set.of(BUSY), BOTH), this.broker.commits());
-        assertEquals(0, Duration.ofNanos(System.nanoTime() - start).toSeconds());
     }
 
     @Test

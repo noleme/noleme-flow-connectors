@@ -20,6 +20,7 @@ import software.amazon.awssdk.services.s3.S3Client;
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.io.InputStream;
+import java.io.InterruptedIOException;
 import java.io.SequenceInputStream;
 import java.net.URI;
 import java.util.Collection;
@@ -236,8 +237,12 @@ class FlowS3WriteTest
         var items = Flow.from(runs::incrementAndGet).stream(_ -> stream(List.of(0, 1, 2, 3))).setMaxParallelism(4);
         var written = items
             .open(this.opened.counting(item -> {
-                if (item > 0 || runs.get() > 1)
-                    return new ByteArrayInputStream(new byte[(runs.get() > 1 ? 2 : 10) * PART]);
+                var parts = new ByteArrayInputStream(new byte[2 * PART]);
+                if (runs.get() > 1)
+                    return parts;
+                /* Without an end: one that is ahead of the others would be whole before the run interrupts it */
+                if (item > 0)
+                    return new SequenceInputStream(parts, new Endless());
                 uploading.await();
                 throw new IOException("refused");
             }))
@@ -345,5 +350,24 @@ class FlowS3WriteTest
     private static boolean isPart(Request request)
     {
         return request.query().containsKey("partNumber");
+    }
+
+    /**
+     * Gives nothing, until its thread is interrupted.
+     */
+    private static final class Endless extends InputStream
+    {
+        @Override
+        public int read() throws IOException
+        {
+            try {
+                new CountDownLatch(1).await();
+                return -1;
+            }
+            catch (InterruptedException _) {
+                Thread.currentThread().interrupt();
+                throw new InterruptedIOException();
+            }
+        }
     }
 }
