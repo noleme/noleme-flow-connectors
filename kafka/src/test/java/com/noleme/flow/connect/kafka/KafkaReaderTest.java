@@ -21,6 +21,7 @@ import java.time.Instant;
 import java.util.List;
 import java.util.Set;
 import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.BooleanSupplier;
@@ -167,6 +168,36 @@ class KafkaReaderTest
         }
         assertEquals(List.of("a1", "a2", "a3"), this.written);
         assertEquals(1, this.broker.delivered("b"));
+    }
+
+    /* Runs that all end that early would let the brokers forget where the topic is */
+    @Test
+    void aStreamThatStartsDuringTheLastPoll() throws Exception
+    {
+        var isPolling = new CountDownLatch(1);
+        var reader = this.connect().extract();
+        var closing = Thread.ofPlatform().unstarted(() -> {
+            try {
+                reader.close();
+            }
+            catch (InterruptedException e) {
+                throw new IllegalStateException(e);
+            }
+        });
+        /* Holds the poll until the reader waits for its end, to close */
+        this.broker.sendWhen(() -> {
+            isPolling.countDown();
+            while (closing.getState() != Thread.State.WAITING)
+                Thread.onSpinWait();
+            return false;
+        }, "a", 0, "a0");
+        reader.read("a");
+        isPolling.await();
+        reader.read("b");
+        closing.start();
+        closing.join();
+
+        assertTrue(this.isInACommit(0, "b"));
     }
 
     /* A job that has nothing to read says so too: the next one starts from there */

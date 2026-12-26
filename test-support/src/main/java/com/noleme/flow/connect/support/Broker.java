@@ -344,6 +344,8 @@ public final class Broker
         private static final int MAX_POLL_RECORDS = 5;
         /* By partition, the next offset to read */
         private final Map<TopicPartition, Long> next = new ConcurrentHashMap<>();
+        /* Those whose position it asked for */
+        private final Set<TopicPartition> known = ConcurrentHashMap.newKeySet();
         /* In a group: the last generation it gave its partitions back for, and the one it has some of */
         private volatile int joined;
         private volatile int dealt;
@@ -457,6 +459,7 @@ public final class Broker
             if (Broker.this.group.isMember(this))
                 this.follow();
 
+            this.known.addAll(this.assignment());
             int polled = 0;
             for (TopicPartition partition : this.assignment())
             {
@@ -533,6 +536,11 @@ public final class Broker
                 Broker.this.waited = timeout;
                 throw new TimeoutException("made up");
             }
+            /* The real client asks for all of them at once, in a poll or here, and that takes a while */
+            if (!timeout.isZero())
+                this.known.addAll(this.assignment());
+            if (!this.known.contains(partition))
+                throw new TimeoutException("not known yet");
             return this.next.get(partition);
         }
 
