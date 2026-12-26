@@ -49,6 +49,7 @@ public final class Broker
     private final Group group = new Group();
 
     private volatile boolean isReadFromTheEnd;
+    private volatile Duration waited = Duration.ZERO;
 
     private record Entry(Optional<String> key, String text, long timestamp, BooleanSupplier ready) {}
 
@@ -239,6 +240,14 @@ public final class Broker
     public boolean isDealt()
     {
         return this.consumers.stream().filter(this.group::isMember).allMatch(consumer -> consumer.dealt == this.group.generation());
+    }
+
+    /**
+     * @return for how long a consumer was last ready to wait for a partition that is lost. It's told at once here
+     */
+    public Duration waited()
+    {
+        return this.waited;
     }
 
     /**
@@ -519,7 +528,10 @@ public final class Broker
         public synchronized long position(TopicPartition partition, Duration timeout)
         {
             if (this.partition(partition).isLost)
+            {
+                Broker.this.waited = timeout;
                 throw new TimeoutException("made up");
+            }
             return this.next.get(partition);
         }
 
