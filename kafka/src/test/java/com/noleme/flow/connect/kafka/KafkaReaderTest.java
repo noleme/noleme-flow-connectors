@@ -161,7 +161,9 @@ class KafkaReaderTest
             this.broker.letAWeekGoBy();
             this.broker.send("a", 0, "a" + week);
             int records = week;
-            this.runUntil(runner, () -> this.written.size() == records && this.broker.isDone("a"), this.untilHalted());
+            int before = this.broker.commits().size();
+            /* The stream of b may start after that of a, whose commit then doesn't have it: the next one does */
+            this.runUntil(runner, () -> this.written.size() == records && this.broker.isDone("a") && this.isInACommit(before, "b"), this.untilHalted());
         }
         assertEquals(List.of("a1", "a2", "a3"), this.written);
         assertEquals(1, this.broker.delivered("b"));
@@ -283,6 +285,11 @@ class KafkaReaderTest
         var kafka = Flow.open(this.connect());
         var halt = kafka.stream(FlowKafka.read("b")).pipe(record -> new String(record.value()));
         return kafka.stream(FlowKafka.read("a")).until(halt, "halt"::equals).sink(this::write);
+    }
+
+    private boolean isInACommit(int after, String topic)
+    {
+        return this.broker.commits().stream().skip(after).flatMap(Set::stream).anyMatch(partition -> partition.topic().equals(topic));
     }
 
     private Extractor<KafkaReader> connect()
