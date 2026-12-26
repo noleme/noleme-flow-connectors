@@ -43,6 +43,8 @@ final class Commits
     private static final long COMMIT_EVERY = Duration.ofMillis(100).toMillis();
     static final long REFRESH_EVERY = Duration.ofHours(1).toMillis();
     private static final Duration LAST_COMMIT_TIMEOUT = Duration.ofSeconds(10);
+    /* Short, as a broker that is lost would hold each run that ends */
+    private static final Duration LAST_POSITIONS_TIMEOUT = Duration.ofSeconds(1);
     private static final Logger logger = LoggerFactory.getLogger(Commits.class);
 
     /**
@@ -67,10 +69,28 @@ final class Commits
      */
     void start(Collection<TopicPartition> partitions)
     {
+        this.start(partitions, Duration.ZERO);
+    }
+
+    /**
+     * Same as {@link #start}, before {@link #commitLast}: no poll comes after it to find those that aren't known yet.
+     */
+    void startLast(Collection<TopicPartition> partitions)
+    {
+        this.start(partitions, LAST_POSITIONS_TIMEOUT);
+    }
+
+    /**
+     * @param timeout for all of them
+     */
+    private void start(Collection<TopicPartition> partitions, Duration timeout)
+    {
+        long start = System.nanoTime();
         for (var partition : this.unknown(partitions))
         {
+            var left = timeout.minusNanos(System.nanoTime() - start);
             try {
-                this.startAt(partition, this.consumer.position(partition, Duration.ZERO));
+                this.startAt(partition, this.consumer.position(partition, left.isNegative() ? Duration.ZERO : left));
             }
             /* The polls find it, maybe later: its broker may be lost */
             catch (TimeoutException _) {

@@ -38,6 +38,8 @@ class CommitsTest
         }
         var consumer = this.broker.consumer();
         consumer.assign(BOTH);
+        /* As a first poll does: it finds where they start */
+        consumer.position(BUSY, Duration.ofSeconds(1));
         this.commits = new Commits(consumer, false);
     }
 

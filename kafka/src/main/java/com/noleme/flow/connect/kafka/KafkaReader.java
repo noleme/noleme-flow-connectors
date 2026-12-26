@@ -285,6 +285,12 @@ public final class KafkaReader implements AutoCloseable
                     this.commits.start(this.assigned);
                 this.commits.commit(System.currentTimeMillis());
             }
+            /* A stream may have started during the last poll: its topic is in the last commit too */
+            if (this.shared.isEmpty())
+            {
+                this.assign();
+                this.commits.startLast(this.assigned);
+            }
         }
         /* The flow's threads tell it */
         catch (RuntimeException | Error e) {
