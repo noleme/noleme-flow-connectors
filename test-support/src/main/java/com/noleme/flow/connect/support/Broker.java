@@ -235,11 +235,12 @@ public final class Broker
     }
 
     /**
-     * @return whether each instance has its partitions
+     * @return whether that many instances share the topics, and each has its partitions
      */
-    public boolean isDealt()
+    public boolean isDealt(int instances)
     {
-        return this.consumers.stream().filter(this.group::isMember).allMatch(consumer -> consumer.dealt == this.group.generation());
+        var members = this.consumers.stream().filter(this.group::isMember).toList();
+        return members.size() == instances && members.stream().allMatch(consumer -> consumer.dealt == this.group.generation());
     }
 
     /**
