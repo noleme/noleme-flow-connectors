@@ -15,16 +15,16 @@ It only depends on [Jackson](https://github.com/FasterXML/jackson), the rest is 
 
 | step | from → to | |
 |---|---|---|
-| `FlowFile.list(glob)` | `Path → List<Path>` | the files of a directory, sorted ; `*.csv` is the directory itself, `**.csv` goes down |
+| `FlowFile.list(glob)` | `Path → List<Path>` | the files of a directory, sorted ; `**.csv` includes those of its subdirectories, `*.csv` doesn't |
 | `FlowFile.write()` | `(byte[], Path) → Path` | creates the directories, the file appears once complete |
 | `FlowFile.writeStream()` | `(InputStream, Path) → Path` | same, for any size |
 | `FlowFile.within(directory)` | `String → Path` | for names that come from outside: `../x` and `/etc/x` fail |
-| `FlowText.lines()` | `InputStream → Generator<String>` | a text in another charset fails |
+| `FlowText.lines()` | `InputStream → Generator<String>` | in UTF-8 unless you give it another charset, anything else fails |
 | `FlowText.chunks()`, `chunksWithHeader()` | `InputStream → Generator<InputStream>` | chunks of whole lines, for [large files](#large-files) |
 | `FlowGzip.decompress()` | `InputStream → InputStream` | as it is read |
 | `FlowGzip.compress()` | `byte[] → byte[]` | |
 | `FlowJson.parse(type)` | `InputStream → O` | |
-| `FlowJson.parseBytes(type)` | `byte[] → O` | for messages |
+| `FlowJson.parseBytes(type)` | `byte[] → O` | for what is in memory already, such as a message |
 | `FlowJson.values(type)` | `InputStream → Generator<O>` | one value at a time, from an array or from one value per line |
 | `FlowJson.parseAll(type)` | `InputStream → List<O>` | same, for what fits in memory such as a chunk |
 | `FlowJson.write()` | `I → byte[]` | |
@@ -38,7 +38,7 @@ There are three generators, in the `generator` package:
 * `BatchGenerator` groups the items of another generator
 * `PageGenerator` goes from page to page, for paginated APIs
 
-And a class for what doesn't fit in a single step: `PendingFile` is a file that a whole stream writes to, it takes its name upon `commit()` and is deleted otherwise.
+And a class for what doesn't fit in a single step: `PendingFile` is a file that a whole stream writes to, it only appears once you call `commit()` and is deleted if you don't.
 
 ## Files
 
@@ -143,7 +143,7 @@ static Recipient<Map<String, Long>> wordCount(Path text)
 
 ### One File for a Whole Stream
 
-When all the items of a stream go to the same file, the file belongs to the run rather than to an item.
+When all the items of a stream go to the same file, it has to be opened once for the whole run, rather than once per item.
 `PendingFile` is made for that:
 
 ```java
@@ -166,7 +166,7 @@ static Recipient<Path> streamToFile(Path orders, Path large)
 }
 ```
 
-> 💡 The [`WriteLines`](#slices) slice does exactly this, it is there mostly to show how things work.
+> 💡 The [`WriteLines`](#slices) slice does exactly this, the example is mostly there to show how things work.
 
 With `setMaxParallelism`, lines are written in the order in which their items finish. Leave it at 1 if the order matters.
 
@@ -217,7 +217,7 @@ static Recipient<Map<String, Long>> largerThanMemory(Path orders)
 ```
 
 For a text with one value per line, `FlowText.chunks` cuts it in chunks of about 1 MiB without looking at what is in there.
-Parsing is then done by the workers, instead of the single thread that reads:
+Several threads can then parse at once, while a single one reads the file:
 
 ```java
 static Recipient<Map<String, Long>> largeFile(Path orders)
@@ -259,7 +259,7 @@ static Recipient<Integer> batches(Path orders, HttpClient client, URI api)
 }
 ```
 
-When the source is an endless one with nothing new to give, the batch isn't held back until it is full.
+A batch can have fewer items than that: if an endless source has nothing new for now, the ones it already gave don't wait for the others.
 
 ## Other Formats
 
@@ -438,6 +438,6 @@ The other ones are covered in the pages of the connectors they are combined with
 | a full disk, or a run that fails while a file is written | the previous file stays, the temporary one is deleted ; if the JVM is killed, a `.tmp` file stays, which `FlowFile.list` leaves out |
 | the target of a write is a link, or has permissions of its own | it is replaced with a plain file |
 | two contents of a stream have the same name | `SaveFiles` and `SaveObjects` keep the last one that was written |
-| an item fails halfway through a `PendingFile`, in a flow that goes on after it | `commit()` fails, as a part of that item is in the file |
+| writing an item to a `PendingFile` fails halfway, and `nonFatal` lets the flow go on | `commit()` fails, as the file has a part of that item in it |
 | an HTTP connection drops | the step that reads fails, and the run with it ; the JDK's message doesn't tell which URL it was |
 | an HTTP response stalls | on JDK 25 it waits forever, even with a timeout on the request ; on JDK 27 the timeout covers it ; a [time limit](/doc/12-resilience.md#time-limits) works on both |

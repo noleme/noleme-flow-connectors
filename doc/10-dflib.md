@@ -50,7 +50,7 @@ static Recipient<Path> report(Path orders, Path totals)
 Columns hold strings, except for those that the loader gives a type to.
 
 `readCsv` refuses a row that doesn't have as many values as the header.
-On its own, DFLib 2.0.0-M7 reads a row that is too short as one with the next, and leaves in the last value whatever a longer one has too many.
+On its own, DFLib 2.0.0-M7 gives wrong values for them without an error: a row that is too short is merged with the next one, and with three columns, `1,2,3,4` has `3,4` in the last one.
 
 > 💡 The separator is a parameter of `readCsv` because this check needs it, the one of the loader is ignored.
 
@@ -140,7 +140,7 @@ static Recipient<Collection<String>> rowByRow(Path orders)
 DFLib computes most columns when they are first read.
 If two branches read the same table at the same time, they may get in each other's way and make the run fail.
 
-The rule is simple: a step which returns a table ends with `.materialize()`.
+The rule is simple: a step which returns a table ends with `.materialize()`, which computes everything right away.
 
 ```java
 record Reports(DataFrame largest, DataFrame perCustomer) {}
@@ -209,5 +209,5 @@ DFLib's own `union` only keeps the ones they all have, `OneDataFrame` fails inst
 | a value isn't a number in a `longCol` | the run fails, without naming the row nor the column ; an empty value fails as well, `longCol("amount", 0)` takes it as 0 |
 | there are spaces after a closing quote | the run fails |
 | a value is empty | it is an empty string rather than a null, unless the loader has `emptyStringIsNull()` |
-| `Flow.interrupt` is called inside of an expression | the run fails, as DFLib wraps the exception ; interrupt in a step of its own |
+| `Flow.interrupt` is called inside of a function given to DFLib, e.g. to `mapVal` | the run fails, as DFLib wraps the exception ; interrupt in a step of its own |
 | a table doesn't fit in memory | the run fails ; stream its rows with [`FlowJson.values`](/doc/02-commons.md#files) and a CSV reader instead |

@@ -248,7 +248,7 @@ The rule is simple: a branch that changes a table starts with `.pipe(Table::copy
 * these return another table: `where`, `dropWhere`, `selectColumns`, `rejectColumns`, `sortOn`, `first`, `dropDuplicateRows`, `dropRowsWithMissingValues`, `summarize`, `joinOn`
 * these change the table: `addColumns`, `insertColumn`, `replaceColumn`, `removeColumns`, `retainColumns`, `append`, `setName`, and the `set...` methods of a column or a row
 
-> 🚨 `reorderColumns` is in between: it returns another table, made of the same columns.
+> 🚨 `reorderColumns` is in between: it returns another table, but both share the same columns, so changing a value in one changes it in the other.
 
 ## Other Sources and Targets
 
