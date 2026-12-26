@@ -16,6 +16,8 @@ import java.io.InputStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.stream.IntStream;
 
@@ -62,9 +64,13 @@ class OpenArchiveTest
         var archive = Archives.tar(IntStream.range(0, 50).mapToObj(i -> Archives.file("" + i, "x")).toList());
         var inMemory = new AtomicInteger();
         var most = new AtomicInteger();
+        /* The first ones wait for each other: otherwise, one may be done before the next one is there */
+        var together = new CountDownLatch(runner == Runner.SERIAL ? 1 : 3);
         var contents = Flow.<InputStream>from(() -> new ByteArrayInputStream(archive)).pipe(new OpenArchive(FlowArchive.untar(100), 3));
         runner.run(contents.content().sink(_ -> {
             most.accumulateAndGet(inMemory.incrementAndGet(), Math::max);
+            together.countDown();
+            together.await(10, TimeUnit.SECONDS);
             Thread.sleep(2);
             inMemory.decrementAndGet();
         }));

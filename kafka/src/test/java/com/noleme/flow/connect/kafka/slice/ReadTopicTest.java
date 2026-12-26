@@ -17,6 +17,8 @@ import java.time.Instant;
 import java.util.Collection;
 import java.util.List;
 import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.stream.IntStream;
 
@@ -51,8 +53,12 @@ class ReadTopicTest
         var handled = new CopyOnWriteArrayList<Integer>();
         var inProgress = new AtomicInteger();
         var most = new AtomicInteger();
+        /* The first of each key waits for the others: otherwise, one may be done before the next one is there */
+        var together = new CountDownLatch(runner == Runner.SERIAL ? 1 : 3);
         runner.run(this.numbers(4).sink(i -> {
             most.accumulateAndGet(inProgress.incrementAndGet(), Math::max);
+            together.countDown();
+            together.await(10, TimeUnit.SECONDS);
             /* The first ones take the longest: without the keys, those after them would overtake them */
             Thread.sleep(i < 3 ? 20 : 1);
             handled.add(i);

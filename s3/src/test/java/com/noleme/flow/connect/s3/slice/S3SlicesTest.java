@@ -36,6 +36,8 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.TreeSet;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.stream.IntStream;
 import java.util.zip.GZIPInputStream;
@@ -122,8 +124,12 @@ class S3SlicesTest
         IntStream.range(0, 20).forEach(i -> this.fake.bucket("x").put("" + (10 + i), new byte[1]));
         var open = new AtomicInteger();
         var most = new AtomicInteger();
+        /* The first ones wait for each other: otherwise, one may be done before the next one is there */
+        var together = new CountDownLatch(runner == Runner.SERIAL ? 1 : 2);
         runner.run(Flow.from(() -> S3Location.of("s3://x")).pipe(new OpenObjects(this.s3, 2)).content().sink(_ -> {
             most.accumulateAndGet(open.incrementAndGet(), Math::max);
+            together.countDown();
+            together.await(10, TimeUnit.SECONDS);
             Thread.sleep(5);
             open.decrementAndGet();
         }));
