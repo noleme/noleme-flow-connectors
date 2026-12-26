@@ -57,7 +57,7 @@ static Node invoices(Path orders, Transformer<Order, Invoice> price, Loader<Invo
 The `step` tag is:
 
 * the name given with `name("price")`
-* otherwise the type of the actor, if it is a class or a record of its own, e.g. `PriceTransformer`
+* otherwise the name of its class, if you gave an instance of one rather than a lambda, e.g. `PriceTransformer`
 * in a slice, the same with the path of the slice before it, e.g. `quote#2/price`
 * for the sides of a join with a window, the name of the join and the side, e.g. `paid/key` and `paid/other key`
 
@@ -76,12 +76,12 @@ Steps with the same name add up.
 |---|---|---|---|
 | `noleme.flow.run` | timer | `error` | how long runs took |
 | `noleme.flow.step` | timer | `step`, `outcome`, `error` | how long steps ran, once per item in a stream |
-| `noleme.flow.generator` | timer | `step`, `outcome`, `error` | how long generators took to give an item, or to have none |
-| `noleme.flow.wait` | timer | | how long steps that could run waited for a place or a thread ; there is none for a pipeline |
+| `noleme.flow.generator` | timer | `step`, `outcome`, `error` | how long generators took to answer, with an item or without one |
+| `noleme.flow.wait` | timer | | how long steps that were ready had to wait, typically because as many as the `Concurrency` allows were running already ; there is none for a pipeline |
 | `noleme.flow.items` | gauge | `step`, `state` | the items of a stream that are `running`, or `waiting` for another stream or for an item with the same key |
 | `noleme.flow.lag` | gauge, in seconds | `step` | how far a stream is behind the clock |
-| `noleme.flow.items.missed` | counter | `step`, `reason` | the items that aren't in a result they could have been in |
-| `noleme.flow.values` | gauge | `step` | how many of the values of a step are held for the ones that come next |
+| `noleme.flow.items.missed` | counter | `step`, `reason` | the items that a window left out, see [below](#is-anything-lost) |
+| `noleme.flow.values` | gauge | `step` | how many of the values that a step gave are held in memory, for the steps that still need them |
 
 `error` is the simple name of the exception's class, or `none`.
 `outcome` is one of:
@@ -105,20 +105,21 @@ The queries below are for Prometheus, which has its own way of writing names, e.
 
 ### Why Is It Slow?
 
-The rate of the time spent in a step is how many places it takes on average, so the highest one is the step to look at first:
+This query tells how many times each step was running at once, on average.
+The step with the highest value is where most of the time goes, and the one to look at first:
 
 ```promql
 sum by (step) (rate(noleme_flow_step_seconds_sum{flow="invoices"}[1m]))
 ```
 
-Divided by the rate of `noleme_flow_step_seconds_count`, this is the time it takes for one item.
+Divide it by the rate of `noleme_flow_step_seconds_count` to get the time a step takes for one item.
 
 `noleme.flow.generator` is the time spent waiting for the source.
 When its rate is close to 0, the source is fast enough and the flow is what is slow.
 
 ### Would More Parallelism Help?
 
-* if `noleme.flow.wait` is high, steps are waiting for a place: raise the `Concurrency` of the runtime
+* if `noleme.flow.wait` is high, there are steps that could run but aren't allowed to yet: raise the `Concurrency` of the runtime
 * if it isn't, and as many items are `running` as `setMaxParallelism` allows, raise the latter
 * if a few items are `running` and a lot of them are `waiting`, neither will help: they wait for an item with the same key, or for another stream
 

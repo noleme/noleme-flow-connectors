@@ -223,7 +223,7 @@ static Recipient<Collection<Path>> filePerCustomer(DataSource database, List<Str
 | a row is refused | the whole collection is rolled back, and the run fails |
 | the connection drops while rows are read | the run fails |
 | the connection drops while rows are written | the run fails, and the database rolls back |
-| the pool is empty | it depends on the pool, most of them wait for a while and then fail |
+| all the connections of the pool are in use | it depends on the pool, most of them wait for a while and then fail |
 | a run is interrupted while the database computes an answer | the parallel runtime stops right away, the pipeline one waits for the answer |
 
 > 💡 PostgreSQL is the one database we have tried this on, along with SQLite. For MySQL, the driver likely needs `useCursorFetch=true` in its URL to stream rows.

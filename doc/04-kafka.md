@@ -15,7 +15,7 @@ It makes sure that a record is only committed once your flow is done with it, th
 
 | step | from → to | |
 |---|---|---|
-| `FlowKafka.connect(settings, idleAfter)` | `Extractor<KafkaReader>` | the reader of a run, to be opened by it |
+| `FlowKafka.connect(settings, idleAfter)` | `Extractor<KafkaReader>` | a reader, to be opened by your flow |
 | `FlowKafka.share(settings, idleAfter, topics...)` | `Extractor<KafkaReader>` | same, for several instances that [share the work](#several-instances) |
 | `FlowKafka.read(topic)` | `KafkaReader → Generator<ConsumerRecord>` | endless |
 | `FlowKafka.readAvailable(topic)` | `KafkaReader → Generator<ConsumerRecord>` | stops once there is nothing more to read |
@@ -44,7 +44,7 @@ static Extractor<KafkaReader> connect()
 
 The settings are those of the Kafka client. A `group.id` is required, as this is what a run uses to know where the previous one stopped.
 
-> 💡 `idleAfter` is how long a partition can have nothing new before the others go on without it, see [the order of records](#the-order-of-records). If you neither use joins nor windows, `Duration.ZERO` is what you want.
+> 💡 The duration is `idleAfter`. It is only useful with joins and windows, for which [the order of records](#the-order-of-records) matters. If you use neither, `Duration.ZERO` is what you want.
 
 From there, a flow opens the reader and streams a topic:
 
@@ -63,8 +63,8 @@ static Node topicToTopic(Extractor<KafkaReader> kafka, Producer<byte[], byte[]> 
 
 A few things to know about it:
 
-* a record is committed once its item is done, whatever the parallelism
-* if the run stops, the next one reads again what wasn't done: records are handled at least once, so writes should bear being done twice
+* a record is committed once your flow is done with it and with the ones before it in its partition, however many are handled at once
+* if the run stops, the next one reads again what wasn't done: a record can be handled twice, so this has to be harmless, e.g. by replacing a row rather than adding one
 * all the topics of a run share a single consumer, and are committed together
 * a new partition is found within 10 seconds, and read from its start
 
@@ -226,15 +226,18 @@ static Node discounted(Extractor<KafkaReader> kafka, Producer<byte[], byte[]> pr
 
 Kafka only orders records inside of a partition.
 When a topic has several of them, the reader merges them by time: the oldest record always goes first.
-Without this, reading a backlog would bring a partition days ahead of another one, and joins would miss most of their matches.
+Without this, a flow that has days of records to catch up with could read a partition days ahead of another one, and joins would miss most of their matches.
 
-A partition with nothing to read holds the others back until the brokers confirm that it is at its end.
-But a partition whose producer is late, or whose broker is being replaced, looks just the same: `idleAfter` is how long to wait for it.
+When a partition has nothing new, it may be that nothing happened, or that its producer or its broker is late and older records are about to come.
+The reader can't tell, so it waits for `idleAfter` before it goes on with the other partitions:
 
-* for joins, set it to the longest hiccup you want to bear, and the `idleAfter` of the stream's `Watermarks` to more than that
-* it delays the records of a topic whose partitions aren't all busy by as much
+* if it is too short, the records of the late one come too late for their join or their window
+* if it is too long, the flow is slower to react: when a partition is often empty, the records of the others can wait for up to that long
 
-> 🚨 A record that is more than a minute ahead of the ones around it is taken for the mistake of a clock, and doesn't hold its partition back. Your flow still has to leave it out before `timed`, or it will make the others late.
+Set it to the longest pause you want to tolerate, including the time it takes to replace a broker.
+`Watermarks` have an `idleAfter` too, which does the same between two topics: it has to be longer than this one.
+
+> 🚨 If a single record is more than a minute ahead of the ones around it, the reader assumes that its time is wrong, and doesn't use it to order the others. Your flow still has to leave that record out before `timed`, or it will make the ones that follow late.
 
 ## Several Instances
 
@@ -258,10 +261,10 @@ Some records are handled twice around that time.
 
 There are a few constraints:
 
-* topics that are joined need the same number of partitions, and the same keys
-* an instance only sees its own partitions: totals need the partition as a part of their key
-* a shared topic can't be joined with one that every instance reads whole, except for its last value with `Window.soFar`
-* it is for flows that go on, `readAvailable` can't be used with it
+* topics that are joined need the same number of partitions, and their records the same keys, so that an instance gets both sides of a match
+* the totals of an instance are only about its own partitions: save them with the partition as a part of their key, or instances will overwrite each other's
+* a shared topic can't be joined with a topic that is read with `connect`, except for getting its last value with [`Window.soFar`](https://github.com/noleme/noleme-flow/blob/master/doc/05-streams-parallelism.md#sofar)
+* `readAvailable` can't be used with it, only `read`
 
 ## Slices
 
@@ -297,6 +300,6 @@ static Node topicToBucket(Extractor<KafkaReader> kafka, S3Client s3)
 | a later step fails | the run fails, and the next one reads again what wasn't done |
 | the brokers refuse a record, or don't answer | `send` fails after the client's own retries, 2 minutes by default |
 | a broker goes away while reading | the topics that have a partition on it wait for another broker to take over, for up to a minute, then go on without that partition and log it |
-| a commit fails for a passing reason | it is sent again ; only the last one, as the run ends, makes it fail |
+| a commit fails because a broker is unavailable for a moment | the next commit makes up for it ; with `connect`, the run fails if it was the last one |
 | the process is killed | records that were done but not committed yet are done twice |
-| a topic has nothing new for a week | nothing: brokers forget what a group has committed after a while, so the reader sends it again every hour |
+| a topic has nothing new for a week | nothing bad: brokers forget what a group has committed after a while, a week by default, so the reader commits it again every hour |

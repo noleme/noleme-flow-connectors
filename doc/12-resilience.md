@@ -21,7 +21,7 @@ It requires `noleme-flow` 0.20+, as there is no `with` before that.
 
 | wrapper | what it takes | |
 |---|---|---|
-| `FlowResilience.limit(limiter)` | a `TimeLimiter` | gives up on a call after some time, and interrupts it |
+| `FlowResilience.limit(limiter)` | a `TimeLimiter` | cancels a call that takes too long |
 | `FlowResilience.breaker(breaker)` | a `CircuitBreaker` | once too many calls have failed, fails at once for a while instead of calling |
 | `FlowResilience.retry(retry)` | a `Retry` | calls again after a failure |
 
@@ -48,7 +48,7 @@ Each wrapper goes around the ones before it, and this order is typically the one
 * the breaker counts each attempt, including the ones that took too long
 * the retry is told about both
 
-> 🚨 Said before `limit`, a `breaker` doesn't count the calls that take too long: all it can see is an interrupt.
+> 🚨 Placed before `limit`, a `breaker` doesn't count the calls that take too long.
 
 The `Retry` is a plain resilience4j one, created once and shared by all runs:
 
@@ -76,7 +76,7 @@ Interrupting the thread that called `run` is how a run is stopped, and for resil
 |---|---|---|
 | during an attempt | the retry tries again, and the run may go on to its end | the run stops |
 | during a call that goes through a breaker | counted as a failure | not counted |
-| during a call that has a time limit | the run stops, the actor isn't told and goes on | the run stops, the actor is interrupted |
+| during a call that has a time limit | the run stops, the call goes on in the background | the run stops, the call is cancelled |
 
 The run then ends in the same way as [without a wrapper](https://github.com/noleme/noleme-flow/blob/master/doc/03-control-flow-interruption.md#nonfatal): `nonFatal` isn't told, and `orElse` isn't used.
 
@@ -175,7 +175,7 @@ static Recipient<Export> untilReady(HttpClient client, URI export)
 }
 ```
 
-> 🚨 The predicates of `retryOnResult` and `recordResult` receive more than what the step returns: when an actor [interrupts its branch](https://github.com/noleme/noleme-flow/blob/master/doc/03-control-flow-interruption.md#interruption), they are given an internal object that stands for it, and a sink gives `null`.
+> 🚨 The predicates of `retryOnResult` and `recordResult` receive more than what the step returns: when a step [interrupts its branch](https://github.com/noleme/noleme-flow/blob/master/doc/03-control-flow-interruption.md#interruption), they are given an internal object that stands for it, and a sink gives `null`.
 > They have to start with an `instanceof`, and say `false` for anything they don't know.
 > With `RetryConfig.<Export>custom()` and `export -> export.status().equals("pending")`, an interruption would fail with a `ClassCastException`.
 
@@ -183,16 +183,13 @@ Aside from these predicates, an interruption is never tried again, and a breaker
 
 ## Time Limits
 
-A `TimeLimiter` needs the step to run on another thread, `limit` starts a virtual one for each call.
-The MDC of your logger follows it there, other thread-locals don't.
+Once its time is up, the call is cancelled and the step fails with a `TimeoutException`.
+As with any other failure, the step can then be tried again with `retry`, or the run can go on without it with `nonFatal`.
 
-When the time is up the actor is interrupted, and the step fails at once with a `TimeoutException`.
-Most calls that wait for something end when they are interrupted, including the ones of the JDK's `HttpClient`, but nothing can force an actor to.
+> 🚨 This stops most things that wait, such as a request or a `Thread.sleep`, but not a long computation, nor native code such as SQLite's.
+> The step still fails on time, while that code goes on in the background until it is done.
 
-> 🚨 An actor that ignores the interrupt goes on in the background: beside its next attempt if there is one, and possibly after the end of the run.
-> If it has effects, they can happen long after the step was reported as failed.
-
-What it opens too late is still closed: `open` can have a limit like any other step.
+`open` can have a limit like any other step: what it opens too late is closed.
 
 > 💡 A limit is also what protects a flow from an HTTP response that [never ends](/doc/02-commons.md#what-can-go-wrong).
 
@@ -208,7 +205,7 @@ static Wrapper through(FailsafeExecutor<Object> failsafe)
         try {
             return failsafe.get(step::call);
         }
-        /* It wraps checked exceptions, this gives back the one of the actor */
+        /* It wraps checked exceptions, this gives back the one of the step */
         catch (FailsafeException e) {
             throw e.getCause() instanceof Exception cause ? cause : e;
         }
@@ -220,7 +217,7 @@ Which is then used as `.with(through(Failsafe.with(retryPolicy, timeout)))`. In 
 
 There are two differences to keep in mind:
 
-* a `Timeout` runs the step on the same thread, so it waits for an actor which ignores interrupts, and it only interrupts the others if it is built with `withInterrupt()`
+* a `Timeout` only cancels the call if it is built with `withInterrupt()`, otherwise the step fails once the call has ended, however late
 * a `CircuitBreaker` counts a run that is stopped as a failure, unless it has `handleIf(e -> !(e instanceof InterruptedException))`
 
 ## What Can Go Wrong
@@ -231,5 +228,5 @@ There are two differences to keep in mind:
 | an attempt fails after it had an effect | the effect happens twice |
 | many items wait for their next attempt | a step that waits keeps its place in `setMaxParallelism` and in the `Concurrency` of the runtime, so the rest of the flow may have to wait as well ; a breaker makes them fail at once instead |
 | the pipeline runtime waits for an attempt | everything waits, as there is a single thread |
-| an actor catches the interrupt and throws something else, without interrupting its thread again | it can't be told apart from a failure, and the step is tried again ; with a `limit` before the `retry`, the run stops |
-| a generator or an accumulator has to be tried again | they don't have a `with` ; wrap the call within the actor, or do it in a step of its own |
+| a step catches the interrupt and throws something else, without interrupting its thread again | it can't be told apart from a failure, and the step is tried again ; with a `limit` before the `retry`, the run stops |
+| a generator or an accumulator has to be tried again | they don't have a `with` ; wrap the call inside of them, or do it in a step of its own |

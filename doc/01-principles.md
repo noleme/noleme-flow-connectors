@@ -47,7 +47,8 @@ static Map<String, Long> merge(Collection<Map<String, Long>> totals)
 
 ## What a Step Is
 
-Every step is a static method that returns a plain `noleme-flow` actor, in a class named after its subject: `FlowFile`, `FlowJson`, `FlowS3`, `FlowKafka`...
+Every step is a static method that returns a function, to be given to `pipe`, `open`, `stream`, `join` or `sink` where you would otherwise write a lambda.
+They are in classes named after their subject: `FlowFile`, `FlowJson`, `FlowS3`, `FlowKafka`...
 
 A few rules hold for all of them:
 
@@ -57,7 +58,7 @@ A few rules hold for all of them:
 * the same word means the same thing everywhere: `read`, `write`, `list`, `rows`, `parse`
 * there is no step for what is one call already, e.g. `path.open(Files::newInputStream)`
 
-> 💡 Since steps are plain actors, you can call one outside of a flow, typically in a test: `FlowJson.write().transform(order)`.
+> 💡 Since steps are plain functions, you can call one outside of a flow, typically in a test: `FlowJson.write().transform(order)`.
 
 ## Opening, Streaming, Joining
 
@@ -93,13 +94,13 @@ More on these in the documentation of `noleme-flow`: [opening resources](https:/
 
 ## How Much an Item Should Hold
 
-What decides the speed of a flow is how much work an item carries, more than anything in a connector.
-On the parallel runtime, handing an item over to a worker costs about 10 µs, which is a lot for parsing one line and nothing for sending an HTTP request.
+The speed of a flow mostly depends on how much work is done for each item, rather than on the connectors.
+On the parallel runtime, handing an item over to another thread costs about 10 µs: this is a lot compared to parsing a line, and nothing compared to an HTTP request.
 
 | an item is | use it for | 5 million orders take |
 |---|---|---|
 | a single value, e.g. a line, a record | steps that wait, such as a request to an API or a database, and small data | a minute or so with the parallel runtime, a few seconds with the pipeline one |
-| a batch, with [`BatchGenerator`](/doc/02-commons.md#batches) | any source ; parse in the step after the batch rather than before, as a single thread fills them | 0.8 s |
+| a batch, with [`BatchGenerator`](/doc/02-commons.md#batches) | any source ; parse in the step that follows, as several threads can do it there, while a single one makes the batches | 0.8 s |
 | a chunk of the text, with [`FlowText.chunks`](/doc/02-commons.md#large-files) | large texts with one value per line | 0.17 s |
 
 Batches are the general answer, chunks are a faster one for texts.

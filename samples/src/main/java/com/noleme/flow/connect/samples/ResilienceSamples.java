@@ -139,7 +139,7 @@ final class ResilienceSamples
             try {
                 return failsafe.get(step::call);
             }
-            /* It wraps checked exceptions, this gives back the one of the actor */
+            /* It wraps checked exceptions, this gives back the one of the step */
             catch (FailsafeException e) {
                 throw e.getCause() instanceof Exception cause ? cause : e;
             }
