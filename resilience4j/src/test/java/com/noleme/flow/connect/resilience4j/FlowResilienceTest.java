@@ -15,6 +15,8 @@ import io.github.resilience4j.circuitbreaker.CircuitBreakerConfig;
 import io.github.resilience4j.retry.Retry;
 import io.github.resilience4j.retry.RetryConfig;
 import io.github.resilience4j.timelimiter.TimeLimiter;
+import io.github.resilience4j.timelimiter.TimeLimiterConfig;
+import io.github.resilience4j.timelimiter.internal.TimeLimiterImpl;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.Timeout;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -30,12 +32,17 @@ import java.time.Duration;
 import java.util.List;
 import java.util.Map;
 import java.util.Queue;
+import java.util.concurrent.Callable;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ConcurrentLinkedQueue;
 import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.Future;
 import java.util.concurrent.FutureTask;
+import java.util.concurrent.Semaphore;
 import java.util.concurrent.TimeoutException;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.locks.LockSupport;
+import java.util.function.Supplier;
 import java.util.stream.IntStream;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -48,9 +55,6 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 @Timeout(60)
 class FlowResilienceTest
 {
-    private static final Duration SHORT = Duration.ofMillis(30);
-    /* Far more than a step that does nothing needs, as one of the attempts has to end in time */
-    private static final Duration ENOUGH = Duration.ofSeconds(1);
     private static final Duration FOR_EVER = Duration.ofHours(1);
 
     private final AtomicInteger calls = new AtomicInteger();
@@ -58,6 +62,8 @@ class FlowResilienceTest
     private final Queue<Thread> threads = new ConcurrentLinkedQueue<>();
     private final CountDownLatch started = new CountDownLatch(1);
     private final CountDownLatch released = new CountDownLatch(1);
+    /* One for each attempt that waits */
+    private final Semaphore waiting = new Semaphore(0);
 
     @ParameterizedTest @EnumSource
     void retryUntilItWorks(Runner runner) throws Exception
@@ -165,7 +171,7 @@ class FlowResilienceTest
     {
         var breaker = breaker(10);
         var error = assertThrows(RunException.class, () -> runner.run(Flow.from(() -> "a").pipe(this::waitForEver)
-            .with(FlowResilience.limit(TimeLimiter.of(SHORT)))
+            .with(FlowResilience.limit(this.onceItWaits()))
             .with(FlowResilience.breaker(breaker))
             .with(FlowResilience.retry(retry(3, Duration.ofMillis(1))))
         ));
@@ -182,7 +188,7 @@ class FlowResilienceTest
     {
         var error = assertThrows(RunException.class, () -> runner.run(Flow.from(() -> "a").pipe(this::waitForEver)
             .with(FlowResilience.retry(retry(3, Duration.ofMillis(1))))
-            .with(FlowResilience.limit(TimeLimiter.of(SHORT)))
+            .with(FlowResilience.limit(this.onceItWaits()))
         ));
         assertInstanceOf(TimeoutException.class, error.getCause());
         this.waitForAttempts();
@@ -199,7 +205,7 @@ class FlowResilienceTest
             this.told.add("ended");
             return a;
         })
-            .with(FlowResilience.limit(TimeLimiter.of(ENOUGH)))
+            .with(FlowResilience.limit(this.onceItWaits()))
             .with(FlowResilience.retry(retry(2, Duration.ofMillis(1))))
             .collect()
         ;
@@ -229,7 +235,7 @@ class FlowResilienceTest
             return new ByteArrayInputStream(a.getBytes());
         });
         var value = Flow.from(() -> "a")
-            .open(opener).with(FlowResilience.limit(TimeLimiter.of(ENOUGH)).andThen(FlowResilience.retry(retry(2, Duration.ofMillis(1)))))
+            .open(opener).with(FlowResilience.limit(this.onceItWaits()).andThen(FlowResilience.retry(retry(2, Duration.ofMillis(1)))))
             .pipe(in -> new String(in.readAllBytes()) + opened.stillOpen())
             .collect()
         ;
@@ -402,6 +408,25 @@ class FlowResilienceTest
         return Retry.of("retry", RetryConfig.custom().maxAttempts(attempts).waitDuration(wait).build());
     }
 
+    /**
+     * A limit that an attempt reaches by waiting, and not because the machine is slow to start it, or to end it.
+     */
+    private TimeLimiter onceItWaits()
+    {
+        return new TimeLimiterImpl("limit", TimeLimiterConfig.custom().timeoutDuration(Duration.ofMillis(1)).build()) {
+            @Override
+            public <T, F extends Future<T>> Callable<T> decorateFutureSupplier(Supplier<F> attempts)
+            {
+                return super.decorateFutureSupplier(() -> {
+                    var attempt = attempts.get();
+                    while (!attempt.isDone() && !FlowResilienceTest.this.waiting.tryAcquire())
+                        LockSupport.parkNanos(100_000);
+                    return attempt;
+                });
+            }
+        };
+    }
+
     /* Opens once this many calls have all failed */
     private static CircuitBreaker breaker(int calls)
     {
@@ -448,6 +473,7 @@ class FlowResilienceTest
     {
         this.calls.incrementAndGet();
         this.threads.add(Thread.currentThread());
+        this.waiting.release();
         this.started.countDown();
         try {
             new CountDownLatch(1).await();
@@ -462,6 +488,7 @@ class FlowResilienceTest
     private void ignoreInterrupts()
     {
         this.threads.add(Thread.currentThread());
+        this.waiting.release();
         while (true)
         {
             try {
