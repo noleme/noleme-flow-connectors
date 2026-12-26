@@ -47,7 +47,12 @@ public enum Runner
 
     private static ExecutorService pausing()
     {
-        return new ThreadPoolExecutor(8, 8, 0, TimeUnit.SECONDS, new LinkedBlockingQueue<>(), Thread.ofPlatform().daemon().factory()) {
+        /* Nothing shuts it down: its threads end by themselves, or each run would leave eight of them */
+        return new ThreadPoolExecutor(8, 8, 1, TimeUnit.SECONDS, new LinkedBlockingQueue<>(), Thread.ofPlatform().daemon().factory()) {
+            {
+                this.allowCoreThreadTimeOut(true);
+            }
+
             @Override
             protected void beforeExecute(Thread thread, Runnable task)
             {
