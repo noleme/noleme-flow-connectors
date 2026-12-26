@@ -7,7 +7,7 @@ It relies on [`with`](https://github.com/noleme/noleme-flow/blob/master/doc/03-c
 <dependency>
     <groupId>com.noleme</groupId>
     <artifactId>noleme-flow-connect-resilience4j</artifactId>
-    <version>0.9.0</version>
+    <version>0.10</version>
 </dependency>
 ```
 

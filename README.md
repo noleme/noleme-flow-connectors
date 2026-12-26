@@ -18,7 +18,7 @@ Each connector is a library of its own, in order to use one, add the following i
 <dependency>
     <groupId>com.noleme</groupId>
     <artifactId>noleme-flow-connect-commons</artifactId>
-    <version>0.9</version>
+    <version>0.10</version>
 </dependency>
 ```
 

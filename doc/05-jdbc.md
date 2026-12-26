@@ -7,7 +7,7 @@ It has no dependency of its own, the driver and the connection pool are yours to
 <dependency>
     <groupId>com.noleme</groupId>
     <artifactId>noleme-flow-connect-jdbc</artifactId>
-    <version>0.9</version>
+    <version>0.10</version>
 </dependency>
 ```
 

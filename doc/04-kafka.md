@@ -7,7 +7,7 @@ It makes sure that a record is only committed once your flow is done with it, th
 <dependency>
     <groupId>com.noleme</groupId>
     <artifactId>noleme-flow-connect-kafka</artifactId>
-    <version>0.9</version>
+    <version>0.10</version>
 </dependency>
 ```
 
