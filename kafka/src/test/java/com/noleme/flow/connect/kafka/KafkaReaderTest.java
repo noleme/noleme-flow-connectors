@@ -10,6 +10,7 @@ import com.noleme.flow.connect.support.Runner;
 import com.noleme.flow.node.Node;
 import org.apache.kafka.clients.consumer.ConsumerRecord;
 import org.apache.kafka.common.KafkaException;
+import org.apache.kafka.common.TopicPartition;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
@@ -247,11 +248,14 @@ class KafkaReaderTest
     @Test
     void aTopicThatIsOverIsntReadAnyMore() throws Exception
     {
-        try (var reader = this.connect().extract()) {
+        var consumer = this.broker.consumer();
+        try (var reader = new KafkaReader(consumer, Duration.ZERO)) {
             var a = reader.read("a");
             var b = (AutoCloseable) reader.read("b");
             b.close();
-            Thread.sleep(50);
+            /* A poll that began before that may still read it */
+            while (!consumer.paused().contains(new TopicPartition("b", 0)))
+                Thread.sleep(1);
             this.broker.send("b", 0, "b0");
             this.broker.send("a", 0, "a0");
             this.broker.send("a", 1, "a1");
