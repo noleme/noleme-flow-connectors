@@ -7,7 +7,7 @@ From there, the registry gives it to Prometheus, Datadog, or whichever system yo
 <dependency>
     <groupId>com.noleme</groupId>
     <artifactId>noleme-flow-connect-micrometer</artifactId>
-    <version>0.9.0</version>
+    <version>0.10</version>
 </dependency>
 ```
 

@@ -7,7 +7,7 @@ It relies on [commons-compress](https://commons.apache.org/proper/commons-compre
 <dependency>
     <groupId>com.noleme</groupId>
     <artifactId>noleme-flow-connect-archive</artifactId>
-    <version>0.9</version>
+    <version>0.10</version>
 </dependency>
 ```
 
