@@ -153,6 +153,9 @@ class CombinedSamplesTest
         runner.run(JdbcSamples.allOrNothing(Files.write(this.dir.resolve("orders"), Orders.lines(A, B)), this.database));
         var table = DflibSamples.fromDatabase(this.database);
         assertEquals(2, runner.run(table).get(table).height());
+
+        var any = DflibSamples.anyQuery(this.database, "select customer as who, amount from orders order by id");
+        assertEquals(List.of("who", "amount"), List.of(runner.run(any).get(any).getColumnsIndex().toArray()));
     }
 
     private void runUntilCommitted(Runner runner, Broker broker, Node... nodes) throws Exception

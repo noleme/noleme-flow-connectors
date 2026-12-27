@@ -10,6 +10,7 @@ import com.noleme.flow.io.output.Recipient;
 import com.noleme.flow.node.Node;
 import org.dflib.DataFrame;
 import org.dflib.Extractor;
+import org.dflib.JoinType;
 import org.dflib.Printers;
 import org.dflib.csv.Csv;
 
@@ -150,6 +151,36 @@ final class DflibSamples
                 .columnNames("customer", "amount")
                 .ofIterable(orders)
             )
+            .collect()
+        ;
+    }
+
+    /**
+     * A table of any query, whose columns are those of the query.
+     */
+    static Recipient<DataFrame> anyQuery(DataSource database, String sql)
+    {
+        return Flow.open(database::getConnection)
+            .open(FlowJdbc.query(sql))
+            .stream(FlowJdbc.rows(FlowJdbc::asMap))
+            .accumulate(rows -> FlowDataFrame.ofMaps().transform(rows))
+            .collect()
+        ;
+    }
+
+    /**
+     * Joins two tables on two columns, which are there once.
+     */
+    static Recipient<DataFrame> leftOver(Path sales, Path stock)
+    {
+        var left = Flow.from(() -> stock)
+            .open(Files::newInputStream)
+            .pipe(FlowDataFrame.readCsv(Csv.loader().longCol("left")))
+        ;
+        return Flow.from(() -> sales)
+            .open(Files::newInputStream)
+            .pipe(FlowDataFrame.readCsv(Csv.loader().longCol("sold")))
+            .join(left, FlowDataFrame.join(JoinType.full, "shop", "product"))
             .collect()
         ;
     }

@@ -67,6 +67,16 @@ class DflibSamplesTest
     }
 
     @ParameterizedTest @EnumSource
+    void leftOver(Runner runner) throws Exception
+    {
+        var table = DflibSamples.leftOver(
+            this.write("sales.csv", "shop,product,sold\nlyon,tea,5\nlyon,mug,3\n"),
+            this.write("stock.csv", "product,shop,left\ntea,lyon,9\ntea,lille,1\n")
+        );
+        assertEquals("shop,product,sold,left\nlyon,tea,5,9\nlyon,mug,3,\nlille,tea,,1\n", csv(runner.run(table).get(table)));
+    }
+
+    @ParameterizedTest @EnumSource
     void rowByRow(Runner runner) throws Exception
     {
         var rows = DflibSamples.rowByRow(this.write("orders.csv", CSV));

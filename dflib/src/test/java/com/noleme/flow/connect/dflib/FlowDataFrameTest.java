@@ -5,8 +5,10 @@ import com.noleme.flow.actor.generator.Generator;
 import com.noleme.flow.actor.generator.Next;
 import com.noleme.flow.compiler.RunException;
 import com.noleme.flow.connect.support.Runner;
+import com.noleme.flow.interruption.InterruptionException;
 import org.apache.commons.csv.CSVFormat;
 import org.dflib.DataFrame;
+import org.dflib.JoinType;
 import org.dflib.Series;
 import org.dflib.csv.Csv;
 import org.dflib.csv.CsvLoader;
@@ -28,7 +30,9 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collection;
 import java.util.List;
+import java.util.Map;
 import java.util.Random;
+import java.util.Set;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 import java.util.stream.IntStream;
@@ -265,6 +269,46 @@ class FlowDataFrameTest
     private static InputStream in(String text)
     {
         return new ByteArrayInputStream(text.getBytes(StandardCharsets.UTF_8));
+    }
+
+    @Test
+    void aRowIsAMapAndBack() throws Exception
+    {
+        var orders = List.of(Map.of("id", "a", "amount", 5L), Map.of("id", "b"));
+        var table = FlowDataFrame.ofMaps().transform(orders);
+        assertEquals(2, table.height());
+
+        var rows = FlowDataFrame.rows(FlowDataFrame::asMap).transform(table.cols("id", "amount").select());
+        assertEquals(Next.item(Map.of("id", "a", "amount", 5L)), rows.next());
+        assertEquals("{id=b, amount=null}", assertInstanceOf(Next.Item.class, rows.next()).value().toString());
+        assertEquals(0, FlowDataFrame.ofMaps().transform(List.of()).width());
+    }
+
+    @Test
+    void theTablesOfAStreamAreOne() throws Exception
+    {
+        var first = DataFrame.foldByRow("site", "edits").of("en", 3, "fr", 2);
+        var second = DataFrame.foldByRow("site", "bots").of("fr", 1);
+        assertEquals(
+            List.of(List.of("site", "edits", "bots"), Arrays.asList("en", 3, null), Arrays.asList("fr", 2, null), Arrays.asList("fr", null, 1)),
+            rows(FlowDataFrame.concat().accumulate(List.of(first, second)))
+        );
+        assertThrows(InterruptionException.class, () -> FlowDataFrame.concat().accumulate(List.of()));
+    }
+
+    /* A column that they are joined on has the value of the table that has the row */
+    @Test
+    void theColumnsOfAJoinAreThereOnce() throws Exception
+    {
+        var sales = DataFrame.foldByRow("day", "sku", "sold").of("mon", "a", 5, "mon", "b", 3);
+        var stock = DataFrame.foldByRow("sku", "day", "left").of("a", "mon", 9, "c", "mon", 1);
+
+        assertEquals(List.of(List.of("day", "sku", "sold", "left"), List.of("mon", "a", 5, 9)), rows(FlowDataFrame.join(JoinType.inner, "day", "sku").transform(sales, stock)));
+        var all = rows(FlowDataFrame.join(JoinType.full, "sku", "day").transform(sales, stock));
+        assertEquals(List.of("day", "sku", "sold", "left"), all.getFirst());
+        assertEquals(Set.of(Arrays.asList("mon", "a", 5, 9), Arrays.asList("mon", "b", 3, null), Arrays.asList("mon", "c", null, 1)), Set.copyOf(all.subList(1, all.size())));
+        assertEquals(2, FlowDataFrame.join(JoinType.left, "sku").transform(sales, stock).height());
+        assertThrows(IllegalArgumentException.class, () -> FlowDataFrame.join(JoinType.left));
     }
 
     private static Generator<Integer> numbers(int count)

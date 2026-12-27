@@ -1,10 +1,16 @@
 package com.noleme.flow.connect.dflib;
 
+import com.noleme.flow.actor.accumulator.Accumulator;
 import com.noleme.flow.actor.generator.Generator;
 import com.noleme.flow.actor.generator.Next;
+import com.noleme.flow.actor.transformer.BiTransformer;
 import com.noleme.flow.actor.transformer.Transformer;
+import com.noleme.flow.interruption.InterruptionException;
 import org.apache.commons.csv.CSVFormat;
 import org.dflib.DataFrame;
+import org.dflib.Exp;
+import org.dflib.Hasher;
+import org.dflib.JoinType;
 import org.dflib.csv.Csv;
 import org.dflib.csv.CsvLoader;
 import org.dflib.row.RowProxy;
@@ -12,7 +18,13 @@ import org.dflib.row.RowProxy;
 import java.io.IOException;
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Collection;
+import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Map;
 
 /**
  * DFLib's tables. What is done to one is written with DFLib itself, in a step that ends with {@code materialize()}: most
@@ -84,6 +96,75 @@ public final class FlowDataFrame
         return table -> {
             var rows = table.iterator();
             return () -> rows.hasNext() ? Next.item(row.transform(rows.next())) : Next.end();
+        };
+    }
+
+    /**
+     * Makes a map of a row, with its values by the names of their columns, in their order: {@code rows(FlowDataFrame::asMap)}.
+     */
+    public static Map<String, Object> asMap(RowProxy row)
+    {
+        var values = new LinkedHashMap<String, Object>();
+        for (var column : row.getIndex())
+            values.put(column, row.get(column));
+        return values;
+    }
+
+    /**
+     * Makes a table of maps, with a column for each name that any of them has. It is empty for those that don't have it.
+     */
+    public static Transformer<Collection<? extends Map<String, ?>>, DataFrame> ofMaps()
+    {
+        return rows -> {
+            var columns = new LinkedHashSet<String>();
+            rows.forEach(row -> columns.addAll(row.keySet()));
+            return rows.isEmpty() ? DataFrame.empty() : DataFrame.byMapRow().columnNames(columns.toArray(String[]::new)).of(List.<Map<String, ?>>copyOf(rows));
+        };
+    }
+
+    /**
+     * Puts the tables of a stream in one, one under the other. A column that some don't have is empty for them. Without any table, it
+     * interrupts what follows: there would be no column for it to use.
+     */
+    public static Accumulator<DataFrame, DataFrame> concat()
+    {
+        return tables -> {
+            if (tables.isEmpty())
+                throw InterruptionException.interrupt();
+            return DataFrame.empty().vConcat(JoinType.full, tables.toArray(DataFrame[]::new)).materialize();
+        };
+    }
+
+    /**
+     * Joins two tables where columns that both have hold the same values. DFLib gives these columns twice: here they are there once,
+     * with what the first table has, or the other one for the rows that only it has.
+     */
+    public static BiTransformer<DataFrame, DataFrame, DataFrame> join(JoinType type, String... on)
+    {
+        if (on.length == 0)
+            throw new IllegalArgumentException("on which columns?");
+        var hasher = Hasher.of(on[0]);
+        for (int i = 1; i < on.length; i++)
+            hasher = hasher.and(on[i]);
+        var values = hasher;
+
+        return (table, other) -> {
+            var join = switch (type) {
+                case inner -> table.innerJoin(other);
+                case left -> table.leftJoin(other);
+                case right -> table.rightJoin(other);
+                case full -> table.fullJoin(other);
+            };
+            var joined = join.on(values).select();
+            var names = joined.getColumnsIndex();
+            var twice = new ArrayList<String>();
+            for (var name : on)
+            {
+                var again = names.get(table.width() + other.getColumnsIndex().position(name));
+                joined = joined.cols(name).merge(Exp.ifNull(Exp.$col(name), Exp.$col(again)));
+                twice.add(again);
+            }
+            return joined.colsExcept(twice.toArray(String[]::new)).select().materialize();
         };
     }
 
