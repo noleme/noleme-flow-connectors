@@ -22,6 +22,7 @@ import java.nio.charset.Charset;
 import java.nio.charset.StandardCharsets;
 import java.time.format.DateTimeFormatter;
 import java.time.format.DateTimeFormatterBuilder;
+import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.function.Consumer;
 
@@ -177,6 +178,18 @@ public final class FlowTablesaw
             var rows = table.iterator();
             return () -> rows.hasNext() ? Next.item(row.transform(rows.next())) : Next.end();
         };
+    }
+
+    /**
+     * Makes a map of a row, with its values by the names of their columns, in their order: {@code rows(FlowTablesaw::asMap)}. A
+     * value that is missing is null.
+     */
+    public static Map<String, Object> asMap(Row row)
+    {
+        var values = new LinkedHashMap<String, Object>();
+        for (var column : row.columnNames())
+            values.put(column, row.isMissing(column) ? null : row.getObject(column));
+        return values;
     }
 
     /**
