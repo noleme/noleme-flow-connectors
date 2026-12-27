@@ -20,8 +20,7 @@ It has no dependency of its own, the driver and the connection pool are yours to
 | `FlowJdbc.lookup(database, sql, binding, row)` | `I → List<O>` | a query per item, for a few rows |
 | `FlowJdbc.writeAll(database, sql, binding)` | `Loader<Collection<I>>` | a transaction for the whole collection |
 
-What a row becomes is a lambda, there is no mapping by name.
-The examples below use this one:
+What a row becomes is a lambda, and the examples below mostly use this one:
 
 ```java
 static Order order(ResultSet row) throws SQLException
@@ -29,6 +28,8 @@ static Order order(ResultSet row) throws SQLException
     return new Order(row.getString("id"), row.getString("customer"), row.getLong("amount"), Instant.parse(row.getString("at")));
 }
 ```
+
+Rows can also stay [as they are](#without-a-class), with `FlowJdbc::asMap` for reading them and `NamedSql` for writing them.
 
 ## Reading
 
@@ -168,7 +169,34 @@ static Node copyNewRows(DataSource from, DataSource to)
 }
 ```
 
-And with windows, totals for each hour:
+### Without a Class
+
+`FlowJdbc::asMap` makes a map of a row, by the names of its columns.
+`NamedSql` goes the other way: it is a statement whose parameters are written as `:name`, and it binds each of them to the value which has that name.
+
+```java
+private static final NamedSql SAVE_ROW = NamedSql.of("insert into orders (id, customer, amount, at) values (:id, :customer, :amount, :at) on conflict (id) do nothing");
+```
+
+```java
+static Node copyAll(DataSource from, DataSource to)
+{
+    return Flow.open(from::getConnection)
+        .open(FlowJdbc.query("select * from orders"))
+        .stream(rows -> BatchGenerator.of(FlowJdbc.rows(FlowJdbc::asMap).transform(rows), 500)) // a map per row
+        .sink(FlowJdbc.writeAll(to, SAVE_ROW.sql(), SAVE_ROW.binding(row -> row))) // each :name takes the value of that column
+    ;
+}
+```
+
+`binding` takes a function from an item to its values: `row -> row` for a map, or `order -> Map.of("id", order.id(), …)` for something else.
+A name that has no value fails, a value that is null doesn't.
+
+What looks like a name but isn't stays as it is: what is between quotes, in a comment, or a cast such as `::date`.
+
+### Windows
+
+With windows, totals for each hour:
 
 ```java
 record Hourly(Instant hour, String customer, long amount) {}
