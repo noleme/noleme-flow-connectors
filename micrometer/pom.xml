@@ -17,7 +17,7 @@
 
     <properties>
         <module.name>com.noleme.flow.connect.micrometer</module.name>
-        <micrometer.version>1.18.0</micrometer.version>
+        <micrometer.version>1.18.1</micrometer.version>
     </properties>
 
     <dependencies>
