@@ -99,6 +99,21 @@ class FlowHttpTest
         assertEquals(0, this.opened.total());
     }
 
+    /* A link can come from the answer of a server */
+    @Test
+    void whatIsUnderAnAddressStaysThere() throws Exception
+    {
+        var within = FlowHttp.within(URI.create("https://partner.example/api"));
+        assertEquals("https://partner.example/api/products?page=2", within.transform("products?page=2").toString());
+        assertEquals("https://partner.example/api/products", within.transform("https://partner.example/api/products").toString());
+        for (var link : List.of(
+            "/admin", "../admin", "a/../../admin", "%2e%2e/admin", "/api-of-others/x", "//evil.example/api/x", "https://evil.example/api/x", "bad%00link", "mailto:a@b.c",
+            "http://partner.example/api/x", "https://partner.example:8443/api/x", "https://partner.example@evil.example/api/x", "https://me@partner.example/api/x", "file:///api/x"
+        ))
+            assertThrows(IOException.class, () -> within.transform(link), link);
+        assertEquals("'/admin' isn't under https://partner.example/api/", assertThrows(IOException.class, () -> within.transform("/admin")).getMessage());
+    }
+
     @Test
     void credentialsAreNotShown()
     {

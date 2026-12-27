@@ -239,6 +239,19 @@ final class CommonsSamples
         ;
     }
 
+    /**
+     * Follows a link that an API gave, unless it leads elsewhere.
+     */
+    static Recipient<Order> linked(HttpClient client, URI api, String link)
+    {
+        return Flow.from(() -> link)
+            .pipe(FlowHttp.within(api)) // a path, or a whole address under that of the API
+            .open(FlowHttp.get(client))
+            .pipe(FlowJson.parse(Order.class))
+            .collect()
+        ;
+    }
+
     record Rates(Map<String, Double> rates) {}
 
     /**

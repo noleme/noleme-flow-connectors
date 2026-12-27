@@ -31,6 +31,7 @@ It only depends on [Jackson](https://github.com/FasterXML/jackson), the rest is 
 | `FlowHttp.get(client)` | `URI → InputStream` | anything but a 2xx fails, with an `HttpStatusException` |
 | `FlowHttp.getBytes(client)` | `URI → byte[]` | for small contents, there is nothing to close |
 | `FlowHttp.send(client)` | `HttpRequest → InputStream` | for headers, timeouts, or a `POST` |
+| `FlowHttp.within(base)` | `String → URI` | for paths and links that come from outside: `../admin` and `https://elsewhere/` fail |
 
 There are three generators, in the `generator` package:
 
@@ -363,6 +364,20 @@ static Recipient<Map<String, Long>> paginatedApi(HttpClient client, URI first)
         .stream(page -> new IterableGenerator<>(page.orders())).setMaxParallelism(8)
         .accumulate(CommonsSamples::totals) // one per page
         .accumulate(CommonsSamples::merge)
+        .collect()
+    ;
+}
+```
+
+When a link comes from an answer, `within` makes sure that it doesn't lead elsewhere, along with your token:
+
+```java
+static Recipient<Order> linked(HttpClient client, URI api, String link)
+{
+    return Flow.from(() -> link)
+        .pipe(FlowHttp.within(api)) // a path, or a whole address under that of the API
+        .open(FlowHttp.get(client))
+        .pipe(FlowJson.parse(Order.class))
         .collect()
     ;
 }

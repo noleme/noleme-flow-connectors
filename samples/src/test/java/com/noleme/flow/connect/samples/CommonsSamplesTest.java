@@ -186,6 +186,16 @@ class CommonsSamplesTest
     }
 
     @ParameterizedTest @EnumSource
+    void linked(Runner runner) throws Exception
+    {
+        this.web.put("/api/orders/1", Orders.json(A));
+        var order = CommonsSamples.linked(this.client, this.web.uri("/api"), "orders/1");
+        assertEquals(A, runner.run(order).get(order));
+        assertThrows(RunException.class, () -> runner.run(CommonsSamples.linked(this.client, this.web.uri("/api"), "/admin")));
+        assertEquals(1, this.web.requests().size());
+    }
+
+    @ParameterizedTest @EnumSource
     void authenticated(Runner runner) throws Exception
     {
         var orders = CommonsSamples.authenticated(this.client, this.web.put("/orders", Orders.json(List.of(A))));

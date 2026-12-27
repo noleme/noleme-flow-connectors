@@ -9,6 +9,9 @@ import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.InvalidPathException;
+import java.nio.file.Path;
+import java.util.Objects;
 
 /**
  * HTTP requests. Any status but a 2xx fails, with an {@link HttpStatusException}.
@@ -54,6 +57,36 @@ public final class FlowHttp
                 return response.body();
             throw new HttpStatusException(request.method(), request.uri(), response.statusCode(), excerpt(response.body()));
         };
+    }
+
+    /**
+     * Resolves an address under another one: a path, or a link that an answer gives. One that leads out of it, such as
+     * {@code ../admin} or that of another server, fails: a request often has a token with it.
+     */
+    public static Transformer<String, URI> within(URI base)
+    {
+        /* Otherwise what is under it takes the place of its last part */
+        var root = base.getPath().endsWith("/") ? base : URI.create(base + "/");
+        return link -> {
+            var address = root.resolve(link).normalize();
+            if (!isUnder(root, address))
+                throw new IOException("'" + link + "' isn't under " + root);
+            return address;
+        };
+    }
+
+    /* What is encoded counts too: a server may read %2e%2e as .. */
+    private static boolean isUnder(URI root, URI address)
+    {
+        try {
+            return Objects.equals(root.getScheme(), address.getScheme())
+                && Objects.equals(root.getRawAuthority(), address.getRawAuthority())
+                && Path.of(address.getPath()).normalize().startsWith(Path.of(root.getPath()).normalize())
+            ;
+        }
+        catch (InvalidPathException _) {
+            return false;
+        }
     }
 
     /* The status matters more than what comes with it, which may be cut */
