@@ -12,7 +12,9 @@ import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.util.ArrayList;
 import java.util.Collection;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 
 /**
  * SQL databases. The {@link DataSource} is given: a flow opens connections with it, and the runtime closes them.
@@ -119,6 +121,18 @@ public final class FlowJdbc
                 }
             }
         };
+    }
+
+    /**
+     * Makes a map of a row, with its values by the names of its columns, in their order: {@code rows(FlowJdbc::asMap)}.
+     */
+    public static Map<String, Object> asMap(ResultSet row) throws SQLException
+    {
+        var columns = row.getMetaData();
+        var values = new LinkedHashMap<String, Object>();
+        for (int i = 1; i <= columns.getColumnCount(); i++)
+            values.put(columns.getColumnLabel(i), row.getObject(i));
+        return values;
     }
 
     @FunctionalInterface

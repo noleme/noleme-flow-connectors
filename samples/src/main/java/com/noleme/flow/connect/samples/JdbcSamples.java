@@ -9,6 +9,7 @@ import com.noleme.flow.connect.commons.FlowText;
 import com.noleme.flow.connect.commons.PendingFile;
 import com.noleme.flow.connect.commons.generator.BatchGenerator;
 import com.noleme.flow.connect.jdbc.FlowJdbc;
+import com.noleme.flow.connect.jdbc.NamedSql;
 import com.noleme.flow.io.output.Recipient;
 import com.noleme.flow.node.Node;
 
@@ -100,6 +101,20 @@ final class JdbcSamples
             .interruptIf(order -> order.amount() == 0)
             .accumulate() // they are all held in memory, for a single transaction
             .sink(FlowJdbc.writeAll(database, SAVE, ORDER))
+        ;
+    }
+
+    private static final NamedSql SAVE_ROW = NamedSql.of("insert into orders (id, customer, amount, at) values (:id, :customer, :amount, :at) on conflict (id) do nothing");
+
+    /**
+     * Copies rows as they are, without a class for them.
+     */
+    static Node copyAll(DataSource from, DataSource to)
+    {
+        return Flow.open(from::getConnection)
+            .open(FlowJdbc.query("select * from orders"))
+            .stream(rows -> BatchGenerator.of(FlowJdbc.rows(FlowJdbc::asMap).transform(rows), 500)) // a map per row
+            .sink(FlowJdbc.writeAll(to, SAVE_ROW.sql(), SAVE_ROW.binding(row -> row))) // each :name takes the value of that column
         ;
     }
 

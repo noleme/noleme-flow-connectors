@@ -82,6 +82,16 @@ class JdbcSamplesTest
     }
 
     @ParameterizedTest @EnumSource
+    void copyAll(Runner runner) throws Exception
+    {
+        var copy = this.database("b.db");
+        this.save(this.database, A, B, C);
+        this.save(copy, new Order("1", "ada", 7, A.at()));
+        runner.run(JdbcSamples.copyAll(this.database, copy));
+        assertEquals(7L + 200 + 2_000, this.total(copy));
+    }
+
+    @ParameterizedTest @EnumSource
     void hourlyTotals(Runner runner) throws Exception
     {
         this.execute(this.database, "insert into totals values ('2026-12-23T08:00:00Z', 'ada', 7)");
