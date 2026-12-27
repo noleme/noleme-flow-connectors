@@ -21,7 +21,10 @@ There is a [similar library](/doc/06-tablesaw.md) for Tablesaw. Neither needs th
 |---|---|---|
 | `FlowDataFrame.readCsv()`, `readCsv(loader)`, `readCsv(loader, separator)` | `InputStream → DataFrame` | |
 | `FlowDataFrame.writeCsv()` | `DataFrame → byte[]` | |
-| `FlowDataFrame.rows(row)` | `DataFrame → Generator<O>` | |
+| `FlowDataFrame.rows(row)` | `DataFrame → Generator<O>` | what a row becomes is a lambda, or `FlowDataFrame::asMap` for a map of its values |
+| `FlowDataFrame.ofMaps()` | `Collection<Map<String, ?>> → DataFrame` | a column for each name that any of them has |
+| `FlowDataFrame.join(type, columns...)` | `(DataFrame, DataFrame) → DataFrame` | on columns that both have, which are there once |
+| `FlowDataFrame.concat()` | `Collection<DataFrame> → DataFrame` | the tables of a stream, one under the other ; a column that some don't have is empty for them |
 | `FlowDataFrame.requireColumns(names...)` | `DataFrame → DataFrame` | fails if one is missing |
 
 ## Reading and Writing a CSV
@@ -116,6 +119,26 @@ static Recipient<DataFrame> joined(Path orders, Path customers)
 }
 ```
 
+When both have the columns that they are joined on, DFLib keeps them twice, as `shop` and `shop_`.
+With an outer join, each only has a value for the rows of its own table.
+`FlowDataFrame.join` keeps one of each, which always has a value:
+
+```java
+static Recipient<DataFrame> leftOver(Path sales, Path stock)
+{
+    var left = Flow.from(() -> stock)
+        .open(Files::newInputStream)
+        .pipe(FlowDataFrame.readCsv(Csv.loader().longCol("left")))
+    ;
+    return Flow.from(() -> sales)
+        .open(Files::newInputStream)
+        .pipe(FlowDataFrame.readCsv(Csv.loader().longCol("sold")))
+        .join(left, FlowDataFrame.join(JoinType.full, "shop", "product"))
+        .collect()
+    ;
+}
+```
+
 `rows` streams a table row by row:
 
 ```java
@@ -180,6 +203,20 @@ static Recipient<DataFrame> fromDatabase(DataSource database)
 }
 ```
 
+Or without naming the columns twice, for any query:
+
+```java
+static Recipient<DataFrame> anyQuery(DataSource database, String sql)
+{
+    return Flow.open(database::getConnection)
+        .open(FlowJdbc.query(sql))
+        .stream(FlowJdbc.rows(FlowJdbc::asMap))
+        .accumulate(rows -> FlowDataFrame.ofMaps().transform(rows))
+        .collect()
+    ;
+}
+```
+
 ## Slices
 
 | slice | from → to | |
@@ -198,7 +235,7 @@ static Recipient<DataFrame> directory(Path directory)
 ```
 
 All of them need to have the same columns, in any order.
-DFLib's own `union` only keeps the ones they all have, `OneDataFrame` fails instead.
+DFLib's own `union` only keeps the ones they all have, `OneDataFrame` fails instead. For tables that aren't meant to be the same, there is `FlowDataFrame.concat()`, which keeps every column.
 
 ## What Can Go Wrong
 
