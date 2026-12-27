@@ -20,7 +20,7 @@ There is a [similar library](/doc/10-dflib.md) for DFLib. Neither needs the othe
 | `FlowTablesaw.readCsv()`, `readCsv(types)`, `readCsv(types, format)` | `InputStream → Table` | every column, as strings unless they are given a type |
 | `FlowTablesaw.readCsv(properties)`, `readCsv(properties, format)` | `InputStream → Table` | the columns of a [description](#describing-a-csv) |
 | `FlowTablesaw.writeCsv()` | `Table → byte[]` | |
-| `FlowTablesaw.rows(row)` | `Table → Generator<O>` | |
+| `FlowTablesaw.rows(row)` | `Table → Generator<O>` | what a row becomes is a lambda, or `FlowTablesaw::asMap` for a map of its values |
 
 ## Reading and Writing a CSV
 

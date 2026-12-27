@@ -114,6 +114,13 @@ class FlowTablesawTest
     }
 
     @Test
+    void aRowIsAMap() throws Exception
+    {
+        var rows = FlowTablesaw.rows(FlowTablesaw::asMap).transform(FlowTablesaw.readCsv(AMOUNT).transform(in("id,amount\na,5\nb,\n")));
+        assertEquals("[{id=a, amount=5}, {id=b, amount=null}]", List.of(((Next.Item<?>) rows.next()).value(), ((Next.Item<?>) rows.next()).value()).toString());
+    }
+
+    @Test
     void format() throws Exception
     {
         assertEquals(5L, FlowTablesaw.readCsv(AMOUNT, csv -> csv.separator(';')).transform(in("id;amount\n1;5\n")).longColumn("amount").get(0));
