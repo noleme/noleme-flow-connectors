@@ -41,6 +41,8 @@ public final class KafkaReader implements AutoCloseable
     private final Consumer<byte[], byte[]> consumer;
     private final Duration idleAfter;
     private final Optional<SharedTopics> shared;
+    /* Past that many records in memory, a partition isn't read until some of them are given */
+    private final int enough;
     private final Thread thread;
 
     /* What the thread that polls shares with those of the flow, under the lock of this object */
@@ -69,8 +71,7 @@ public final class KafkaReader implements AutoCloseable
     private static final long LIST_PARTITIONS_EVERY = Duration.ofSeconds(1).toMillis();
     /* How long a group waits for what is in progress here. Past max.poll.interval.ms, 5 minutes by default, it goes on without */
     private static final Duration DRAIN_AT_MOST = Duration.ofMinutes(2);
-    /* Past that many records in memory, a partition isn't read until some of them are given */
-    private static final int ENOUGH = 1000;
+    static final int ENOUGH = 1000;
     private static final Logger logger = LoggerFactory.getLogger(KafkaReader.class);
 
     /**
@@ -88,8 +89,14 @@ public final class KafkaReader implements AutoCloseable
      */
     public KafkaReader(Consumer<byte[], byte[]> consumer, Duration idleAfter, Set<String> shared)
     {
+        this(consumer, idleAfter, shared, ENOUGH);
+    }
+
+    KafkaReader(Consumer<byte[], byte[]> consumer, Duration idleAfter, Set<String> shared, int enough)
+    {
         this.consumer = consumer;
         this.idleAfter = idleAfter;
+        this.enough = enough;
         this.shared = shared.isEmpty() ? Optional.empty() : Optional.of(new SharedTopics(Set.copyOf(shared), consumer, this));
         this.isDealt = shared.isEmpty();
         /* Their partitions come together, whichever is read first */
@@ -312,14 +319,8 @@ public final class KafkaReader implements AutoCloseable
             return;
         }
         long now = System.currentTimeMillis();
-        List<TopicQueue> added;
-        List<TopicQueue> known;
-        synchronized (this) {
-            var isAssigned = this.topics.values().stream().collect(Collectors.partitioningBy(topic -> this.assigned.stream().anyMatch(partition -> partition.topic().equals(topic.name()))));
-            added = isAssigned.get(false);
-            known = isAssigned.get(true);
-        }
-        for (var topic : added)
+        var isAssigned = this.topicsByAssigned();
+        for (var topic : isAssigned.get(false))
         {
             var partitions = this.partitionsOf(topic);
             if (partitions.isEmpty())
@@ -330,7 +331,7 @@ public final class KafkaReader implements AutoCloseable
         if (now < this.nextListing)
             return;
         this.nextListing = now + LIST_PARTITIONS_EVERY;
-        for (var topic : known)
+        for (var topic : isAssigned.get(true))
         {
             var partitions = this.partitionsOf(topic).stream().filter(partition -> !this.assigned.contains(partition)).toList();
             if (partitions.isEmpty())
@@ -369,7 +370,7 @@ public final class KafkaReader implements AutoCloseable
             for (var partition : this.assigned)
             {
                 var topic = this.topics.get(partition.topic());
-                boolean isFull = !topic.isClosed() && topic.size(partition) >= ENOUGH;
+                boolean isFull = !topic.isClosed() && topic.size(partition) >= this.enough;
                 isAnyFull |= isFull;
                 if (isFull || topic.isClosed())
                     left.add(partition);
@@ -396,6 +397,12 @@ public final class KafkaReader implements AutoCloseable
         }
     }
 
+    /** Whether they have their partitions yet. */
+    private synchronized Map<Boolean, List<TopicQueue>> topicsByAssigned()
+    {
+        return this.topics.values().stream().collect(Collectors.partitioningBy(topic -> this.assigned.stream().anyMatch(partition -> partition.topic().equals(topic.name()))));
+    }
+
     /**
      * Asks whether the partitions that hold their topic back have anything left. What they had was polled just before.
      */
@@ -404,10 +411,7 @@ public final class KafkaReader implements AutoCloseable
         long now = System.currentTimeMillis();
         if (now < this.nextQuestion)
             return;
-        List<TopicPartition> unknown;
-        synchronized (this) {
-            unknown = this.topics.values().stream().flatMap(topic -> topic.unknown(now).stream()).toList();
-        }
+        var unknown = this.unknown(now);
         if (unknown.isEmpty())
             return;
 
@@ -422,6 +426,11 @@ public final class KafkaReader implements AutoCloseable
             }
             this.notifyAll();
         }
+    }
+
+    private synchronized List<TopicPartition> unknown(long now)
+    {
+        return this.topics.values().stream().flatMap(topic -> topic.unknown(now).stream()).toList();
     }
 
     private record Reading(KafkaReader reader, TopicQueue topic) implements Generator<ConsumerRecord<byte[], byte[]>>, AutoCloseable
