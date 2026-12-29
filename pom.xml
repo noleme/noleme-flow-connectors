@@ -15,6 +15,7 @@
     <modules>
         <module>archive</module>
         <module>commons</module>
+        <module>crawl</module>
         <module>dflib</module>
         <module>jdbc</module>
         <module>kafka</module>

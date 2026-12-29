@@ -1,6 +1,7 @@
 package com.noleme.flow.connect.samples;
 
 import com.noleme.flow.Flow;
+import com.noleme.flow.connect.crawl.WebPage;
 import com.noleme.flow.connect.module.FlowModule;
 import com.noleme.flow.connect.module.FlowModule.Resource;
 import com.noleme.flow.connect.module.code.JavaCode;
@@ -80,7 +81,8 @@ class JavaOfFlowsTest
         Iterable.class, "list",
         DataFrame.class, "table",
         Table.class, "sheet",
-        S3Location.class, "place"
+        S3Location.class, "place",
+        WebPage.class, "page"
     );
     private static final String SOURCE_STEPS = """
           text:    { type: flow.text, config: { text: "a,b" } }
@@ -89,6 +91,7 @@ class JavaOfFlowsTest
           list:    { type: flow.list, config: { items: [a, b] } }
           table:   { type: dflib.table, in: list }
           sheet:   { type: tablesaw.read-csv, in: content }
+          page:    { type: crawl.parse, in: content }
           place:   { type: s3.at, config: { bucket: lake, key: a } }
           texts:   { type: commons.lines, in: content }
           tables:  { type: dflib.read-csv, in: opened }
@@ -99,6 +102,9 @@ class JavaOfFlowsTest
     private static final Map<String, String> SETTINGS = Map.ofEntries(
         Map.entry("archive.unzip", "{ maxSize: 1000, atOnce: 2 }"),
         Map.entry("com.acme.calls.greeting", "{ name: ada }"),
+        Map.entry("crawl.extract", "{ fields: [{ name: title, select: title, required: true }] }"),
+        Map.entry("crawl.extract-each", "{ each: item, fields: [{ name: photo, attribute: src }] }"),
+        Map.entry("crawl.follow", "{ depth: 1, matching: /products/, pause: PT1S }"),
         Map.entry("dflib.read-csv", "{ columns: [{ name: amount, type: INTEGER }], separator: ';' }"),
         Map.entry("dflib.one-table", "{ nameColumn: shop, csv: { columns: [{ name: day, type: DATE }] } }"),
         Map.entry("dflib.require-columns", "{ columns: [id, customer] }"),
@@ -201,7 +207,7 @@ class JavaOfFlowsTest
                     .collect(Collectors.joining(", ", "[", "]"));
                 all.add(written(name, CONNECTIONS + "steps:\n" + SOURCE_STEPS.indent(2) + "    tried: { type: " + name + ", in: " + in + ", config: " + SETTINGS.getOrDefault(name, "{}") + " }\n"));
             }
-        assertTrue(all.size() >= 73, all.size() + " steps");
+        assertTrue(all.size() >= 79, all.size() + " steps");
         this.compile(all);
     }
 
