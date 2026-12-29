@@ -56,7 +56,7 @@ class GraphSamplesTest
     void eachConnectorHasItsModules()
     {
         assertEquals(
-            List.of("archive", "com.acme.calls", "commons", "crawl", "dflib", "files", "http", "jdbc", "kafka", "resilience", "s3", "tablesaw", "wikidata"),
+            List.of("agent", "archive", "com.acme.calls", "commons", "crawl", "dflib", "files", "http", "jdbc", "kafka", "resilience", "s3", "tablesaw", "wikidata"),
             FlowModule.all().stream().map(module -> module.name().inFiles()).toList()
         );
     }

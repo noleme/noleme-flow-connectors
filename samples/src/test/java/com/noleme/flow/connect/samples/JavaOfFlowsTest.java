@@ -65,6 +65,7 @@ class JavaOfFlowsTest
         """;
     /* One of each type, for a step that needs one to find it */
     private static final String CONNECTIONS = STORE + """
+          model: { type: agent, config: { model: { provider: COMPATIBLE, base: "http://localhost:11434/v1", name: small, timeout: PT1M }, servers: [{ name: tickets, address: "https://tickets.example.org/mcp", token: { secret: TICKETS }, tools: [search] }] } }
           data:  { type: files, config: { path: data } }
           shop:  { type: jdbc, config: { url: "jdbc:sqlite::memory:", user: me, password: { secret: SHOP } } }
           facts: { type: wikidata, config: { language: fr } }
@@ -101,6 +102,8 @@ class JavaOfFlowsTest
 
     /* The others take none, or only what has a default */
     private static final Map<String, String> SETTINGS = Map.ofEntries(
+        Map.entry("agent.ask", "{ prompt: Sum it up, effort: LOW }"),
+        Map.entry("agent.extract", "{ prompt: Read it, instructions: Be exact, servers: [tickets], fields: [{ name: tone, choices: [kind, angry] }, { name: due, type: DATE }] }"),
         Map.entry("archive.unzip", "{ maxSize: 1000, atOnce: 2 }"),
         Map.entry("com.acme.calls.greeting", "{ name: ada }"),
         Map.entry("crawl.extract", "{ fields: [{ name: title, select: title, required: true }] }"),
@@ -211,7 +214,7 @@ class JavaOfFlowsTest
                     .collect(Collectors.joining(", ", "[", "]"));
                 all.add(written(name, CONNECTIONS + "steps:\n" + SOURCE_STEPS.indent(2) + "    tried: { type: " + name + ", in: " + in + ", config: " + SETTINGS.getOrDefault(name, "{}") + " }\n"));
             }
-        assertTrue(all.size() >= 84, all.size() + " steps");
+        assertTrue(all.size() >= 86, all.size() + " steps");
         this.compile(all);
     }
 
