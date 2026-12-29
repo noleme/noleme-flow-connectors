@@ -460,6 +460,72 @@ class ConnectorsTest
     }
 
     @Test
+    void valuesAreSent() throws Exception
+    {
+        var sent = new ArrayList<String>();
+        var server = HttpServer.create(new InetSocketAddress(InetAddress.getLoopbackAddress(), 0), 0);
+        server.createContext("/", exchange -> {
+            sent.add(exchange.getRequestMethod() + " " + exchange.getRequestURI() + " " + exchange.getRequestHeaders().getFirst("X-Version") + " " + new String(exchange.getRequestBody().readAllBytes(), StandardCharsets.UTF_8));
+            byte[] answer = "{\"ok\":true}".getBytes(StandardCharsets.UTF_8);
+            exchange.sendResponseHeaders(201, answer.length);
+            exchange.getResponseBody().write(answer);
+            exchange.close();
+        });
+        server.start();
+        try {
+            var output = this.run("""
+                connections:
+                  api: { type: http, config: { base: "http://localhost:%d/v1", headers: [{ name: X-Version, value: "2" }] } }
+                steps:
+                  shop:   { type: flow.input-string, config: { key: shop, default: "a&b" } }
+                  orders: { type: flow.list, config: { items: [{ id: 12, amount: 1800 }, { id: 13, amount: 20 }] } }
+                  table:  { type: dflib.table, in: orders }
+                  large:  { type: dflib.where, in: table, config: { condition: "castAsLong(amount) >= 1000" } }
+                  text:   { type: dflib.select, in: large, config: { columns: "concat('Large order ', id, ': ', amount, ' EUR') as text" } }
+                  each:   { type: dflib.rows, in: text }
+                  sent:   { type: http.send, in: each, config: { path: "orders?shop=${shop}" } }
+                  answer: { type: commons.parse-json, in: sent }
+                  result: { type: flow.collect-all, in: answer, config: { name: result } }
+                """.formatted(server.getAddress().getPort()));
+            assertEquals("[{\"ok\":true}]", output.get("result").toString());
+            assertEquals(List.of("POST /v1/orders?shop=a%26b 2 {\"text\":\"Large order 12: 1800 EUR\"}"), sent);
+        }
+        finally {
+            server.stop(0);
+        }
+    }
+
+    /* As the docs tell: without dflib.concat, the file would only have the last page */
+    @Test
+    void pagesCanMakeOneFile() throws Exception
+    {
+        var server = HttpServer.create(new InetSocketAddress(InetAddress.getLoopbackAddress(), 0), 0);
+        server.createContext("/", exchange -> {
+            byte[] answer = (exchange.getRequestURI().toString().endsWith("2") ? "{\"orders\":[{\"id\":3}]}" : "{\"orders\":[{\"id\":1},{\"id\":2}],\"next\":\"orders?page=2\"}").getBytes(StandardCharsets.UTF_8);
+            exchange.sendResponseHeaders(200, answer.length);
+            exchange.getResponseBody().write(answer);
+            exchange.close();
+        });
+        server.start();
+        try {
+            var output = this.run("""
+                connections:
+                  api: { type: http, config: { base: "http://localhost:%d/" } }
+                steps:
+                  page:   { type: http.pages, config: { path: orders, items: orders, next: next } }
+                  table:  { type: dflib.table, in: page }
+                  orders: { type: dflib.concat, in: table }
+                  csv:    { type: dflib.write-csv, in: orders }
+                  result: { type: flow.collect, in: csv, config: { name: result } }
+                """.formatted(server.getAddress().getPort()));
+            assertEquals(List.of("id", "1", "2", "3"), new String((byte[]) output.get("result"), StandardCharsets.UTF_8).lines().toList());
+        }
+        finally {
+            server.stop(0);
+        }
+    }
+
+    @Test
     void aCallIsTriedAgain() throws Exception
     {
         var asked = new AtomicInteger();

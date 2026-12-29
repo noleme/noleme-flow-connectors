@@ -2,9 +2,11 @@ package com.noleme.flow.connect.commons.module;
 
 import com.noleme.flow.connect.commons.HttpApi;
 import com.noleme.flow.connect.commons.HttpSession;
+import com.noleme.flow.connect.commons.slice.HttpCountPages;
 import com.noleme.flow.connect.commons.slice.HttpFollowPages;
 import com.noleme.flow.connect.commons.step.HttpGet;
 import com.noleme.flow.connect.commons.step.HttpGetEach;
+import com.noleme.flow.connect.commons.step.HttpSend;
 import com.noleme.flow.connect.module.FlowModule;
 import com.noleme.flow.connect.module.ModuleName;
 import com.noleme.flow.connect.module.Pictogram;
@@ -28,7 +30,7 @@ public record HttpModule() implements FlowModule<HttpSession>
     @Override
     public String description()
     {
-        return "Calls web servers and APIs, page after page when an API has several.";
+        return "Reads from web servers and APIs, page after page when an API has several, and sends to them.";
     }
 
     @Override
@@ -55,7 +57,9 @@ public record HttpModule() implements FlowModule<HttpSession>
         return List.of(
             NodeType.of("get", "Fetches an address, and opens the answer", HttpGet.class),
             NodeType.of("get-each", "Fetches an address for each value, and opens the answer", HttpGetEach.class),
-            NodeType.of("pages", "Follows the pages of an API, and streams their items", HttpFollowPages.class)
+            NodeType.of("send", "Sends a value to an address, to create, change or remove something, and opens the answer", HttpSend.class),
+            NodeType.of("pages", "Follows the pages of an API that tells where the next one is, and streams them. Each page is a list: use `flow.each` for its items", HttpFollowPages.class),
+            NodeType.of("numbered-pages", "Asks an API for its pages by their number, until one is empty, and streams them. Each page is a list: use `flow.each` for its items", HttpCountPages.class)
         );
     }
 }

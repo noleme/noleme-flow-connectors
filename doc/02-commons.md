@@ -428,7 +428,8 @@ static Recipient<List<String>> webPages(HttpClient client, List<URI> pages)
 | `FilesWriteLines(target)`, `FilesWriteLines(target, through)` | `byte[] → Path` | writes a whole stream to a single file, an item per line |
 | `FilesOpenFolder(folder, glob, atOnce)` | `Void → Contents` | the same as `FilesOpenAll`, for a `FilesFolder` |
 | `FilesWriteItems(folder, gzip)` | `Lines → Path` | the same as `FilesWriteLines`, for items of any type: what isn't a text is written as JSON |
-| `HttpFollowPages(api, path, items, next)` | `Void → JsonNode` | the items of an API that answers page after page, in JSON |
+| `HttpFollowPages(api, path, items, next, nextPath)` | `Void → List<JsonNode>` | the pages of an API that each tell where the next one is, in JSON ; a page is the list of its items |
+| `HttpCountPages(api, path, items, first, step)` | `Void → List<JsonNode>` | the same, for pages that are asked for by their number |
 | `CommonsSkipDone(target, done)` | `I → Todo<I, O>` | leaves out what a previous run did |
 | `CommonsWriteWindows(duration, encode, target, write)` | `T → L` | writes a file or an object per window of time |
 | `CommonsJsonLines()` | `C → byte[]` | writes a list as JSON, an item per line ; an empty list gives nothing, rather than an empty file |
@@ -461,9 +462,12 @@ connections:
   exports: { type: files, config: { path: /data/exports } }
 
 steps:
-  orders: { type: http.pages, config: { path: "orders?size=100", items: orders, next: next } }
+  page:   { type: http.pages, config: { path: "orders?size=100", items: orders, next: next } }
+  table:  { type: dflib.table, in: page }
+  orders: { type: dflib.concat, in: table }
+  order:  { type: dflib.rows, in: orders }
   name:   { type: flow.text, config: { text: orders.jsonl.gz } }
-  file:   { type: files.write-lines, in: [orders, name], config: { gzip: true } }
+  file:   { type: files.write-lines, in: [order, name], config: { gzip: true } }
   result: { type: flow.collect, in: file, config: { name: file } }
 ```
 
@@ -472,7 +476,50 @@ An [`http` connection](16-all-steps.md#connections-of-http) works in one of two 
 * with a `base`, steps have paths under that address, and can't reach any other. It can sign in with a `token`, a `login`, or a `key` in a header of its own. Redirections aren't followed, as they could lead anywhere
 * without a `base`, steps have whole addresses, and nothing is sent to sign in
 
-Its `timeout` is for a whole response, 2 minutes by default: raise it for large downloads.
+Its `timeout` is for a whole response, 2 minutes by default: raise it for large downloads. Its `headers` are sent with each request, such as the version of the API that you want.
+
+### Sending
+
+`http.send` sends each value that it gets, as JSON by default. This flow tells a chat about large orders, as `{"text": "Large order 12: 1800 EUR"}`, and marks each of them in the shop:
+
+```yaml
+connections:
+  chat: { type: http, config: { base: "https://chat.example.com/hooks/" } }
+  shop: { type: http, config: { base: "https://shop.example.com/api/", token: { secret: SHOP_TOKEN } } }
+
+steps:
+  page:    { type: http.pages, connection: shop, config: { path: orders, items: orders, next: next } }
+  table:   { type: dflib.table, in: page }
+  all:     { type: dflib.concat, in: table }
+  large:   { type: dflib.where, in: all, config: { condition: "castAsLong(amount) >= 1000" } }
+  text:    { type: dflib.select, in: large, config: { columns: "concat('Large order ', id, ': ', amount, ' EUR') as text" } }
+  message: { type: dflib.rows, in: text }
+  said:    { type: http.send, connection: chat, in: message, config: { path: sales } }
+  order:   { type: dflib.rows, in: large }
+  marked:  { type: http.send, connection: shop, in: order, config: { path: "orders/{id}/announced", method: PUT, body: NOTHING } }
+```
+
+* `method` is `POST`, `PUT`, `PATCH` or `DELETE`. `body` is `JSON`, `FORM` or `NOTHING`.
+* A text or bytes are sent as they are: set `contentType` if they aren't JSON.
+* It gives the answer, open. To read it, add `commons.parse-json`.
+* ⚠️ With `resilience.retry`, a value can be sent twice: the server may have done its work before the connection dropped. That is safe with `PUT` and `DELETE`. With `POST`, use a header that the API checks, if it has one: `headers: [{ name: Idempotency-Key, value: "order-{id}" }]`.
+
+### Pages
+
+| The API | The step |
+|---|---|
+| has the path of the next page in a field | `http.pages`, with `next: links.next` |
+| has a cursor in a field | `http.pages`, with `next: paging.after` and `nextPath: "orders?after={}"` |
+| has a `Link` header, as GitHub does | `http.pages`, without `next` |
+| takes the number of a page | `http.numbered-pages`, with `path: "orders?page={}"` |
+| takes the number of items to skip | `http.numbered-pages`, with `path: "orders?offset={}&limit=100"`, `first: 0` and `step: 100` |
+
+`items` is the field with the items of a page. Leave it out when a page is the list itself.
+
+Both steps stream the pages, and each page is the list of its items. The steps after them run once per page:
+
+* to do something with each item, or to save a page at a time in a database, add `flow.each`
+* to have everything together, such as in a single file, make a table of each page with `dflib.table`, then one of them all with `dflib.concat`. Without it, a file with a fixed name is written once per page, and only has the last one
 
 The steps of a [`files` connection](16-all-steps.md#connections-of-files) read and write in its folder, and can't leave it.
 
