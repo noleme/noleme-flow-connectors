@@ -5,14 +5,16 @@
 ![GitHub](https://img.shields.io/github/license/noleme/noleme-flow-connectors)
 [![FOSSA Status](https://app.fossa.com/api/projects/git%2Bgithub.com%2Fnoleme%2Fnoleme-flow-connectors.svg?type=shield)](https://app.fossa.com/projects/git%2Bgithub.com%2Fnoleme%2Fnoleme-flow-connectors?ref=badge_shield)
 
-This library provides ready-made steps for building [`noleme-flow`](https://github.com/noleme/noleme-flow) based ETLs: files, JSON, HTTP, S3, Kafka, SQL databases, tables and archives.
+This library provides ready-made steps for building [`noleme-flow`](https://github.com/noleme/noleme-flow) based ETLs: files, JSON, HTTP, S3, Kafka, SQL databases, tables, archives, websites, Wikidata and AI agents.
+
+Flows are written in Java, or described in [YAML files](doc/13-flow-files.md). A [web application](doc/14-playground.md) lets you try them without writing code.
 
 _Note: This library is considered as "in beta" and as such significant API changes may occur without prior warning._
 
 ## I. Installation
 
 The library requires Java 25+ and `noleme-flow` 0.20+.
-Each connector is a library of its own, in order to use one, add the following in your `pom.xml`:
+Each connector is a library of its own. To use one, add the following to your `pom.xml`:
 
 ```xml
 <dependency>
@@ -40,7 +42,7 @@ If you need to stay on an older JDK, the `0.8.x` versions work with Java 11 and 
 | [`noleme-flow-connect-agent`](doc/19-agent.md) | AI agents that read, sum up and extract, with the model of your choice |
 | [`noleme-flow-connect-micrometer`](doc/11-micrometer.md) | the metrics of a flow, with [Micrometer](https://micrometer.io) |
 | [`noleme-flow-connect-resilience4j`](doc/12-resilience.md) | retries, time limits and circuit breakers, with [resilience4j](https://resilience4j.readme.io) |
-| [`noleme-flow-connect-module`](doc/13-flow-files.md) | flows described in a YAML or a JSON file, with the steps of the others |
+| [`noleme-flow-connect-module`](doc/13-flow-files.md) | flows described in a YAML or a JSON file, with the steps of the other libraries |
 
 Connectors have two layers:
 
@@ -51,7 +53,7 @@ More details on this in the [first section](doc/01-principles.md) of the documen
 
 ## III. Usage
 
-Most of the syntax actually comes from `noleme-flow`, it could be a good idea to start by having a look at it [there](https://github.com/noleme/noleme-flow).
+Most of the syntax actually comes from `noleme-flow`, so it is a good idea to start by having a look at it [there](https://github.com/noleme/noleme-flow).
 
 Let us say we have a CSV with the orders of a shop:
 
@@ -100,6 +102,22 @@ bob,200
 
 Replacing the first and the last step is all it takes for reading from S3 or from an API instead, or for writing to a database.
 
+The same flow can also be in a file, with [`noleme-flow-connect-module`](doc/13-flow-files.md):
+
+```yaml
+connections:
+  shop: { type: files, config: { path: /data/shop } }
+
+steps:
+  name:    { type: flow.text, config: { text: orders.csv } }
+  file:    { type: files.read, in: name }
+  orders:  { type: dflib.read-csv, in: file, config: { columns: [{ name: amount, type: INTEGER }] } }
+  totals:  { type: dflib.query, in: orders, config: { by: [customer], values: "customer, sum(long(amount)) as total", sort: long(total) desc } }
+  csv:     { type: dflib.write-csv, in: totals }
+  target:  { type: flow.text, config: { text: totals.csv } }
+  written: { type: files.write, in: [csv, target] }
+```
+
 All the examples of the documentation can be found in the [`samples`](samples/src/main/java/com/noleme/flow/connect/samples) module, where they are run by tests.
 
 ## IV. Documentation
@@ -111,11 +129,12 @@ What all modules have in common is described in the [principles](doc/01-principl
 * [Opening, Streaming, Joining](doc/01-principles.md#opening-streaming-joining)
 * [How Much an Item Should Hold](doc/01-principles.md#how-much-an-item-should-hold)
 * [Slices](doc/01-principles.md#slices)
+* [Steps by Name](doc/01-principles.md#steps-by-name)
 * [When Something Fails](doc/01-principles.md#when-something-fails)
 
-### Modules
+### Connectors
 
-Each module has its own page:
+Each connector has its own page, with its steps, its settings and what can go wrong:
 
 * [Files, JSON, Text & HTTP](doc/02-commons.md)
 * [S3](doc/03-s3.md)
@@ -129,7 +148,38 @@ Each module has its own page:
 * [Agents](doc/19-agent.md)
 * [Metrics with Micrometer](doc/11-micrometer.md)
 * [Retries & Time Limits](doc/12-resilience.md)
+
+### Flows in Files
+
 * [Flows in Files](doc/13-flow-files.md)
+  * [Several Flows](doc/13-flow-files.md#several-flows)
+  * [Following a Run](doc/13-flow-files.md#following-a-run)
+  * [Secrets](doc/13-flow-files.md#secrets)
+  * [Your Own Steps](doc/13-flow-files.md#your-own-steps)
+* [All the Steps, Settings and Connections](doc/16-all-steps.md)
+
+### Playground
+
+A small web application to build, run and schedule flows, from this repository:
+
+* [Getting Started](doc/14-playground.md)
+* [Building & Running Flows](doc/playground/flows.md)
+* [Schedules & APIs](doc/playground/schedules-and-apis.md)
+* [Sharing a Flow](doc/playground/sharing.md)
+  * [As a File](doc/playground/sharing.md#as-a-file)
+  * [In a Java Project](doc/playground/sharing.md#in-a-java-project)
+* [Workspaces & Connections](doc/playground/connections.md)
+* [The Assistant](doc/playground/assistant.md)
+* [Steps & Settings](doc/15-playground-steps.md)
+  * [Charts, Maps & Networks](doc/15-playground-steps.md#charts)
+  * [Wikidata](doc/15-playground-steps.md#wikidata)
+  * [Crawling a Website](doc/15-playground-steps.md#crawling-a-website)
+* [Modules](doc/playground/modules.md)
+* [Setting Up a Playground for a Team](doc/playground/team.md)
+* [Configuration](doc/playground/configuration.md)
+* [Metrics](doc/playground/metrics.md)
+* [Running it in Docker](doc/docker/README.md)
+* [Running it on Kubernetes](doc/kubernetes/README.md)
 
 ### Recipes
 
@@ -139,10 +189,12 @@ Examples which [combine several connectors](doc/08-combining.md):
 * [From a Database to a Bucket](doc/08-combining.md#from-a-database-to-a-bucket)
 * [Keeping What an API Returned](doc/08-combining.md#keeping-what-an-api-returned)
 * [An Endless Topic into Objects](doc/08-combining.md#an-endless-topic-into-objects)
+* [A Website Read by an Agent](doc/08-combining.md#a-website-read-by-an-agent)
 * [Testing a Flow](doc/08-combining.md#testing-a-flow)
 
 ### Migration
 
+* [Migrating from 0.10](doc/20-from-0.10.md)
 * [Migrating from 0.8](doc/09-from-0.8.md)
 
 ## V. Dev Installation

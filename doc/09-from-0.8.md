@@ -151,7 +151,7 @@ The JSON files that describe a CSV still work, with a few differences:
 
 | 0.8 | instead |
 |---|---|
-| `JsoupStreamParser`, `JsoupURLParser` | `Jsoup.parse(in, charset, uri)` in a `pipe`, as in [this example](/doc/02-commons.md#http) |
+| `JsoupStreamParser`, `JsoupURLParser` | `Jsoup.parse(in, charset, uri)` in a `pipe`, as in [this example](/doc/02-commons.md#http), or [`noleme-flow-connect-crawl`](/doc/17-crawl.md) |
 | `RegexReplacer` | `text -> text.replaceAll(...)` |
 | `BasicSentenceSplitter`, `BasicSentenceTokenizer`, `BasicTokenFrequency`, `BasicTokenMapping` | the JDK's `BreakIterator` for splitting sentences and words |
 | `ETL` and its exceptions | `Flow.createPipeline`, `Flow.createParallel` |

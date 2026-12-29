@@ -1,6 +1,6 @@
 # Principles
 
-The connectors are small steps for [`noleme-flow`](https://github.com/noleme/noleme-flow): reading a file, listing the objects of a bucket, parsing JSON, writing rows to a database.
+The connectors are small steps for [`noleme-flow`](https://github.com/noleme/noleme-flow): reading a file, listing the objects of a bucket, parsing JSON, writing rows to a database, asking an AI agent.
 A flow is a flat list of them, and looks something like this:
 
 ```java
@@ -50,10 +50,12 @@ static Map<String, Long> merge(Collection<Map<String, Long>> totals)
 Every step is a static method that returns a function, to be given to `pipe`, `open`, `stream`, `join` or `sink` where you would otherwise write a lambda.
 They are in classes named after their subject: `FlowFile`, `FlowJson`, `FlowS3`, `FlowKafka`...
 
+What a step does by default suits most flows. When something can be changed, it's in a record such as `KafkaProperties` or `CrawlProperties`, whose usual values are in `DEFAULT`. The page of each connector lists them.
+
 A few rules hold for all of them:
 
 * a flow says `open`, `stream`, `setMaxParallelism` or `nonFatal` itself, a step never hides them
-* clients are given ready to use, e.g. an `S3Client`, an `HttpClient`, a `DataSource` or a `Producer` ; there are no configuration classes, and closing them is up to your program
+* clients are given ready to use, e.g. an `S3Client`, an `HttpClient`, a `DataSource` or a `Producer`, and closing them is up to your program
 * a write is complete or absent, a file or an object never appears half-written
 * the same word means the same thing everywhere: `read`, `write`, `list`, `rows`, `parse`
 * there is no step for what is one call already, e.g. `path.open(Files::newInputStream)`
@@ -129,7 +131,7 @@ They are only made of public steps, and short: if one doesn't quite fit, copy it
 
 ### Steps by Name
 
-The steps of [flow files](13-flow-files.md) are classes too, in the `step` and `slice` packages of each connector. Their name starts with the one of their module, and their constructor takes the settings that a file has:
+The steps of [flow files](13-flow-files.md) are classes too, in the `step` and `slice` packages of each connector. Their names start with that of their module, and their constructor takes the settings that a file has. [All the Steps](16-all-steps.md) tells which class each one is:
 
 ```java
 static Recipient<DataFrame> largest(Path orders)
@@ -145,10 +147,10 @@ static Recipient<DataFrame> largest(Path orders)
 }
 ```
 
-They are made of the functions above, and both go in the same flow: a step by name for what a few words can say, a function for the rest.
+They are built on the functions above, and a flow can mix both: a step by name when its settings are enough, a function for the rest.
 A slice that takes a function has a second constructor that only takes settings, as in `new S3MoveObjects(s3, "archive", "2026/")`.
 
-Those of `files`, `http`, `jdbc`, `kafka` and `s3` also take what a connection opens. A record has its settings, with the names of the secrets rather than their values:
+Those that need a connection also take what it opens. A record has its settings, with the names of the secrets rather than their values:
 
 ```java
 static Collection<Map<String, Object>> largestOrders(SecretResolver secrets) throws Exception
@@ -168,7 +170,7 @@ static Collection<Map<String, Object>> largestOrders(SecretResolver secrets) thr
 }
 ```
 
-These records (`FilesFolder`, `HttpApi`, `JdbcDatabase`, `KafkaCluster` and `S3Store`), and the steps that take items of any type, such as `CommonsParseJson` or `JdbcWriteItems`, need `noleme-flow-connect-module` as a dependency. It has the steps of `flow` too, such as `FlowReadField` or `FlowEnrichItem`.
+These records (`AgentApi`, `FilesFolder`, `HttpApi`, `JdbcDatabase`, `KafkaCluster`, `S3Store` and `WikidataProperties`), and the steps that take items of any type, such as `CommonsParseJson` or `JdbcWriteItems`, need `noleme-flow-connect-module` as a dependency. It has the steps of `flow` too, such as `FlowReadField` or `FlowEnrichItem`.
 
 ### Contents
 

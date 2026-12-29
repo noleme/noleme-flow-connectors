@@ -304,7 +304,7 @@ final class CommonsSamples
     {
         return Flow.stream(() -> new IterableGenerator<>(pages)).setMaxParallelism(4)
             .open(FlowHttp.get(client))
-            .pipe(html -> Jsoup.parse(html, null, "")) // jsoup itself: there is no module for it
+            .pipe(html -> Jsoup.parse(html, null, "")) // jsoup itself
             .stream(page -> new IterableGenerator<>(page.select("h1, h2").eachText()))
             .accumulate()
             .accumulate(titles -> titles.stream().flatMap(Collection::stream).toList())

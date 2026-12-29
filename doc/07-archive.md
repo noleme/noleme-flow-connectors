@@ -71,7 +71,7 @@ There is no support for creating archives, nor for 7z.
 | slice | from → to | |
 |---|---|---|
 | `ArchiveOpenFiles(files, maxParallelism)` | `InputStream → Contents` | the files of an archive, ready for the slices that write or read them |
-| `ArchiveUnzip(maxSize, atOnce)`, `ArchiveUntar(maxSize, atOnce)` | `InputStream → Contents` | the same for one format, as [flow files](13-flow-files.md) have them |
+| `ArchiveUnzip(maxSize, atOnce)`, `ArchiveUntar(maxSize, atOnce)` | `InputStream → Contents` | the same, for a single format |
 
 ```java
 static Node unpack(Path archive, S3Client s3)
@@ -84,6 +84,25 @@ static Node unpack(Path archive, S3Client s3)
     ;
 }
 ```
+
+## In a File
+
+The module of [flow files](13-flow-files.md) is [`archive`](16-all-steps.md#archive), with the last two slices. This flow unpacks an archive whose name is given to each run:
+
+```yaml
+connections:
+  folder: { type: files, config: { path: /data/archives } }
+
+steps:
+  name:     { type: flow.input-string, config: { key: archive, example: orders-2026.tar.gz } }
+  archive:  { type: files.read, in: name }
+  tar:      { type: commons.gunzip, in: archive }
+  files:    { type: archive.untar, in: tar, config: { maxSize: 10000000 } }
+  unpacked: { type: files.save, in: [files.name, files.content], config: { into: unpacked } }
+  result:   { type: flow.collect-all, in: unpacked, config: { name: files } }
+```
+
+A zip needs no `commons.gunzip`: `archive.unzip` reads it as it is.
 
 ## What Can Go Wrong
 

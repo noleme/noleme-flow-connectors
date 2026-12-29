@@ -27,8 +27,6 @@ There is a [similar library](/doc/06-tablesaw.md) for Tablesaw. Neither needs th
 | `FlowDataFrame.concat()` | `Collection<DataFrame> → DataFrame` | the tables of a stream, one under the other ; a column that some don't have is empty for them |
 | `FlowDataFrame.requireColumns(names...)` | `DataFrame → DataFrame` | fails if one is missing |
 
-The steps of [flow files](13-flow-files.md) are in the `step` package, and take DFLib's expressions as text: `DflibReadCsv`, `DflibReadJson`, `DflibToTable`, `DflibGatherTable`, `DflibRequireColumns`, `DflibQueryTable`, `DflibFilterRows`, `DflibSelectColumns`, `DflibGroupRows`, `DflibSortRows`, `DflibJoinTables`, `DflibStackTables`, `DflibStreamRows`, `DflibListRows` and `DflibWriteCsv`. See [Steps by Name](01-principles.md#steps-by-name).
-
 ## Reading and Writing a CSV
 
 From a CSV to another one:
@@ -238,6 +236,40 @@ static Recipient<DataFrame> directory(Path directory)
 
 All of them need to have the same columns, in any order.
 DFLib's own `union` only keeps the ones they all have, `DflibOneDataFrame` fails instead. For tables that aren't meant to be the same, there is `FlowDataFrame.concat()`, which keeps every column.
+
+## In a File
+
+The module of [flow files](13-flow-files.md) is [`dflib`](16-all-steps.md#dflib). Its steps take DFLib's expressions as text, so a file can filter, compute, join and group:
+
+```yaml
+connections:
+  shop: { type: files, config: { path: /data/shop } }
+
+steps:
+  orders-name:    { type: flow.text, config: { text: orders.csv } }
+  orders-file:    { type: files.read, in: orders-name }
+  orders:         { type: dflib.read-csv, in: orders-file, config: { columns: [{ name: amount, type: INTEGER }] } }
+  customers-name: { type: flow.text, config: { text: customers.csv } }
+  customers-file: { type: files.read, in: customers-name }
+  customers:      { type: dflib.read-csv, in: customers-file }
+  named:          { type: dflib.join, in: [orders, customers], config: { on: [customer], how: LEFT } }
+  totals:
+    type: dflib.query
+    in: named
+    config:
+      where: long(amount) > 0
+      by: [country]
+      values: country, count() as orders, sum(long(amount)) as total
+      sort: long(total) desc
+      first: 10
+  result: { type: flow.collect, in: totals, config: { name: totals } }
+```
+
+* `dflib.query` filters, computes, groups, sorts and limits, in that order, and each part is optional. Each is also a step of its own, such as `dflib.where`.
+* A column is a text unless its expression tells otherwise: `long(amount)`, `decimal(price)` or `date(day)`. When the column holds text, `castAsLong(amount)` converts it.
+* `dflib.table` makes a table of a list, and `dflib.table-all` of the items of a stream, such as the rows of `jdbc.query`. `dflib.rows` goes the other way.
+
+The expressions also work from Java, where each step is a class, such as `DflibQueryTable`: see [Steps by Name](01-principles.md#steps-by-name).
 
 ## What Can Go Wrong
 

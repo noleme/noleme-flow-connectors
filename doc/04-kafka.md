@@ -47,7 +47,7 @@ The settings are those of the Kafka client. A `group.id` is required, as this is
 
 > 💡 The duration is `idleAfter`. It is only useful with joins and windows, for which [the order of records](#the-order-of-records) matters. If you use neither, `Duration.ZERO` is what you want.
 
-`KafkaProperties` also has what a reader does otherwise, such as how often it commits, or how long it waits for a broker that is lost. The defaults, `KafkaProperties.DEFAULT`, rarely need to change.
+`KafkaProperties` also has what a reader does otherwise, such as how often it commits: see [Settings](#settings).
 
 From there, a flow opens the reader and streams a topic:
 
@@ -282,8 +282,6 @@ There are a few constraints:
 | `KafkaStreamAvailable(kafka, topic)` | `Void → byte[]` | the values that a topic holds when the run starts, read as a `KafkaTopic` tells |
 | `KafkaStreamTopic(kafka, topic)` | `Void → byte[]` | the same, until the run is stopped |
 
-The other steps of [flow files](13-flow-files.md) are in the `step` package: `KafkaSendItem` and `KafkaSendItems`. All of them take what a `KafkaCluster` opens. See [Steps by Name](01-principles.md#steps-by-name).
-
 Along with [`CommonsWriteWindows`](/doc/02-commons.md#slices), `KafkaReadTopic` turns an endless topic into an object per hour:
 
 ```java
@@ -302,6 +300,58 @@ static Node topicToBucket(Extractor<KafkaReader> kafka, S3Client s3)
     ;
 }
 ```
+
+## In a File
+
+The module of [flow files](13-flow-files.md) is [`kafka`](16-all-steps.md#kafka). This is an endless topic that becomes an object per hour, as above:
+
+```yaml
+connections:
+  events:
+    type: kafka
+    config:
+      servers: broker-1.example.com:9092,broker-2.example.com:9092
+      tls: true
+      login: { user: lake, password: { secret: KAFKA_PASSWORD }, mechanism: SCRAM_SHA_512 }
+  store: { type: s3, config: { region: eu-west-3 } }
+
+steps:
+  records: { type: kafka.read, config: { topic: orders, group: orders-to-lake } }
+  orders:  { type: commons.from-json, in: records, nonFatal: true }
+  hours:   { type: flow.per-period, in: orders, config: { every: PT1H } }
+  lines:   { type: commons.json-lines, in: hours.items }
+  packed:  { type: commons.gzip, in: lines }
+  target:  { type: s3.under, in: hours.start, config: { bucket: lake, path: "orders/{}.jsonl.gz" } }
+  written: { type: s3.write, in: [packed, target], config: { ifAbsent: true } }
+```
+
+* `kafka.read` goes on until the run is stopped. `kafka.available` gives what the topic holds when the run starts, for a flow that is run from time to time.
+* What a run has done is remembered for its `group`, and the next one goes on from there. Give each flow its own.
+* `start` is for a group that has read nothing yet: from the oldest records, or with `LATEST`, from those to come.
+* An hour ends even if nothing comes after it. `late` is how long to wait for the records of an hour that is over, a minute by default.
+* `nonFatal` leaves out what isn't JSON. Otherwise the run fails, and so does the next one.
+
+A flow in a file reads all the partitions of a topic. To [share them](#several-instances) between several instances, write it in Java.
+
+A [`kafka` connection](16-all-steps.md#connections-of-kafka) can sign in with a user and a password (`PLAIN` or `SCRAM`), or with a certificate. There is no OAuth, Kerberos or AWS IAM. From Java, with your own settings for Kafka's client, `FlowKafka.connect` takes any of them.
+
+From Java, the connection is the record `KafkaCluster`, and each step is a class, such as `KafkaSendItem`: see [Steps by Name](01-principles.md#steps-by-name).
+
+## Settings
+
+`KafkaProperties.of(idleAfter)` has the usual ones. These are the ones that a flow may need to change, with the constructor:
+
+| `KafkaProperties` | default | |
+|---|---|---|
+| `idleAfter` | 1 s | how long a partition can have nothing new before the others go on without it: see [The Order of Records](#the-order-of-records) |
+| `kept` | 1,000 | how many records of a partition can wait in memory. `connect` uses twice the `max.poll.records` of the client |
+| `farAhead` | 1 min | how far ahead of the others the time of a record has to be to look wrong |
+| `giveUpAfter` | 1 min | how long to wait for a partition that doesn't answer, before going on without it |
+| `betweenCommits` | 0.1 s | how often what is done is committed |
+| `betweenTimes` | 1 s | how often `withClock` tells the time while nothing comes |
+| `drain` | 2 min | with `share`, how long to finish what is in progress when the partitions are dealt again. Keep it under the `max.poll.interval.ms` of the client |
+
+The others are how often it asks the brokers for something, and how long it waits for their answers. Their Javadoc describes them.
 
 ## What Can Go Wrong
 

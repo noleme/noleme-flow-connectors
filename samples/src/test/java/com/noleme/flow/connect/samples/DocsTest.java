@@ -1,6 +1,9 @@
 package com.noleme.flow.connect.samples;
 
 import com.noleme.flow.connect.commons.FlowFile;
+import com.noleme.flow.connect.module.FlowModule;
+import com.noleme.flow.connect.module.definition.FlowDefinition;
+import com.noleme.flow.connect.module.graph.FlowTypes;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
@@ -18,12 +21,15 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * The Java that the documentation shows is a copy of the samples, so it compiles and does what the other tests check.
+ * The Java that the documentation shows is a copy of the samples, so it compiles and does what the other tests check. Its flows in YAML
+ * have the steps and the settings that there are.
  */
 class DocsTest
 {
     private static final Path ROOT = Path.of("..");
+    private static final FlowTypes TYPES = new FlowTypes(FlowModule.all());
     private static final Pattern JAVA = Pattern.compile("```java\n(.*?)```", Pattern.DOTALL);
+    private static final Pattern YAML = Pattern.compile("```yaml\n(.*?)```", Pattern.DOTALL);
     private static final Pattern JAVADOC = Pattern.compile("/\\*\\*.*?\\*/", Pattern.DOTALL);
 
     @ParameterizedTest @MethodSource("pages")
@@ -37,6 +43,22 @@ class DocsTest
             assertTrue(samples.stream().anyMatch(sample -> sample.contains(lines(code))), page + " has code that isn't in the samples:\n" + code);
     }
 
+    /* Those of the playground also have its own steps, and settings of the application */
+    @ParameterizedTest @MethodSource("pages")
+    void flowsAreRight(Path page) throws Exception
+    {
+        if (page.getFileName().toString().contains("playground"))
+            return;
+        for (var yaml : blocks(YAML, page))
+        {
+            if (yaml.lines().noneMatch("steps:"::equals))
+                continue;
+            var flow = FlowDefinition.ofYaml(yaml);
+            assertFalse(flow.steps().isEmpty(), page + " has a flow without steps:\n" + yaml);
+            assertEquals(List.of(), TYPES.check(flow).problems(), page + " has a flow that is wrong:\n" + yaml);
+        }
+    }
+
     static List<Path> pages() throws Exception
     {
         var pages = new ArrayList<>(FlowFile.list("*.md").transform(ROOT.resolve("doc")));
@@ -48,13 +70,18 @@ class DocsTest
     @Test
     void theDocsHaveCode() throws Exception
     {
-        assertEquals(17, pages().size());
+        assertEquals(21, pages().size());
         assertFalse(code(ROOT.resolve("README.md")).isEmpty());
     }
 
     private static List<String> code(Path page) throws IOException
     {
-        return JAVA.matcher(Files.readString(page)).results()
+        return blocks(JAVA, page);
+    }
+
+    private static List<String> blocks(Pattern language, Path page) throws IOException
+    {
+        return language.matcher(Files.readString(page)).results()
             .map(block -> block.group(1))
             .toList()
         ;

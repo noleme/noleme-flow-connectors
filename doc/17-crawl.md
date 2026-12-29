@@ -45,7 +45,7 @@ static Recipient<Path> products(URI shop, Path target)
 }
 ```
 
-A field is found with a CSS selector. It has the text of the first element that matches, or one of its attributes.
+A field is found with a CSS selector. Its value is the text of the first element that matches, or one of its attributes.
 `href` and `src` become whole addresses.
 
 The same steps read XML, such as a feed. A tag with a namespace is written `dc|date`:
@@ -87,6 +87,35 @@ static Recipient<List<Object>> titles(HttpClient client, URI feed)
 > 💡 On a website that isn't yours, set a `pause` of a second or more, and an `agent` that tells who you are.
 
 A crawl reads one page at a time, whatever the `maxParallelism` of its stream. It stays on the site of the first page, and keeps nothing from one run to the next.
+
+## In a File
+
+The module of [flow files](13-flow-files.md) is [`crawl`](16-all-steps.md#crawl). This is the example above, whose first page is given to each run:
+
+```yaml
+connections:
+  results: { type: files, config: { path: /data/results } }
+
+steps:
+  shop:  { type: flow.input-string, config: { key: shop, example: "https://shop.example.com" } }
+  pages: { type: crawl.follow, in: shop, config: { depth: 2, pages: 100, matching: /products/, pause: PT1S, agent: price-watch/1.0 } }
+  products:
+    type: crawl.extract
+    in: pages
+    config:
+      fields:
+        - { name: sku, select: .product .sku, required: true }
+        - { name: price, select: .product .price }
+        - { name: photo, select: .product img, attribute: src }
+  table:  { type: dflib.table-all, in: products }
+  csv:    { type: dflib.write-csv, in: table }
+  name:   { type: flow.text, config: { text: products.csv } }
+  saved:  { type: files.write, in: [csv, name] }
+```
+
+The settings of `CrawlLimits` and `CrawlProperties` are among those of the steps. `crawl.links` gives the links of a page as a stream, to choose what to do with each.
+
+From Java, each step is a class, such as `CrawlExtractItem`: see [Steps by Name](01-principles.md#steps-by-name).
 
 ## What Can Go Wrong
 

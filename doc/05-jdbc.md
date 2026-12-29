@@ -194,6 +194,8 @@ A name that has no value fails, a value that is null doesn't.
 
 What looks like a name but isn't stays as it is: what is between quotes, in a comment, or a cast such as `::date`.
 
+`${key}` names a value that is the same for every item, and is given with the statement: `NamedSql.of("… where day = ${day} and id = :id", Map.of("day", day))`.
+
 ### Windows
 
 With windows, totals for each hour:
@@ -228,8 +230,6 @@ static Node hourlyTotals(DataSource database, FlowOut<Order> orders)
 | `JdbcQueryItems(database, sql)` | `I → Map` | the same for items of any type, whose fields the query names, as in `where id = :id` |
 | `JdbcQueryRows(database, sql)` | `Void → Map` | the rows of a query |
 
-The other steps of [flow files](13-flow-files.md) are in the `step` package: `JdbcLookUpItem`, `JdbcWriteItem` and `JdbcWriteItems`. See [Steps by Name](01-principles.md#steps-by-name).
-
 `JdbcQueryEach` is the counterpart of `lookup` for queries which return a lot of rows.
 Here, each customer has their own file:
 
@@ -247,6 +247,54 @@ static Recipient<Collection<Path>> filePerCustomer(DataSource database, List<Str
     ;
 }
 ```
+
+## In a File
+
+The module of [flow files](13-flow-files.md) is [`jdbc`](16-all-steps.md#jdbc). This flow copies the large orders of a database to another one:
+
+```yaml
+connections:
+  shop:    { type: jdbc, config: { url: "jdbc:postgresql://shop.example.com/shop", user: reader, password: { secret: SHOP_PASSWORD } } }
+  reports: { type: jdbc, config: { url: "jdbc:postgresql://reports.example.com/reports", user: writer, password: { secret: REPORTS_PASSWORD } } }
+
+steps:
+  orders:
+    type: jdbc.query
+    connection: shop
+    config: { sql: "select id, customer, amount from orders where amount >= 1000" }
+  saved:
+    type: jdbc.write
+    connection: reports
+    in: orders
+    config:
+      sql: >-
+        insert into large_orders (id, customer, amount) values (:id, :customer, :amount)
+        on conflict (id) do update set amount = excluded.amount
+  result: { type: flow.collect, in: saved, config: { name: rows } }
+```
+
+* `:id` is the field `id` of each item. An item without fields, such as a text, is `:value`.
+* `jdbc.write` writes all the items of a stream in one transaction, so they are all in memory. `jdbc.write-each` has a transaction for each.
+* `${day}` is the input `day` of the run.
+
+Both are always values. Whatever someone types, it can't change what the SQL does:
+
+| | |
+|---|---|
+| `where day = ${day}` | the value itself, with its type |
+| `where name like '%${name}%'` | a text with the value in it |
+| `where day > date '${day}' - interval '${days} days'` | the same, for a date or a duration |
+| `where id in (${ids})` | each value of a list, which can't be empty |
+
+So an input can't be the name of a table or a column, nor a part of the SQL such as `desc`. For that, write one step for each case.
+
+A [`jdbc` connection](16-all-steps.md#connections-of-jdbc) opens a pool, which needs two more dependencies: `io.agroal:agroal-pool`, and the driver of your database.
+
+From Java, the connection is the record `JdbcDatabase`, and each step is a class, such as `JdbcWriteItems`: see [Steps by Name](01-principles.md#steps-by-name).
+
+## Settings
+
+`FlowJdbc.query(sql, parameters, properties)` can take a `JdbcProperties`, which has a single setting: `fetchSize`, how many rows the driver reads ahead, 1,000 by default. Lower it if rows are large.
 
 ## What Can Go Wrong
 
