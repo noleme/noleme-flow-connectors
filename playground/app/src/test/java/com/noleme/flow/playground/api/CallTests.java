@@ -201,7 +201,7 @@ abstract class CallTests extends RunningPlayground
         this.endpoint(flow, "said", "TEXT", List.of("who"), Map.of("shop", "here")).statusCode(200);
         for (int i = 0; i < 5; i++)
             this.call(flow, "{\"who\": \"a\"}").statusCode(200);
-        assertEquals(4, this.activations.latest(Filter.of(flow.id()), FIRST).total());
+        this.await(() -> this.activations.latest(Filter.of(flow.id()), FIRST).total() == 4);
         assertTrue(this.activations.find(first).isPresent());
     }
 

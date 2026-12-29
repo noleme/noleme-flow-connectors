@@ -57,7 +57,6 @@ final class Run
     private final Stores stores;
     private final Room room;
     private final SchedulerProperties properties;
-    private final HistoryProperties history;
     private final Instant start = Instant.now();
     private final ActivationLog log;
     private final Meters meters;
@@ -114,7 +113,6 @@ final class Run
         this.stores = stores;
         this.room = room;
         this.properties = properties;
-        this.history = history;
         this.log = new ActivationLog(room, history);
         this.meters = new Meters(work.asked().flow());
         this.server = server;
@@ -278,7 +276,6 @@ final class Run
             this.measure();
             try {
                 this.stores.activations().end(this.id(), told.state(), told.outcome());
-                this.forgetTheOldest();
                 this.answer.complete(told);
                 return;
             }
@@ -324,16 +321,6 @@ final class Run
         }
         catch (RuntimeException e) {
             this.unwritten("What was measured", e);
-        }
-    }
-
-    private void forgetTheOldest()
-    {
-        try {
-            this.stores.activations().keepLatest(this.id(), this.history.maxRuns());
-        }
-        catch (RuntimeException e) {
-            logger.warn("The runs before the activation {} can't be forgotten: the next one tries again", this.id(), e);
         }
     }
 

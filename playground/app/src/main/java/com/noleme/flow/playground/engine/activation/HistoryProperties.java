@@ -9,6 +9,7 @@ import java.time.Duration;
 public interface HistoryProperties
 {
     int maxRuns();
+    Duration cleaningInterval();
     int maxLogLines();
     int maxFailures();
     int maxItems();
