@@ -67,12 +67,16 @@ public final class FlowHttp
     /** Same as {@link #send(HttpClient)}, with properties of your own. */
     public static Transformer<HttpRequest, InputStream> send(HttpClient client, HttpProperties properties)
     {
-        return request -> {
-            var response = client.send(request, HttpResponse.BodyHandlers.ofInputStream());
-            if (response.statusCode() / 100 == 2)
-                return response.body();
-            throw new HttpStatusException(request.method(), request.uri(), response.statusCode(), excerpt(response.body(), properties.longestReason()));
-        };
+        return request -> answer(client, request, properties).body();
+    }
+
+    /** With its headers. Its body has to be closed. */
+    static HttpResponse<InputStream> answer(HttpClient client, HttpRequest request, HttpProperties properties) throws IOException, InterruptedException
+    {
+        var response = client.send(request, HttpResponse.BodyHandlers.ofInputStream());
+        if (response.statusCode() / 100 == 2)
+            return response;
+        throw new HttpStatusException(request.method(), request.uri(), response.statusCode(), excerpt(response.body(), properties.longestReason()));
     }
 
     /**

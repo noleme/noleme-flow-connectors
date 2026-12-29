@@ -8,15 +8,17 @@ connections:
     config: { base: "http://localhost:8190/partner/" }
 
 steps:
-  items:
+  page:
     type: http.pages
     connection: partner
     config: { path: products, items: items, next: next }
 
+  item: { type: flow.each, in: page }
+
   saved:
     type: jdbc.write
     connection: shop
-    in: items
+    in: item
     config:
       sql: >-
         insert into products (sku, name, price, updated_at) values (:sku, :name, :price, current_timestamp)

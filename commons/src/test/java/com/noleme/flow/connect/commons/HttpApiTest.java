@@ -1,5 +1,6 @@
 package com.noleme.flow.connect.commons;
 
+import com.noleme.flow.connect.commons.HttpApi.Header;
 import com.noleme.flow.connect.commons.HttpApi.Key;
 import com.noleme.flow.connect.commons.HttpApi.Login;
 import com.noleme.flow.connect.module.secret.SecretResolver;
@@ -48,18 +49,18 @@ class HttpApiTest
         var key = Optional.of(new Key("X-Shop", new Secret("KEY")));
 
         assertEquals(
-            Map.of("User-Agent", "shop", "Authorization", "Bearer the TOKEN", "X-Shop", "the KEY", "Accept", "text/csv"),
-            new HttpApi(base, token, Optional.empty(), key, Optional.of("text/csv"), "shop", LONG, LONG).headers(secrets)
+            Map.of("User-Agent", "shop", "authorization", "Bearer the TOKEN", "X-Shop", "the KEY", "Accept", "text/csv", "X-Version", "2"),
+            new HttpApi(base, token, Optional.empty(), key, Optional.of("text/csv"), Optional.of(List.of(new Header("authorization", "mine"), new Header("X-Version", "2"))), "shop", LONG, LONG).headers(secrets)
         );
         /* As RFC 7617 writes "me:the PASSWORD" */
         assertEquals(
             Map.of("User-Agent", "shop", "Authorization", "Basic bWU6dGhlIFBBU1NXT1JE"),
-            new HttpApi(base, Optional.empty(), login, Optional.empty(), Optional.empty(), "shop", LONG, LONG).headers(secrets)
+            new HttpApi(base, Optional.empty(), login, Optional.empty(), Optional.empty(), Optional.empty(), "shop", LONG, LONG).headers(secrets)
         );
 
-        assertThrows(IllegalArgumentException.class, () -> new HttpApi(base, token, login, Optional.empty(), Optional.empty(), "shop", LONG, LONG));
+        assertThrows(IllegalArgumentException.class, () -> new HttpApi(base, token, login, Optional.empty(), Optional.empty(), Optional.empty(), "shop", LONG, LONG));
         /* It would be sent to any address */
-        assertThrows(IllegalArgumentException.class, () -> new HttpApi(Optional.empty(), Optional.empty(), Optional.empty(), key, Optional.empty(), "shop", LONG, LONG));
-        assertThrows(IllegalArgumentException.class, () -> new HttpApi(Optional.empty(), Optional.empty(), login, Optional.empty(), Optional.empty(), "shop", LONG, LONG));
+        assertThrows(IllegalArgumentException.class, () -> new HttpApi(Optional.empty(), Optional.empty(), Optional.empty(), key, Optional.empty(), Optional.empty(), "shop", LONG, LONG));
+        assertThrows(IllegalArgumentException.class, () -> new HttpApi(Optional.empty(), Optional.empty(), login, Optional.empty(), Optional.empty(), Optional.empty(), "shop", LONG, LONG));
     }
 }

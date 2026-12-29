@@ -313,13 +313,15 @@ Reads and writes files in a folder of the server that runs the flows.
 
 ## http
 
-Calls web servers and APIs, page after page when an API has several.
+Reads from web servers and APIs, page after page when an API has several, and sends to them.
 
 | Step | What it does | In Java |
 |---|---|---|
 | `http.get` | Fetches an address, and opens the answer | `HttpGet` |
 | `http.get-each` | Fetches an address for each value, and opens the answer | `HttpGetEach` |
-| `http.pages` | Follows the pages of an API, and streams their items | `HttpFollowPages` |
+| `http.send` | Sends a value to an address, to create, change or remove something, and opens the answer | `HttpSend` |
+| `http.pages` | Follows the pages of an API that tells where the next one is, and streams them. Each page is a list: use `flow.each` for its items | `HttpFollowPages` |
+| `http.numbered-pages` | Asks an API for its pages by their number, until one is empty, and streams them. Each page is a list: use `flow.each` for its items | `HttpCountPages` |
 
 ### Settings of `http`
 
@@ -327,9 +329,21 @@ Calls web servers and APIs, page after page when an API has several.
 |---|---|---|---|
 | `http.get` | **`path`** | A path under the connection's base address, such as `rates`, or a full address if it has none |  |
 | `http.get-each` | `path` | The path to request. `{}` is replaced with the value, as in `products/{}`, and `{name}` with one of its fields, as in `map?x={place.x}`. For a table or a list, `{name}` becomes all its values, as in `12,15,18`, so watch the length of the address | `{}` |
+| `http.send` | **`path`** | Where to send it. `{}` is replaced with the value, and `{name}` with one of its fields, as in `orders/{id}` |  |
+|  | `method` | What the server is asked to do. Most APIs create with `POST`, replace with `PUT`, change with `PATCH` and remove with `DELETE` | `POST` |
+|  | `body` | What is sent: the value as `JSON`, its fields as those of a `FORM`, or `NOTHING` but the address. Texts and bytes are sent as they are. By default, `JSON`, and `NOTHING` with `DELETE` |  |
+|  | `contentType` | The type of what is sent, for a text or bytes that aren't JSON, such as `text/csv`. By default, that of `body` |  |
+|  | `headers` | Other headers, such as an `Idempotency-Key` that keeps a second attempt from creating twice. `{name}` in a value is replaced with a field of what is sent. They aren't for passwords, which go in the connection |  |
+|  | **`headers[].name`** |  |  |
+|  | **`headers[].value`** |  |  |
 | `http.pages` | **`path`** | The path of the first page |  |
-|  | **`items`** | The field with the items of a page |  |
-|  | **`next`** | The field with the path of the next page. When it's missing, the page is the last one |  |
+|  | `items` | The field with the items of a page, as in `results` or `data.orders`. By default, the page is the list itself |  |
+|  | `next` | The field that tells the next page, as in `next` or `paging.next`. When it's missing or empty, the page is the last one. By default, the `Link` header tells it, as with GitHub |  |
+|  | `nextPath` | The path of the next page, when `next` only has a cursor: `{}` is replaced with it, as in `orders?after={}`. By default, `next` has the path itself |  |
+| `http.numbered-pages` | **`path`** | The path of a page. `{}` is replaced with its number, as in `orders?page={}&size=100` |  |
+|  | `items` | The field with the items of a page, as in `results` or `data.orders`. By default, the page is the list itself |  |
+|  | `first` | The number of the first page. Use `0` for an API that counts items instead of pages, as in `orders?offset={}&limit=100` | `1` |
+|  | `step` | What to add for each page. For an API that counts items, use the size of a page, such as `100` | `1` |
 
 ### Connections of `http`
 
@@ -344,6 +358,9 @@ Calls web servers and APIs, page after page when an API has several.
 | `key.header` | The name of the header that the server reads | `X-Api-Key` |
 | **`key.value`** | A secret: `{ secret: NAME }` |  |
 | `accept` | The format to request, such as `application/json` |  |
+| `headers` | Other headers, sent with each request, such as the version of the API to use. They aren't for passwords, which are secrets |  |
+| **`headers[].name`** |  |  |
+| **`headers[].value`** |  |  |
 | `agent` | The name sent with each request, to say who is asking. Some APIs ask for the name of your application, and a way to contact you | `noleme-flow` |
 | `timeout` | The time limit for a full response. Raise it for large downloads and for responses that never end | `PT2M` |
 | `connectTimeout` | How long to wait for the server to accept a connection | `PT30S` |

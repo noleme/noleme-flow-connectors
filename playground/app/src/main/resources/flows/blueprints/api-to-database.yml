@@ -6,16 +6,18 @@ connections:
     config: { base: "http://localhost:8190/partner/" }
 
 steps:
-  items:
+  pages:
     type: http.pages
     connection: partner
     config: { path: products, items: items, next: next }
+
+  item: { type: flow.each, in: pages }
 
   # A page at a time, each in one transaction
   saved:
     type: jdbc.write
     connection: shop
-    in: items
+    in: item
     config:
       sql: >-
         insert into products (sku, name, price) values (:sku, :name, :price)
