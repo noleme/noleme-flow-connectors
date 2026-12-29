@@ -1,0 +1,152 @@
+{
+  "realm": "playground",
+  "enabled": true,
+  "sslRequired": "none",
+  "roles": {
+    "realm": [
+      {
+        "name": "playground-admin"
+      },
+      {
+        "name": "playground-operator"
+      },
+      {
+        "name": "playground-viewer"
+      }
+    ]
+  },
+  "clients": [
+    {
+      "clientId": "playground",
+      "name": "Flow playground",
+      "secret": "playground-login-for-this-machine",
+      "standardFlowEnabled": true,
+      "directAccessGrantsEnabled": false,
+      "redirectUris": [
+        "http://localhost:8190/*",
+        "http://127.0.0.1:8190/*"
+      ],
+      "attributes": {
+        "post.logout.redirect.uris": "+"
+      },
+      "protocolMappers": [
+        {
+          "name": "groups",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-usermodel-realm-role-mapper",
+          "config": {
+            "claim.name": "groups",
+            "multivalued": "true",
+            "jsonType.label": "String",
+            "id.token.claim": "true",
+            "access.token.claim": "true"
+          }
+        }
+      ]
+    },
+    {
+      "clientId": "agents",
+      "name": "Agents of the flow playground",
+      "publicClient": true,
+      "standardFlowEnabled": true,
+      "directAccessGrantsEnabled": false,
+      "redirectUris": [
+        "http://localhost:8765/callback"
+      ],
+      "attributes": {
+        "pkce.code.challenge.method": "S256"
+      },
+      "protocolMappers": [
+        {
+          "name": "groups",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-usermodel-realm-role-mapper",
+          "config": {
+            "claim.name": "groups",
+            "multivalued": "true",
+            "jsonType.label": "String",
+            "id.token.claim": "true",
+            "access.token.claim": "true"
+          }
+        },
+        {
+          "name": "for the playground",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-audience-mapper",
+          "config": {
+            "included.client.audience": "playground",
+            "access.token.claim": "true"
+          }
+        }
+      ]
+    }
+  ],
+  "users": [
+    {
+      "username": "ann",
+      "firstName": "Ann",
+      "lastName": "Example",
+      "email": "ann@example.com",
+      "emailVerified": true,
+      "enabled": true,
+      "credentials": [
+        {
+          "type": "password",
+          "value": "playground"
+        }
+      ],
+      "realmRoles": [
+        "playground-admin"
+      ]
+    },
+    {
+      "username": "bob",
+      "firstName": "Bob",
+      "lastName": "Example",
+      "email": "bob@example.com",
+      "emailVerified": true,
+      "enabled": true,
+      "credentials": [
+        {
+          "type": "password",
+          "value": "playground"
+        }
+      ],
+      "realmRoles": [
+        "playground-operator"
+      ]
+    },
+    {
+      "username": "cyd",
+      "firstName": "Cyd",
+      "lastName": "Example",
+      "email": "cyd@example.com",
+      "emailVerified": true,
+      "enabled": true,
+      "credentials": [
+        {
+          "type": "password",
+          "value": "playground"
+        }
+      ],
+      "realmRoles": [
+        "playground-viewer"
+      ]
+    },
+    {
+      "username": "dan",
+      "firstName": "Dan",
+      "lastName": "Example",
+      "email": "dan@example.com",
+      "emailVerified": true,
+      "enabled": true,
+      "credentials": [
+        {
+          "type": "password",
+          "value": "playground"
+        }
+      ],
+      "realmRoles": []
+    }
+  ]
+}

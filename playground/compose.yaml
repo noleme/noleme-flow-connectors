@@ -1,0 +1,182 @@
+# What the flows of the playground read and write. Only the server that runs them can reach them. It starts with the data of a made-up shop, which is in services/.
+#   docker compose up --wait     starts it all
+#   docker compose down -v       stops it, and forgets what the flows wrote
+# With --profile playground after docker compose, the playground itself runs there too: see doc/docker/README.md
+# With --profile login, there is also somewhere to sign in: see doc/playground/team.md
+# With --profile metrics, there are also Prometheus and Grafana: see doc/playground/metrics.md
+name: flow-playground
+
+services:
+  # As Maven packaged it: mvn package -DskipTests -pl app -am
+  playground:
+    # Only when it's asked for: it runs without Docker otherwise
+    profiles: [playground]
+    image: flow-playground
+    build:
+      context: app
+      dockerfile: src/main/docker/Dockerfile.jvm
+    # On Linux, PLAYGROUND_USER="$(id -u):0" lets it write in ./data
+    user: ${PLAYGROUND_USER:-185:0}
+    ports:
+      # Unless it has a login, only the server itself should reach it
+      - "127.0.0.1:8190:8190"
+    environment:
+      PLAYGROUND_DATABASE: ${PLAYGROUND_DATABASE:-sqlite}
+      # The connections to the services, which have other addresses from here
+      PLAYGROUND_SETTINGS: /deployments/services.yaml
+      PLAYGROUND_SERVICES_STORE: http://store:8333
+      PLAYGROUND_SERVICES_POSTGRESQL: postgres:5432
+      PLAYGROUND_SERVICES_KAFKA: kafka:19092
+      # The workspaces of the samples. With a login, everyone who signs in can run what is there
+      PLAYGROUND_DEMO: ${PLAYGROUND_DEMO:-true}
+      # The time zone of schedules and dates
+      TZ: ${TZ:-UTC}
+      # Which model answers in the chat, of those of playground.chat.models. The image has no claude command
+      PLAYGROUND_CHAT_MODEL: ${PLAYGROUND_CHAT_MODEL:-anthropic}
+      # For the chat, depending on the provider of its model, and for the login. Those of whoever starts it, if they have some
+      ANTHROPIC_API_KEY:
+      OPENAI_API_KEY:
+      PLAYGROUND_LOGIN_SECRET:
+    volumes:
+      - playground-db:/deployments/db
+      - ./data:/deployments/data
+      - ./app/src/main/resources/application-dev.yaml.dist:/deployments/services.yaml:ro
+      - ./config:/deployments/config:ro
+      - ./secrets:/deployments/secrets:ro
+      - ./custom-modules:/deployments/custom-modules:ro
+    depends_on:
+      postgres:
+        condition: service_healthy
+      store:
+        condition: service_started
+      kafka:
+        condition: service_started
+    healthcheck:
+      test: wget -q -O /dev/null http://127.0.0.1:9190/q/health/ready
+      interval: 1s
+      retries: 60
+
+  # "shop" is for the flows. "playground" is for the application, if it's started with PLAYGROUND_DATABASE=postgresql
+  postgres:
+    image: postgres:18.6-alpine
+    ports:
+      - "127.0.0.1:5433:5432"
+    environment:
+      POSTGRES_USER: playground
+      POSTGRES_PASSWORD: playground
+      POSTGRES_DB: shop
+    volumes:
+      - postgres-data:/var/lib/postgresql
+      - ./services/shop.sql:/docker-entrypoint-initdb.d/shop.sql:ro
+      - ./services/playground.sql:/docker-entrypoint-initdb.d/playground.sql:ro
+    healthcheck:
+      # The server that fills the database the first time doesn't listen there
+      test: pg_isready -h 127.0.0.1 -U playground -d shop
+      interval: 1s
+      retries: 60
+
+  # An S3-compatible store. Its files are at http://localhost:8889/buckets/
+  store:
+    image: chrislusf/seaweedfs:4.59
+    command: mini -dir=/data
+    ports:
+      - "127.0.0.1:8334:8333"
+      - "127.0.0.1:8889:8888"
+    environment:
+      AWS_ACCESS_KEY_ID: playground
+      AWS_SECRET_ACCESS_KEY: playground
+      S3_BUCKET: orders,reports,exports,replica,lake
+    volumes:
+      - store-data:/data
+      - ./services:/services:ro
+    post_start:
+      - command: sh /services/fill-store.sh
+
+  kafka:
+    image: apache/kafka:4.4.0
+    ports:
+      - "127.0.0.1:9092:9092"
+    environment:
+      KAFKA_NODE_ID: 1
+      KAFKA_PROCESS_ROLES: broker,controller
+      # A client goes to the address that the broker tells: one for the server itself, and one for the other containers
+      KAFKA_LISTENERS: PLAINTEXT://:9092,CONTAINERS://:19092,CONTROLLER://:9093
+      KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://localhost:9092,CONTAINERS://kafka:19092
+      KAFKA_INTER_BROKER_LISTENER_NAME: PLAINTEXT
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: PLAINTEXT:PLAINTEXT,CONTAINERS:PLAINTEXT,CONTROLLER:PLAINTEXT
+      KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
+      KAFKA_CONTROLLER_QUORUM_VOTERS: 1@localhost:9093
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
+      KAFKA_GROUP_INITIAL_REBALANCE_DELAY_MS: 0
+      KAFKA_LOG_DIRS: /var/lib/kafka/data
+    volumes:
+      - kafka-data:/var/lib/kafka/data
+      - ./services:/services:ro
+    post_start:
+      - command: sh /services/fill-topics.sh
+
+  # An identity provider, to try the login of the playground. Its people are ann (an admin), bob (an operator), cyd (a viewer) and dan
+  # (nothing yet), and their password is playground. Its own pages are at http://localhost:8180, for admin with the same password
+  keycloak:
+    profiles: [login]
+    image: quay.io/keycloak/keycloak:26.8.4
+    command: start-dev --import-realm
+    environment:
+      KC_BOOTSTRAP_ADMIN_USERNAME: admin
+      KC_BOOTSTRAP_ADMIN_PASSWORD: playground
+      # What the browser calls it. The playground calls it keycloak:8080 when it runs here too
+      KC_HOSTNAME: http://localhost:8180
+      KC_HOSTNAME_BACKCHANNEL_DYNAMIC: "true"
+      KC_HEALTH_ENABLED: "true"
+    ports:
+      - "127.0.0.1:8180:8080"
+    volumes:
+      - ./services/keycloak/playground.json:/opt/keycloak/data/import/playground.json:ro
+    healthcheck:
+      # It has no wget and no curl
+      test: exec 3<>/dev/tcp/127.0.0.1/9000 && printf 'GET /health/ready HTTP/1.1\r\nHost:localhost\r\nConnection:close\r\n\r\n' >&3 && grep -q '"UP"' <&3
+      interval: 2s
+      retries: 60
+
+  # Reads the metrics of the playground, wherever it runs, and keeps them for 14 days
+  prometheus:
+    profiles: [metrics]
+    image: prom/prometheus:v3.17.0
+    ports:
+      - "127.0.0.1:9090:9090"
+    # On Linux, only this gives a container the name of the server
+    extra_hosts:
+      - host.docker.internal:host-gateway
+    volumes:
+      - ./services/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - prometheus-data:/prometheus
+    healthcheck:
+      test: wget -q -O /dev/null http://127.0.0.1:9090/-/ready
+      interval: 1s
+      retries: 60
+
+  # Shows them, without a sign-in. All it needs is in services/grafana: to change something there, sign in as admin, with the password admin
+  grafana:
+    profiles: [metrics]
+    image: grafana/grafana:13.4.1
+    ports:
+      - "127.0.0.1:3000:3000"
+    environment:
+      GF_AUTH_ANONYMOUS_ENABLED: "true"
+      GF_DASHBOARDS_DEFAULT_HOME_DASHBOARD_PATH: /etc/grafana/dashboards/activity.json
+      # It would download some at each start
+      GF_PLUGINS_PREINSTALL_DISABLED: "true"
+    volumes:
+      - ./services/grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./services/grafana/dashboards:/etc/grafana/dashboards:ro
+    healthcheck:
+      test: wget -q -O /dev/null http://127.0.0.1:3000/api/health
+      interval: 1s
+      retries: 60
+
+volumes:
+  playground-db:
+  postgres-data:
+  store-data:
+  kafka-data:
+  prometheus-data:

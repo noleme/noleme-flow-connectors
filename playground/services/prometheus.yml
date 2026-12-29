@@ -1,0 +1,15 @@
+global:
+  # Grafana knows it too: see grafana/provisioning/datasources
+  scrape_interval: 15s
+
+storage:
+  tsdb:
+    retention:
+      time: 14d
+
+scrape_configs:
+  - job_name: playground
+    metrics_path: /q/metrics
+    static_configs:
+      # Where it runs: in this compose, or on this server, with mvn. The other one is always down
+      - targets: ["playground:9190", "host.docker.internal:9190"]
