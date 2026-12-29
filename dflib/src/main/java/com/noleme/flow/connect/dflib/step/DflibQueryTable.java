@@ -2,11 +2,14 @@ package com.noleme.flow.connect.dflib.step;
 
 import com.fasterxml.jackson.annotation.JsonPropertyDescription;
 import com.noleme.flow.actor.transformer.Transformer;
+import com.noleme.flow.connect.module.settings.InputsOf;
 import com.noleme.flow.connect.module.settings.Limits;
 import org.dflib.DataFrame;
 
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
+import java.util.function.Supplier;
 import java.util.stream.Stream;
 
 /**
@@ -18,11 +21,21 @@ public record DflibQueryTable(
     @JsonPropertyDescription("3. Group: the columns to group by. Each group becomes one row, with the columns set in `values`") Optional<List<String>> by,
     @JsonPropertyDescription("The columns of each group, as in `customer, count() as orders`. If `by` is empty, the result is a single row" + Expressions.NOTHING) Optional<String> values,
     @JsonPropertyDescription("4. Sort: the sort order, as in `long(orders) desc, customer`") Optional<String> sort,
-    @JsonPropertyDescription("5. Limit: how many rows to keep from the top") @Limits(min = 1) Optional<Integer> first
+    @JsonPropertyDescription("5. Limit: how many rows to keep from the top") @Limits(min = 1) Optional<Integer> first,
+    @InputsOf({"where", "columns", "values", "sort"}) Map<String, Object> inputs
 ) implements Transformer<DataFrame, DataFrame>
 {
+    public DflibQueryTable(Optional<String> where, Optional<String> columns, Optional<List<String>> by, Optional<String> values, Optional<String> sort, Optional<Integer> first)
+    {
+        this(where, columns, by, values, sort, first, Map.of());
+    }
+
     public DflibQueryTable
     {
+        where = where.map(text -> named("where", () -> Expressions.filled(text, inputs)));
+        columns = columns.map(text -> named("columns", () -> Expressions.filled(text, inputs)));
+        values = values.map(text -> named("values", () -> Expressions.filled(text, inputs)));
+        sort = sort.map(text -> named("sort", () -> Expressions.filled(text, inputs)));
         by = by.map(List::copyOf);
         if (Stream.of(where, columns, by, values, sort, first).allMatch(Optional::isEmpty))
             throw new IllegalArgumentException("there is nothing to do: set at least one of where, columns, by with values, sort and first");
@@ -45,10 +58,10 @@ public record DflibQueryTable(
     }
 
     /** There are several texts here: a problem tells which one it is in. */
-    private static void named(String setting, Runnable check)
+    private static <T> T named(String setting, Supplier<T> check)
     {
         try {
-            check.run();
+            return check.get();
         }
         catch (IllegalArgumentException e) {
             throw new IllegalArgumentException(setting + " " + e.getMessage(), e);

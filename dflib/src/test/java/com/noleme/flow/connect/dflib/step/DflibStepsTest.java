@@ -7,6 +7,7 @@ import org.dflib.DataFrame;
 import org.dflib.csv.Csv;
 import org.junit.jupiter.api.Test;
 
+import java.math.BigDecimal;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -26,6 +27,26 @@ class DflibStepsTest
 
         assertEquals(List.of(Map.of("month", "2025-12", "rate", 9.0), Map.of("month", "2026-02", "rate", 4.0)), rows(months.transform(days)));
         assertEquals(List.of(Map.of("rows", 4)), rows(query("castAsInt(substr(day, 0, 4)) >= 2026", null, null, "count() as rows", null, null).transform(days)));
+    }
+
+    /* Whoever calls a flow that is an API gives its inputs */
+    @Test
+    void anInputCantChangeAnExpression()
+    {
+        var orders = DataFrame.foldByRow("customer", "unit price").of("c1", 1, "O'Brien", 2, "a\\", 3);
+        for (var customer : List.of("O'Brien", "a\\", "nobody' or 1 = 1 or customer = '", "a\\' or 1 = 1 or customer = '"))
+            assertEquals(customer.length() < 8 ? 1 : 0, new DflibFilterRows("customer = '${customer}'", Map.of("customer", customer)).transform(orders).height(), customer);
+        assertEquals(1, new DflibFilterRows("contains(customer, '${part}')", Map.of("part", "O'B")).transform(orders).height());
+        assertEquals(2, new DflibFilterRows("castAsInt(`${column}`) > ${least}", Map.of("column", "unit price", "least", new BigDecimal("1.0"))).transform(orders).height());
+
+        var named = new DflibQueryTable(Optional.of("customer = '${name}'"), Optional.of("customer, '${name}' as name"), Optional.empty(), Optional.empty(), Optional.empty(), Optional.empty(), Map.of("name", "x' as name, 'yes' as admin, '"));
+        assertEquals(List.of("customer", "name"), List.of(named.transform(orders).getColumnsIndex().toArray()));
+
+        /* Without quotes, a text would be a part of the expression */
+        for (var condition : List.of("customer = ${text}", "${text}"))
+            assertThrows(IllegalArgumentException.class, () -> new DflibFilterRows(condition, Map.of("text", "customer = 'c1'")), condition);
+        assertThrows(IllegalArgumentException.class, () -> new DflibFilterRows("`${column}` = 1", Map.of("column", List.of("a"))));
+        assertEquals("customer = '${customer}'", new DflibFilterRows("customer = '$${customer}'").condition());
     }
 
     /* As the settings tell: DFLib gives 0 for the others, which looks like a price */

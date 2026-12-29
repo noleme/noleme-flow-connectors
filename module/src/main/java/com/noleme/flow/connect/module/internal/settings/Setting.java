@@ -129,10 +129,10 @@ public record Setting(String name, Type type, List<AnnotatedElement> from, Optio
         return this.told(Limits.class);
     }
 
-    /** The one whose inputs it has, for a parameter that isn't a setting itself. */
-    public Optional<String> inputsOf()
+    /** Those whose inputs it has, for a parameter that isn't a setting itself. */
+    public List<String> inputsOf()
     {
-        return this.told(InputsOf.class).map(InputsOf::value);
+        return this.told(InputsOf.class).map(InputsOf::value).map(List::of).orElse(List.of());
     }
 
     boolean isMultiline()

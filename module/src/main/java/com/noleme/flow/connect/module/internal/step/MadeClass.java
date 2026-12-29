@@ -18,6 +18,7 @@ import java.lang.reflect.RecordComponent;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -42,7 +43,7 @@ public record MadeClass(Constructor<?> constructor, List<Setting> parameters)
         /* A wrong name would put the inputs in the text */
         for (var name : made.apart())
         {
-            if (made.parameters.stream().noneMatch(parameter -> parameter.inputsOf().isEmpty() && parameter.inFiles().equals(name) && parameter.type() == String.class))
+            if (made.parameters.stream().noneMatch(parameter -> parameter.inputsOf().isEmpty() && parameter.inFiles().equals(name) && parameter.optional().orElse(parameter.type()) == String.class))
                 throw refused(type, "takes the inputs of " + name + ", which isn't one of its texts");
         }
         return made;
@@ -111,25 +112,34 @@ public record MadeClass(Constructor<?> constructor, List<Setting> parameters)
     public Settings<Arguments> read(Class<?> needs, ObjectNode config)
     {
         var written = config == null ? Formats.JSON.createObjectNode() : config.deepCopy();
-        Map<String, Object> inputs = new HashMap<>();
+        Map<String, Map<String, Object>> inputs = new HashMap<>();
         for (var name : this.apart())
             inputs.put(name, takeInputsOf(name, written));
         return Settings.read(this.settings(needs), written, settings -> {
             var values = new ArrayList<Optional<Object>>();
             for (var parameter : this.parameters)
-                values.add(parameter.type() == needs ? Optional.empty() : Optional.of(parameter.inputsOf().map(inputs::get).orElseGet(() -> valueOf(parameter, settings))));
+                values.add(parameter.type() == needs ? Optional.empty() : Optional.of(parameter.inputsOf().isEmpty() ? valueOf(parameter, settings) : allOf(parameter, inputs)));
             var arguments = new Arguments(List.copyOf(values));
             this.make(null, arguments);
             return arguments;
         });
     }
 
-    private static Object takeInputsOf(String setting, ObjectNode written)
+    /* A key is the same input in all of them */
+    private static Map<String, Object> allOf(Setting parameter, Map<String, Map<String, Object>> inputs)
+    {
+        Map<String, Object> all = new LinkedHashMap<>();
+        parameter.inputsOf().forEach(name -> all.putAll(inputs.get(name)));
+        return all;
+    }
+
+    @SuppressWarnings("unchecked")
+    private static Map<String, Object> takeInputsOf(String setting, ObjectNode written)
     {
         if (!(written.get(inputsOf(setting)) instanceof POJONode given))
             return Map.of();
         written.remove(inputsOf(setting));
-        return given.getPojo();
+        return (Map<String, Object>) given.getPojo();
     }
 
     private List<Setting> settings(Class<?> needs)

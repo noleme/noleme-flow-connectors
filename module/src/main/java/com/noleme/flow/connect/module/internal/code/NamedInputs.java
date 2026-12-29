@@ -40,10 +40,10 @@ final class NamedInputs
         return Optional.ofNullable(this.left.remove(path)).map(pieces -> this.conversions.of(this.expressionOf(pieces), type));
     }
 
-    /** What has the value of an input that a step takes apart from the setting which names it: the value itself, whatever its type. */
-    String apart(String path, String key)
+    /** What has the value of an input that a step takes apart from the settings which name it: the value itself, whatever its type. */
+    String apart(List<String> paths, String key)
     {
-        this.left.remove(path);
+        paths.forEach(this.left::remove);
         return this.inputs.get(key).text();
     }
 
