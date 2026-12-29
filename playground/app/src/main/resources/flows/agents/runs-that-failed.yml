@@ -1,6 +1,7 @@
 description: >-
   Looks into the runs of a workspace that failed, and suggests how to fix each flow. The agent decides by itself what to read next, with the
-  tools of this playground. The connection named model also needs the playground as one of its servers: the text of this flow shows how
+  tools of this playground. It needs a connection called "model", with the AI model of your choice and the playground as one of its servers:
+  the text of this flow shows how
 
 # In the settings of the workspace, next to the model of the connection:
 #   servers:

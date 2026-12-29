@@ -1,7 +1,7 @@
 description: >-
-  Reads the invoices that suppliers send as text, and checks them before anyone pays. The model finds the amounts, but a plain rule adds them
-  up. An invoice that doesn't add up goes back to the model, to explain why. It needs a connection named model, and each invoice takes one or
-  two requests to it
+  Reads the invoices that suppliers send as text, and checks them before anyone pays. The model finds the amounts, but a plain rule adds
+  them up. An invoice that doesn't add up goes back to the model, to explain why. It needs a connection called "model", with the AI model of
+  your choice. Each invoice takes one or two requests to it
 
 steps:
   mails:
