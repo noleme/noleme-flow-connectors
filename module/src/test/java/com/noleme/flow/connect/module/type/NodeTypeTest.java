@@ -16,6 +16,7 @@ import com.noleme.flow.connect.module.FlowModule;
 import com.noleme.flow.connect.module.ModuleName;
 import com.noleme.flow.connect.module.definition.FlowDefinition;
 import com.noleme.flow.connect.module.graph.FlowTypes;
+import com.noleme.flow.connect.module.settings.InputsOf;
 import com.noleme.flow.connect.module.settings.Limits;
 import com.noleme.flow.connect.module.type.NodeType.Port;
 import com.noleme.flow.slice.Slice;
@@ -27,6 +28,7 @@ import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Collections;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.function.UnaryOperator;
 import java.util.stream.IntStream;
@@ -125,6 +127,7 @@ class NodeTypeTest
         assertRefused("isn't public, and flows that are written in Java use it too", Hidden.class);
         assertRefused("is neither a slice nor an actor: it has to implement one itself, such as Transformer", Idle.class);
         assertRefused("has 2 public constructors. It needs one for its settings, with @JsonCreator if there are others", Unclear.class);
+        assertRefused("takes the inputs of quers, which isn't one of its texts", Mistyped.class);
         assertThrows(IllegalArgumentException.class, () -> NodeType.of("repeat", "", Repeat.class));
         assertThrows(IllegalArgumentException.class, () -> NodeType.of("shout", "", Shout.class, "song"));
 
@@ -153,6 +156,18 @@ class NodeTypeTest
         }
         catch (Exception e) {
             throw new IllegalStateException(e);
+        }
+    }
+
+    /* Stands for a query that would have its inputs in its text, for a letter */
+    public static final class Mistyped implements Extractor<String>
+    {
+        public Mistyped(String query, @InputsOf("quers") Map<String, Object> inputs) {}
+
+        @Override
+        public String extract()
+        {
+            return "";
         }
     }
 

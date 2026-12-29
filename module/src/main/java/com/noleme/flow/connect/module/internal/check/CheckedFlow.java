@@ -109,7 +109,8 @@ public record CheckedFlow(
     /** What the settings of a step that name an input are made of, by where they are, as {@link #taken} tells it. */
     public Map<String, List<Piece>> named(String step)
     {
-        return References.named(this.definition.steps().get(step));
+        var apart = this.steps.get(step) instanceof ReadyStep.OfModule<?, ?> one ? one.declared().type().step().map(type -> type.made().apart()) : Optional.<Set<String>>empty();
+        return References.named(this.definition.steps().get(step), apart.orElse(Set.of()));
     }
 
     /**
