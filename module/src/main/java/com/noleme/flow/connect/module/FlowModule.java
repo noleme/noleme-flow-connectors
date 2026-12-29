@@ -5,6 +5,7 @@ import com.noleme.flow.connect.module.settings.None;
 import com.noleme.flow.connect.module.type.ConnectionType;
 import com.noleme.flow.connect.module.type.NodeType;
 import com.noleme.flow.connect.module.type.WrapperType;
+import com.noleme.flow.connect.module.variable.VariableProvider;
 
 import java.util.Comparator;
 import java.util.List;
@@ -46,6 +47,15 @@ public interface FlowModule<R>
      * before it, those of a former module included.
      */
     default List<WrapperType> wrappers()
+    {
+        return List.of();
+    }
+
+    /**
+     * Values that any setting can use, whatever its module, as in {@code ${shop.season}}. Unlike those of types and wrappers, their names are
+     * whole: they start with the name of the module, for no other one to have them.
+     */
+    default List<VariableProvider> variables()
     {
         return List.of();
     }

@@ -7,16 +7,20 @@ import com.noleme.flow.connect.module.FlowModule;
 import com.noleme.flow.connect.module.definition.FlowDefinition;
 import com.noleme.flow.connect.module.definition.FlowDefinition.Connection;
 import com.noleme.flow.connect.module.definition.InvalidFlow.Problem;
+import com.noleme.flow.connect.module.graph.Checked;
 import com.noleme.flow.connect.module.graph.FlowTypes;
 import com.noleme.flow.connect.module.run.Pace;
 import com.noleme.flow.connect.module.run.Watcher;
 import com.noleme.flow.connect.module.secret.SecretResolver;
+import com.noleme.flow.connect.module.variable.RunContext;
 import com.noleme.flow.io.output.Output;
 
 import java.nio.file.Path;
+import java.time.ZonedDateTime;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.Consumer;
 
@@ -44,6 +48,15 @@ final class GraphSamples
         try (var connections = flow.connect(secrets)) {
             return Flow.createParallel(Concurrency.of(4), flow.build(connections.and())).run(flow.input());
         }
+    }
+
+    /**
+     * Makes a flow ready for a run whose settings can tell which one it is, and when.
+     */
+    static Checked named(Path file, Map<String, String> inputs) throws Exception
+    {
+        var run = new RunContext(Optional.empty(), Optional.of("orders-of-the-day"), Optional.empty(), ZonedDateTime.now());
+        return TYPES.check(FlowDefinition.read(file)).forRun(inputs, run);
     }
 
     /**

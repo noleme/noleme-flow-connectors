@@ -15,6 +15,8 @@ const emit = defineEmits<{ set: [key: string, value: unknown] }>()
 /** A list starts with the items of its default, to change some of them. */
 function shown({ key, schema }: Checked['inputs'][number]) {
   const value = props.values[key]
+  if (schema.type === 'boolean')
+    return value === undefined ? undefined : String(value) === 'true'
   if (schema.type !== 'array')
     return value
   return typeof value === 'string' ? JSON.parse(value) : value ?? schema.default

@@ -20,6 +20,7 @@ The core steps: inputs and results of a run, and ways to stream, join, group and
 | `flow.input-text` | A multi-line text, asked for at each run |  |
 | `flow.input-number` | A number, asked for at each run |  |
 | `flow.input-date` | A date, asked for at each run |  |
+| `flow.input-boolean` | True or false, asked for at each run |  |
 | `flow.input-choice` | One of several options, asked for at each run |  |
 | `flow.input-list` | A list of texts or JSON values, asked for at each run. Use `flow.each` to stream its items |  |
 | `flow.input-json` | Any value in JSON, such as an object, asked for at each run |  |
@@ -61,6 +62,9 @@ The core steps: inputs and results of a run, and ways to stream, join, group and
 |  | `example` | An example shown in the empty field |  |
 |  | `min` | The minimum value |  |
 |  | `max` | The maximum value |  |
+|  | `description` | Help text shown when starting a run |  |
+| `flow.input-boolean` | **`key`** | The name of the input |  |
+|  | `default` | The value used when a run doesn't provide one | `false` |
 |  | `description` | Help text shown when starting a run |  |
 | `flow.input-choice` | **`key`** | The name of the input |  |
 |  | **`choices`** | The values to choose from |  |

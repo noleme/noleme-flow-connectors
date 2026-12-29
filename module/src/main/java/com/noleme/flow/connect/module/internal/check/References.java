@@ -51,7 +51,7 @@ final class References
     private static final Pattern START = Pattern.compile("\\$\\{");
     private static final Pattern ESCAPED = Pattern.compile("\\$\\$\\{");
 
-    /** What an input of the flow stands for in its settings. */
+    /** What an input of the flow, or a variable, stands for in its settings. */
     sealed interface Argument
     {
         /**
@@ -101,7 +101,7 @@ final class References
         this.arguments = arguments;
     }
 
-    /** @param arguments what each input stands for, by key */
+    /** @param arguments what each input and each variable stands for, by key */
     static Filled fill(FlowDefinition flow, Catalogue catalogue, Map<String, Argument> arguments)
     {
         var references = new References(catalogue, arguments);
@@ -199,7 +199,7 @@ final class References
     private Step refuse(Step step)
     {
         each(step.config(), "", (text, path) -> {
-            keys(text).forEach(key -> this.tell(path, "has ${" + key + "}, and an input can't use the value of another"));
+            keys(text).forEach(key -> this.tell(path, "has ${" + key + "}, and an input can't use " + (this.catalogue.variables().all().containsKey(key) ? "a variable" : "the value of another")));
             return StringNode.valueOf(text);
         });
         return step;
@@ -283,7 +283,7 @@ final class References
 
     private Argument valueOf(String key, String path)
     {
-        var argument = this.arguments.getOrDefault(key.strip(), new Argument.Unknown("no input has that key. To write this text as it is, use $${" + key + "}"));
+        var argument = this.arguments.getOrDefault(key.strip(), new Argument.Unknown("there is no input or variable of that name. To write this text as it is, use $${" + key + "}"));
         if (this.arguments.containsKey(key.strip()))
             this.found.add(new CheckedFlow.Taken(key.strip(), path));
         switch (argument) {

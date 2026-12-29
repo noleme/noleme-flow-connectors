@@ -61,6 +61,7 @@ final class MethodWriter
     /* Those that only steps in comments use have a name too */
     private final Map<Shared, String> clients = new HashMap<>();
     private final SequencedMap<String, String> inputs = new LinkedHashMap<>();
+    private final SequencedMap<String, String> variables = new LinkedHashMap<>();
     /* Those of the steps that are flows, by the names of the steps */
     private final Map<String, Method> methods = new HashMap<>();
     private final Map<String, Given> given = new HashMap<>();
@@ -91,9 +92,13 @@ final class MethodWriter
     /** @param record that of the nodes that it returns: it is only asked for if there is one */
     Method write(String name, String record)
     {
+        /* The one that main has */
+        if (this.flow.variables().stream().anyMatch(this.file::isOfNow))
+            this.names.of(JavaWriter.NOW, "");
         this.flow.allConnections().forEach(one -> this.clients.computeIfAbsent(one.shared(), shared -> this.names.of(shared.name(), "Client")));
         this.usable.allConnections().forEach(one -> this.connections.put(one.shared(), this.clients.get(one.shared())));
         this.flow.inputs().keySet().forEach(key -> this.inputs.put(key, this.names.of(key, "Input")));
+        this.flow.variables().forEach(variable -> this.variables.put(variable, this.names.of(variable, "Variable")));
         this.usable.steps().forEach((step, ready) -> {
             if (ready instanceof ReadyStep.OfFlow used)
                 this.methods.put(step, this.file.methodOf(used.type(), used.flow(), used.linked().keySet().stream().filter(key -> !this.isValue(used.linked().get(key))).collect(Collectors.toSet())));
@@ -129,7 +134,7 @@ final class MethodWriter
         catch (IllegalArgumentException e) {
             this.problems.add(Problem.ofFlow(InvalidFlow.firstLine(e)));
         }
-        return new Method(name, this.connections, this.inputs, this.linked, this.outputs(), parts.stream().map(this::part).toList(), this.kept, several, text.toString(), this.problems);
+        return new Method(name, this.connections, this.inputs, this.variables, this.linked, this.outputs(), parts.stream().map(this::part).toList(), this.kept, several, text.toString(), this.problems);
     }
 
     /** Whether it is an input that this flow has as a value, which another flow can be given as it is. */
@@ -288,6 +293,7 @@ final class MethodWriter
         var values = new JavaValues(this.file.types(), named);
         used.flow().inputs().forEach((key, asked) -> arguments.add(this.argument(used, asked.input(), values)));
         named.requireAllWritten();
+        method.variables().keySet().forEach(variable -> arguments.add(this.variables.get(variable)));
         if (!method.problems().isEmpty())
             return;
         var made = new Given(Chain.of(method.name() + "(" + String.join(", ", arguments) + ")"), method.outputs());
@@ -305,12 +311,13 @@ final class MethodWriter
         return this.conversions.ofValue(this.expressions().get(inputOf(this.flow.steps().get(link.step())).orElseThrow().key()), input);
     }
 
-    /** What has the value of each input, by key. */
+    /** What has the value of each input and of each variable, by key. */
     private Map<String, Expression> expressions()
     {
-        return this.inputs.entrySet().stream()
-            .collect(Collectors.toMap(Map.Entry::getKey, one -> new Expression(one.getValue(), this.conversions.typeOf(this.flow.inputs().get(one.getKey()).input()))))
-        ;
+        Map<String, Expression> expressions = new HashMap<>();
+        this.inputs.forEach((key, name) -> expressions.put(key, new Expression(name, this.conversions.typeOf(this.flow.inputs().get(key).input()))));
+        this.variables.forEach((variable, name) -> expressions.put(variable, new Expression(name, this.conversions.typeOf(this.file.variable(variable)))));
+        return expressions;
     }
 
     private NamedInputs namedInputs(String step)
@@ -406,10 +413,11 @@ final class MethodWriter
 
     private String text(String name, Optional<String> record)
     {
-        var parameters = Stream.concat(
+        var parameters = Stream.of(
             this.connections.entrySet().stream().map(one -> this.file.types().name(this.file.moduleOf(one.getKey()).needs()) + " " + one.getValue()),
-            this.inputs.entrySet().stream().map(one -> this.parameter(one.getKey()) + " " + one.getValue())
-        ).collect(Collectors.joining(", "));
+            this.inputs.entrySet().stream().map(one -> this.parameter(one.getKey()) + " " + one.getValue()),
+            this.variables.entrySet().stream().map(one -> this.conversions.typeOf(this.file.variable(one.getKey())).text() + " " + one.getValue())
+        ).flatMap(some -> some).collect(Collectors.joining(", "));
         var returned = record.orElseGet(() -> this.kept.isEmpty() ? "void" : this.kept.getFirst().type());
         var description = JavaWriter.comment(this.isStep ? this.flow.definition().description() : Optional.empty());
         return description + (this.isStep ? "private" : "public") + " static " + returned + " " + name + "(" + parameters + ")\n{\n" + JavaValues.indented(this.body(record)) + "\n}\n";

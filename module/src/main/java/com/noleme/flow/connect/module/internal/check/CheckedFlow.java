@@ -10,10 +10,12 @@ import com.noleme.flow.connect.module.type.NodeType.Port;
 import com.noleme.flow.io.input.Input;
 
 import java.util.ArrayList;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.SequencedMap;
+import java.util.SequencedSet;
 import java.util.Set;
 import java.util.function.Predicate;
 import java.util.stream.Stream;
@@ -24,7 +26,7 @@ import java.util.stream.Stream;
  * @param steps each after those it follows. One that has a problem isn't there
  * @param inputs what its runs are given, by key, in the order of its steps
  * @param results what its runs give, by name, in the order of its steps
- * @param taken the settings of each step that name an input, by the step
+ * @param taken the settings of each step that name an input or a variable, by the step
  * @param flows those that its steps are, by the names of the steps
  * @param connections the names of those that its steps use, which are there and of the right type
  * @param awaited the settings that only a run can fill. Nothing is wrong with them, but there is nothing to make without it
@@ -74,6 +76,15 @@ public record CheckedFlow(
                 .map(one -> new RunInput.Taker(step, one.setting(), Optional.ofNullable(this.flows.get(step)).flatMap(used -> used.inputOf(one.setting())))))
             .toList()
         ;
+    }
+
+    /** The variables that its settings name, and those of the flows that it uses. */
+    public SequencedSet<String> variables()
+    {
+        SequencedSet<String> names = new LinkedHashSet<>();
+        this.definition.steps().keySet().forEach(step -> this.taken.get(step).stream().map(Taken::key).filter(key -> !this.inputs.containsKey(key)).forEach(names::add));
+        this.flows.values().forEach(flow -> names.addAll(flow.variables()));
+        return names;
     }
 
     /** The input that a setting of the step which is this flow gives a value to. It may be a list. */

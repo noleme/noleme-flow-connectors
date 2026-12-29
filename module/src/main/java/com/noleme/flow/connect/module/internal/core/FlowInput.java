@@ -247,6 +247,48 @@ public sealed interface FlowInput
         }
     }
 
+    /** A box to tick: one that nobody ticks is a value too. */
+    record Flag(
+        @JsonPropertyDescription(KEY) String key,
+        @JsonPropertyDescription(DEFAULT) @JsonProperty(value = "default", defaultValue = "false") boolean isTicked,
+        @JsonPropertyDescription(DESCRIPTION) Optional<String> description
+    ) implements FlowInput
+    {
+        @Override
+        public Optional<Boolean> byDefault()
+        {
+            return Optional.of(this.isTicked);
+        }
+
+        @Override
+        public Optional<Boolean> example()
+        {
+            return Optional.empty();
+        }
+
+        @Override
+        public Class<?> taken()
+        {
+            return Boolean.class;
+        }
+
+        @Override
+        public ObjectNode type()
+        {
+            return Schemas.of(boolean.class);
+        }
+
+        @Override
+        public Optional<Boolean> read(String written)
+        {
+            return switch (written.strip()) {
+                case "true" -> Optional.of(true);
+                case "false" -> Optional.of(false);
+                default -> Optional.empty();
+            };
+        }
+    }
+
     /** Any value, with its fields if it has some. */
     record Json(
         @JsonPropertyDescription(KEY) String key,

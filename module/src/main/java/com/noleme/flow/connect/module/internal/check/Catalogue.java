@@ -10,6 +10,8 @@ import com.noleme.flow.connect.module.internal.settings.Settings;
 import com.noleme.flow.connect.module.settings.None;
 import com.noleme.flow.connect.module.type.NodeType;
 import com.noleme.flow.connect.module.type.WrapperType;
+import com.noleme.flow.connect.module.variable.VariableProvider;
+import com.noleme.flow.connect.module.variable.VariableRegistry;
 import tools.jackson.databind.node.ObjectNode;
 
 import java.util.ArrayDeque;
@@ -19,18 +21,21 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.SequencedMap;
+import java.util.stream.Stream;
 
 /**
  * All that the steps of a file can be, by the names that the file uses.
  *
  * @param types such as {@code s3.list}
  * @param wrappers such as {@code resilience.retry}, in the order in which they go around a step
+ * @param variables what the settings can use beside the inputs, such as {@code now.date}
  * @param flows those that others can have as a step, such as {@code flows.orders}
  */
 public record Catalogue(
     Map<String, FlowModule<?>> modules,
     Map<String, Declared<?, ?>> types,
     SequencedMap<String, WrapperType> wrappers,
+    VariableRegistry variables,
     Map<String, FlowDefinition> flows
 )
 {
@@ -67,13 +72,15 @@ public record Catalogue(
     }
 
     /**
-     * @throws IllegalArgumentException if two types have the same name, or if one has settings that aren't data
+     * @param variables those that no module declares
+     * @throws IllegalArgumentException if two types or two variables have the same name, or if a type has settings that aren't data
      */
-    public static Catalogue of(List<FlowModule<?>> modules)
+    public static Catalogue of(List<FlowModule<?>> modules, List<VariableProvider> variables)
     {
-        var all = new Catalogue(new LinkedHashMap<>(), new LinkedHashMap<>(), new LinkedHashMap<>(), Map.of());
+        var registry = new VariableRegistry(Stream.concat(modules.stream().flatMap(module -> module.variables().stream()), variables.stream()).toList());
+        var all = new Catalogue(new LinkedHashMap<>(), new LinkedHashMap<>(), new LinkedHashMap<>(), registry, Map.of());
         modules.forEach(all::add);
-        return new Catalogue(Collections.unmodifiableMap(all.modules), Collections.unmodifiableMap(all.types), Collections.unmodifiableSequencedMap(all.wrappers), Map.of());
+        return new Catalogue(Collections.unmodifiableMap(all.modules), Collections.unmodifiableMap(all.types), Collections.unmodifiableSequencedMap(all.wrappers), registry, Map.of());
     }
 
     private <R> void add(FlowModule<R> module)
@@ -105,7 +112,7 @@ public record Catalogue(
     {
         Map<String, FlowDefinition> all = new LinkedHashMap<>();
         flows.forEach((name, flow) -> all.put(FlowDefinition.FLOWS + "." + name, flow));
-        return new Catalogue(this.modules, this.types, this.wrappers, Collections.unmodifiableMap(all));
+        return new Catalogue(this.modules, this.types, this.wrappers, this.variables, Collections.unmodifiableMap(all));
     }
 
     public Optional<Declared<?, ?>> declared(FlowDefinition.Step step)

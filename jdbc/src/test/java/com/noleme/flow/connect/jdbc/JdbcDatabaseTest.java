@@ -65,7 +65,7 @@ class JdbcDatabaseTest
               who:    { type: flow.input-string, config: { key: who, default: ada } }
               most:   { type: flow.input-number, config: { key: most, default: 10 } }
               ids:    { type: flow.input-list, config: { key: ids, of: JSON, default: [1, 2, 3] } }
-              read:   { type: jdbc.query, config: { sql: "select id from orders where customer = '${who}' and id in (${ids}) limit ${most}" } }
+              read:   { type: jdbc.query, config: { sql: "select id from orders where customer = '${who}' and id in (${ids}) and length(${now.time}) = 8 limit ${most}" } }
               again:  { type: jdbc.query-each, in: read, config: { sql: "select customer from orders where id = :id and customer <> ${who} || 'x'" } }
               found:  { type: jdbc.lookup, in: who, config: { sql: "select id from orders where customer = :value or id = ${most}" } }
               read-all: { type: flow.all, in: read }
@@ -101,7 +101,7 @@ class JdbcDatabaseTest
     void whatIsWrongWithTheInputsOfTheSqlIsTold() throws Exception
     {
         assertEquals(List.of(
-            "none sql: has ${nope}, and no input has that key. To write this text as it is, use $${nope}",
+            "none sql: has ${nope}, and there is no input or variable of that name. To write this text as it is, use $${nope}",
             "in-a-name: has ${table} in \"${table}\": an input is a value, and can't be a part of a name",
             "hidden inputs of sql: isn't one of the settings",
             "hidden inputs: isn't one of the settings",

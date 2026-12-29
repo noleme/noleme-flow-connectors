@@ -28,6 +28,15 @@ it('opens a window with the inputs and the schedule', async () => {
   one.unmount()
 })
 
+it('ticks a box, whether its value is of this page or a text of the server', async () => {
+  const one = form({ inputs: ['send', 'quiet', 'usual'].map(key => ({ key, schema: { type: 'boolean', default: key === 'usual' } })), values: { send: 'true', quiet: false } })
+  await one.get('.run-cog').trigger('click')
+  expect(one.findAll('.run-inputs input').map(box => (box.element as HTMLInputElement).checked)).toEqual([true, false, true])
+  await one.findAll('.run-inputs input')[2]!.setValue(false)
+  expect(one.emitted('set')).toEqual([['usual', false]])
+  one.unmount()
+})
+
 it('changes a list by its items, from those of its default', async () => {
   const one = form({ inputs: [{ key: 'codes', schema: { ...INPUTS[1]!.schema, default: ['92', '95'] } }] })
   await one.get('.run-cog').trigger('click')

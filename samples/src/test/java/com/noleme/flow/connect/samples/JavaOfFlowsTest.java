@@ -11,6 +11,8 @@ import com.noleme.flow.connect.module.graph.FlowTypes;
 import com.noleme.flow.connect.module.internal.step.StepClass;
 import com.noleme.flow.connect.module.item.Items;
 import com.noleme.flow.connect.module.type.Kind;
+import com.noleme.flow.connect.module.variable.RunContext;
+import com.noleme.flow.connect.module.variable.VariableProvider;
 import com.noleme.flow.connect.s3.S3Location;
 import com.noleme.flow.connect.s3.module.S3Module;
 import com.noleme.flow.connect.support.FakeS3;
@@ -32,6 +34,7 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.LocalDate;
+import java.time.ZonedDateTime;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.LinkedHashMap;
@@ -577,6 +580,108 @@ class JavaOfFlowsTest
     }
 
     /* As if only the application had the steps of dflib */
+    @Test
+    void aBooleanIsAnArgument() throws Exception
+    {
+        var flows = Map.of("read", """
+            steps:
+              every:  { type: flow.input-boolean, config: { key: every, default: true } }
+              text:   { type: flow.text, config: { text: "<p>one</p><p>two</p>" } }
+              file:   { type: commons.open-text, in: text }
+              page:   { type: crawl.parse, in: file }
+              found:  { type: crawl.extract, in: page, config: { fields: [{ name: words, select: p, all: "${every}" }] } }
+              told:   { type: flow.text, config: { text: "every ${every}" } }
+              r1:     { type: flow.collect, in: found, config: { name: found } }
+              r2:     { type: flow.collect, in: told, config: { name: told } }
+            """, "kept-if", """
+            steps:
+              is:   { type: flow.input-boolean, config: { key: is } }
+              text: { type: flow.text, config: { text: kept } }
+              kept: { type: flow.interrupt-if, in: [text, is], config: { when: false } }
+              else: { type: flow.or-else, in: kept, config: { value: left out } }
+              r:    { type: flow.collect, in: else, config: { name: kept } }
+            """);
+        var yaml = """
+            steps:
+              every:  { type: flow.input-boolean, config: { key: every } }
+              list:   { type: flow.list, config: { items: [true, false] } }
+              any:    { type: flow.each, in: list }
+              one:    { type: flows.read, config: { every: "${every}" } }
+              two:    { type: flows.kept-if, in: any }
+              three:  { type: flows.read, config: { every: false } }
+              r1: { type: flow.collect, in: one.found, config: { name: one } }
+              r2: { type: flow.collect-all, in: two, config: { name: two } }
+              r3: { type: flow.collect, in: three.told, config: { name: three } }
+              r4: { type: flow.collect, in: every, config: { name: every } }
+            """;
+        for (var every : List.of(true, false))
+            this.assertGivesTheSame(yaml, flows, Map.of("every", every.toString()), new Class<?>[] {Boolean.class}, every);
+    }
+
+    /* An argument, as an input is, whose value main gives */
+    @Test
+    void variablesAreArguments() throws Exception
+    {
+        var flows = Map.of("inner", """
+            steps:
+              text: { type: flow.text, config: { text: "in ${flow.title} at ${now.time}" } }
+              out:  { type: flow.collect, in: text, config: { name: out } }
+            """);
+        var yaml = """
+            steps:
+              now:   { type: flow.input-string, config: { key: now, default: soon } }
+              date:  { type: flow.date, config: { date: "${now.date}" } }
+              text:  { type: flow.text, config: { text: "${now}: ${flow.name} of ${now.date}, ${app.rate}, ${acme.quarter}" } }
+              used:  { type: flows.inner }
+              r1: { type: flow.collect, in: date, config: { name: date } }
+              r2: { type: flow.collect, in: text, config: { name: text } }
+              r3: { type: flow.collect, in: used, config: { name: used } }
+            """;
+        var known = new RunContext(Optional.of("f1"), Optional.empty(), Optional.of("The \"orders\""), ZonedDateTime.parse("2027-01-06T08:30:00+01:00[Europe/Paris]"));
+        var types = new FlowTypes(FlowModule.all(), List.of(new Rate(), new Quarter())).with(Map.of("inner", FlowDefinition.ofYaml(flows.get("inner"))));
+        var checked = types.check(FlowDefinition.ofYaml(yaml));
+        var code = written(checked.toJava("orders-of-the-day", _ -> false, known));
+
+        var run = checked.forRun(Map.of(), known.named("orders-of-the-day"));
+        var ofFlow = Flow.createPipeline(run.build()).run(run.input());
+        var ofJava = this.run(code, new Class<?>[] {String.class, LocalDate.class, String.class, BigDecimal.class, String.class, String.class, String.class},
+            "soon", LocalDate.parse("2027-01-06"), "orders-of-the-day", new BigDecimal("1.5"), "2027-Q1", "The \"orders\"", "08-30-00");
+        assertEquals(List.of("date", "text", "used").stream().map(name -> json(ofFlow.get(name))).toList(), List.copyOf(ofJava.values()));
+
+        assertTrue(code.text().contains("var now = ZonedDateTime.now();"), code.text());
+        assertTrue(code.text().contains("of(\"soon\", now.toLocalDate(), \"orders-of-the-day\", new BigDecimal(\"1.5\"), \"2026-Q4\", \"The \\\"orders\\\"\", now.format(DateTimeFormatter.ofPattern(\"HH-mm-ss\")))"), code.text());
+        try (var loader = new URLClassLoader(new URL[] {this.dir.resolve("classes").toUri().toURL()}, this.getClass().getClassLoader())) {
+            loader.loadClass(code.className()).getMethod("main", String[].class).invoke(null, (Object) new String[0]);
+        }
+    }
+
+    private static final class Rate implements VariableProvider
+    {
+        @Override
+        public String name()
+        {
+            return "app.rate";
+        }
+
+        @Override
+        public String description()
+        {
+            return "Of the application";
+        }
+
+        @Override
+        public Object example()
+        {
+            return new BigDecimal("1.5");
+        }
+
+        @Override
+        public Optional<?> valueFor(RunContext run)
+        {
+            return Optional.of(new BigDecimal("1.5"));
+        }
+    }
+
     private static JavaCode withoutDflib(String yaml, Map<String, String> flows)
     {
         return typesOf(flows).check(FlowDefinition.ofYaml(yaml)).toJava("some", type -> type.getPackageName().startsWith("com.noleme.flow.connect.dflib"));

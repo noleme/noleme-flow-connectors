@@ -33,10 +33,44 @@ Alone, `${most}` is the value itself, such as a number or a list. Inside a text,
 * To write `${most}` literally, double the dollar sign: `$${most}`.
 * The connection of a step, its `maxParallelism` and the settings of connections can't use inputs.
 
-There are inputs for a line of text (`flow.input-string`), a longer text (`flow.input-text`), numbers, dates, choices, lists, and any value in JSON (`flow.input-json`).
+There are inputs for a line of text (`flow.input-string`), a longer text (`flow.input-text`), numbers, dates, choices, yes or no (`flow.input-boolean`), lists, and any value in JSON (`flow.input-json`).
+A yes or no is a box to tick, and is `false` unless its `default` says otherwise. It can also decide whether the next steps run. Here, nothing is saved until you tick *save*:
+
+```yaml
+save: { type: flow.input-boolean, config: { key: save } }
+kept: { type: flow.interrupt-if, in: [ report, save ], config: { when: false } }
+file: { type: s3.write, in: [ kept, target ], connection: store }
+```
+
 For a fixed value, use `flow.text`, `flow.number`, `flow.date` or `flow.list` instead.
 
 > 💡 In SQL, `${name}` is always a value, whatever someone types: it can't change the query, nor be the name of a table. See [SQL databases](05-jdbc.md#in-a-file).
+
+### Variables
+
+A setting can also use a few values that nobody has to give, because the run knows them:
+
+| | |
+|---|---|
+| `${now.date}` | the date of the run, such as `2026-12-28` |
+| `${now.time}` | its time, such as `08-30-00`: without colons, so that the name of a file can have it |
+| `${flow.uid}` | the id of the flow, which never changes |
+| `${flow.name}` | the name that other flows use it by. A flow has none until you save it |
+| `${flow.title}` | the title of the flow |
+
+```yaml
+target:
+  type: s3.at
+  config: { bucket: exports, key: "${flow.name}/${now.date}_${now.time}.jsonl.gz" }
+```
+
+In the playground, they are in the `${ }` menu next to a setting, after the inputs.
+
+* The date and the time are the same for the whole run, however long it takes. For a scheduled run, they are the ones it was due at, in the time zone of its schedule, even if it starts later.
+* When a flow is a step of another, `flow.*` is about the one that you run.
+* An input can't have the name of a variable, nor use one in its settings.
+
+The modules that you add [can have variables too](13-flow-files.md#your-own-variables).
 
 ## Streams
 

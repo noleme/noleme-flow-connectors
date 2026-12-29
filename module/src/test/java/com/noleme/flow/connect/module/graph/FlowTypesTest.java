@@ -314,10 +314,10 @@ class FlowTypesTest
             """);
         assertEquals(List.of(
             "other default: has ${times}, and an input can't use the value of another",
-            "a words[0].times: has ${time}, and no input has that key. To write this text as it is, use $${time}",
-            "a words[1].word: has ${time}, and no input has that key. To write this text as it is, use $${time}",
+            "a words[0].times: has ${time}, and there is no input or variable of that name. To write this text as it is, use $${time}",
+            "a words[1].word: has ${time}, and there is no input or variable of that name. To write this text as it is, use $${time}",
             "c text: has ${items} in a text, and items is a list: it can only be the whole setting",
-            "e inside.x.y: has ${time}, and no input has that key. To write this text as it is, use $${time}",
+            "e inside.x.y: has ${time}, and there is no input or variable of that name. To write this text as it is, use $${time}",
             "d words: takes a list, but got 3",
             "e: there is no type flows.none"
         ), TYPES.check(flow).problems().stream().map(Problem::toString).toList());
@@ -985,6 +985,41 @@ class FlowTypesTest
         assertEquals("[{\"c\":1},{\"c\":2},3]", given(flow, "more", "{\"c\": 1}\n{\n\"c\": 2\n}\n3"));
         for (var wrong : List.of("2A", "[1", "[1] 2", "{\"c\": 1}\n{"))
             assertEquals(List.of("more: more takes values in JSON, as a list or one per line"), problems(() -> TYPES.check(flow).forRun(Map.of("more", wrong)).input()), wrong);
+    }
+
+    @Test
+    void aRunIsToldYesOrNo() throws Exception
+    {
+        var flow = read("""
+            steps:
+              send:  { type: flow.input-boolean, config: { key: send, description: Whether to send it } }
+              quiet: { type: flow.input-boolean, config: { key: quiet, default: true } }
+              text:  { type: flow.text, config: { text: "send ${send}, quiet ${quiet}" } }
+              kept:  { type: flow.interrupt-if, in: [text, send], config: { when: "${quiet}" } }
+              else:  { type: flow.or-else, in: kept, config: { value: stopped } }
+              r1:    { type: flow.collect, in: else, config: { name: kept } }
+              r2:    { type: flow.collect, in: send, config: { name: send } }
+            """);
+        assertEquals(List.of(), TYPES.check(flow).problems());
+        assertEquals("""
+            [{"key":"send","schema":{"type":"boolean","description":"Whether to send it","default":false},"step":"send","takenBy":[{"step":"text","setting":"text","input":null}]},\
+            {"key":"quiet","schema":{"type":"boolean","default":true},"step":"quiet","takenBy":[{"step":"text","setting":"text","input":null},{"step":"kept","setting":"when","input":null}]}]\
+            """, Formats.JSON.writeValueAsString(TYPES.check(flow).inputs()));
+
+        /* Nobody has to say no */
+        assertEquals("\"send false, quiet true\"", given(flow, "send", "kept", " "));
+        assertEquals("false", given(flow, "send", ""));
+        assertEquals("true", given(flow, "send", " true "));
+        assertEquals("\"stopped\"", given(flow, "send", "kept", "true"));
+        assertEquals("\"stopped\"", given(flow, "quiet", "kept", "false"));
+        assertEquals("true", TYPES.check(flow).inputs().getFirst().written(Formats.JSON.valueToTree(true)), "as a program sends it");
+        assertEquals(List.of("send: send takes true or false, but got yes"), problems(() -> TYPES.check(flow).forRun(Map.of("send", "yes")).input()));
+
+        var types = TYPES.with(Map.of("sent", flow));
+        var user = types.check(read("steps: { used: { type: flows.sent, config: { send: true, quiet: false } }, r: { type: flow.collect, in: used.kept, config: { name: kept } } }"));
+        assertEquals("send true, quiet false", Flow.createPipeline(user.build(WORDS.with(new Greeter("hi")))).run(user.input()).get("kept"));
+        assertEquals(List.of("used send: takes true or false, but got maybe"),
+            types.check(read("steps: { used: { type: flows.sent, config: { send: maybe } }, r: { type: flow.collect, in: used.kept, config: { name: kept } } }")).problems().stream().map(Problem::toString).toList());
     }
 
     /* What a program sends is of any type, and becomes what someone would type */

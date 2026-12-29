@@ -2,6 +2,7 @@ package com.noleme.flow.connect.module.internal.check;
 
 
 import com.noleme.flow.connect.module.definition.FlowDefinition;
+import com.noleme.flow.connect.module.definition.InvalidFlow;
 import com.noleme.flow.connect.module.definition.InvalidFlow.Problem;
 import com.noleme.flow.connect.module.internal.check.Catalogue.Declared;
 import com.noleme.flow.connect.module.internal.check.CheckedFlow.Asked;
@@ -11,6 +12,8 @@ import com.noleme.flow.connect.module.internal.core.CoreModule;
 import com.noleme.flow.connect.module.internal.core.FlowInput;
 import com.noleme.flow.connect.module.internal.settings.Settings;
 import com.noleme.flow.connect.module.type.NodeType.Port;
+import com.noleme.flow.connect.module.variable.RunContext;
+import com.noleme.flow.connect.module.variable.VariableProvider;
 import com.noleme.flow.io.input.Input;
 
 import tools.jackson.databind.node.ObjectNode;
@@ -45,22 +48,24 @@ public final class FlowCheck
     /** Steps that use a flow in the same way are looked at once: with two of them at each level, there are 65,536 sixteen levels down. */
     private record Use(FlowDefinition flow, User user, List<String> within) {}
 
-    /** Its references are checked with the default of each input, or else its example. Without any, they wait for a run. */
+    /** Its references are checked with the default of each input, or else its example. Without any, they wait for a run. A variable has an example. */
     public static CheckedFlow of(FlowDefinition flow, Catalogue catalogue)
     {
-        return of(flow, catalogue, List.of(), Optional.empty(), Optional.empty(), new HashMap<>());
+        return of(flow, catalogue, List.of(), Optional.empty(), Optional.empty(), examples(catalogue), new HashMap<>());
     }
 
-    /** For one run: its references are checked with what that is given. */
-    public static CheckedFlow of(FlowDefinition flow, Catalogue catalogue, Input given)
+    /** For one run: its references are checked with what that is given. Only the variables that it uses are asked for their values. */
+    public static CheckedFlow of(CheckedFlow flow, Catalogue catalogue, Input given, RunContext run)
     {
-        return of(flow, catalogue, List.of(), Optional.empty(), Optional.of(given), new HashMap<>());
+        var variables = examples(catalogue);
+        flow.variables().forEach(name -> variables.put(name, valueOf(catalogue.variables().all().get(name), run)));
+        return of(flow.definition(), catalogue, List.of(), Optional.empty(), Optional.of(given), variables, new HashMap<>());
     }
 
     /** A flow that is a type of step, by that type. */
     public static CheckedFlow of(String type, Catalogue catalogue)
     {
-        return of(catalogue.flows().get(type), catalogue, List.of(type), Optional.empty(), Optional.empty(), new HashMap<>());
+        return of(catalogue.flows().get(type), catalogue, List.of(type), Optional.empty(), Optional.empty(), examples(catalogue), new HashMap<>());
     }
 
     /**
@@ -71,21 +76,47 @@ public final class FlowCheck
     {
         var arguments = arguments(inputs(flow, catalogue, new ArrayList<>()), Optional.empty());
         arguments.replaceAll((key, argument) -> argument instanceof Argument.Awaited ? Argument.Known.of("${" + key + "}") : argument);
+        arguments.putAll(examples(catalogue));
         return References.fill(flow, catalogue, arguments).flow();
+    }
+
+    private static Map<String, Argument> examples(Catalogue catalogue)
+    {
+        Map<String, Argument> examples = new HashMap<>();
+        catalogue.variables().all().forEach((name, variable) -> examples.put(name, Argument.Known.of(variable.example())));
+        return examples;
+    }
+
+    private static Argument valueOf(VariableProvider variable, RunContext run)
+    {
+        try {
+            var value = variable.valueFor(run);
+            if (value.isEmpty())
+                return new Argument.Unknown("this run has no value for it. " + variable.description());
+            if (value.get().getClass() != variable.example().getClass())
+                return new Argument.Unknown("its value is a " + value.get().getClass().getSimpleName() + ", where its example is a " + variable.example().getClass().getSimpleName());
+            return Argument.Known.of(value.get());
+        }
+        /* It may be the code of anyone */
+        catch (RuntimeException e) {
+            return new Argument.Unknown("its value can't be told: " + InvalidFlow.firstLine(e));
+        }
     }
 
     /**
      * @param within the types of the flows that it is in, and its own: none of them can be a step of it
      * @param user the step that it is, if it is one
+     * @param variables what each stands for, in this flow and in those that it uses
      */
-    private static CheckedFlow of(FlowDefinition flow, Catalogue catalogue, List<String> within, Optional<User> user, Optional<Input> given, Map<Use, CheckedFlow> seen)
+    private static CheckedFlow of(FlowDefinition flow, Catalogue catalogue, List<String> within, Optional<User> user, Optional<Input> given, Map<String, Argument> variables, Map<Use, CheckedFlow> seen)
     {
         List<Problem> disagreements = new ArrayList<>();
         var inputs = inputs(flow, catalogue, disagreements);
         var arguments = arguments(inputs, user);
         given.ifPresent(values -> arguments.replaceAll((key, _) -> Argument.Known.of(values.get(key))));
+        arguments.putAll(variables);
         var filled = References.fill(flow, catalogue, arguments);
-        var around = new StepCheck.Around(catalogue, filled.flow(), flowsIn(filled.flow(), catalogue, within, arguments, seen), within);
+        var around = new StepCheck.Around(catalogue, filled.flow(), flowsIn(filled.flow(), catalogue, within, arguments, variables, seen), within);
         List<Problem> problems = new ArrayList<>(filled.problems());
         Map<String, ReadyStep> ready = new HashMap<>();
         Map<String, Set<String>> follows = new LinkedHashMap<>();
@@ -116,7 +147,7 @@ public final class FlowCheck
      *
      * @param arguments what the inputs of this one stand for, which a step may be linked to
      */
-    private static Map<String, CheckedFlow> flowsIn(FlowDefinition flow, Catalogue catalogue, List<String> within, Map<String, Argument> arguments, Map<Use, CheckedFlow> seen)
+    private static Map<String, CheckedFlow> flowsIn(FlowDefinition flow, Catalogue catalogue, List<String> within, Map<String, Argument> arguments, Map<String, Argument> variables, Map<Use, CheckedFlow> seen)
     {
         Map<String, CheckedFlow> flows = new LinkedHashMap<>();
         flow.steps().forEach((name, step) -> {
@@ -127,7 +158,7 @@ public final class FlowCheck
             var changed = Changes.in(used.get(), step.inside(), flow.connections());
             var use = new Use(changed, user, within);
             if (!seen.containsKey(use))
-                seen.put(use, of(changed, catalogue, Stream.concat(within.stream(), Stream.of(step.type())).toList(), Optional.of(user), Optional.empty(), seen));
+                seen.put(use, of(changed, catalogue, Stream.concat(within.stream(), Stream.of(step.type())).toList(), Optional.of(user), Optional.empty(), variables, seen));
             flows.put(name, seen.get(use));
         });
         return flows;
@@ -160,6 +191,8 @@ public final class FlowCheck
     {
         SequencedMap<String, Asked> inputs = new LinkedHashMap<>();
         flow.steps().forEach((name, step) -> input(step, catalogue).ifPresent(input -> {
+            if (catalogue.variables().all().containsKey(input.key()))
+                problems.add(new Problem(Optional.of(name), Optional.of("key"), "is " + input.key() + ", which is a variable: give this input another name"));
             var former = inputs.putIfAbsent(input.key(), new Asked(name, input));
             if (former != null && !former.input().equals(input))
                 problems.add(Problem.of(name, "asks for the input " + input.key() + ", which " + former.step() + " already asks for with other settings"));
