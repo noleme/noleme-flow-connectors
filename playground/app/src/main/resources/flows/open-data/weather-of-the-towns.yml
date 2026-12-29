@@ -1,0 +1,95 @@
+description: >-
+  Maps the current weather in the twelve largest towns of a French department. One service lists the towns, and another gives the weather
+  for all of them in a single call
+
+connections:
+  geo:
+    type: http
+    config: { base: "https://geo.api.gouv.fr/" }
+  weather:
+    type: http
+    config: { base: "https://api.open-meteo.com/v1/" }
+
+steps:
+  department:
+    type: flow.input-string
+    config: { key: department, default: "35", description: "The number of the department, such as 35 or 2A" }
+
+  ask-towns:
+    type: http.get-each
+    connection: geo
+    in: department
+    config: { path: "departements/{}/communes?fields=nom,population,centre" }
+
+  towns:
+    type: dflib.read-json
+    in: ask-towns
+
+  largest:
+    type: dflib.query
+    in: towns
+    config: { columns: "nom as town, long(population) as population, centre", sort: population desc, first: 12 }
+
+  # One call for all the towns: latitude=48.11,48.63,48.35
+  ask-weather:
+    type: http.get-each
+    connection: weather
+    in: largest
+    config: { path: "forecast?latitude={centre.coordinates.1}&longitude={centre.coordinates.0}&current=temperature_2m,wind_speed_10m,precipitation,weather_code,is_day" }
+    with:
+      resilience.limit: { after: PT10S }
+      resilience.retry: { attempts: 3, pause: PT1S }
+
+  weather:
+    type: dflib.read-json
+    in: ask-weather
+    config: { at: current }
+
+  # The answer has the towns in the order of the question
+  both:
+    type: dflib.join
+    in: [largest, weather]
+    config: { how: ZIP }
+
+  # The codes are listed in https://open-meteo.com/en/docs: 0 is a clear sky, 45 a fog, 51 a light drizzle, 61 a rain, 95 a storm
+  in-order:
+    type: dflib.query
+    in: both
+    config:
+      columns: >-
+        town, population, double(temperature_2m) as temperature, double(wind_speed_10m) as wind, double(precipitation) as rain,
+        if(long(weather_code) <= 1, if(long(is_day) = 1, '☀️', '🌙'),
+        if(long(weather_code) = 2, '⛅',
+        if(long(weather_code) = 3, '☁️',
+        if(long(weather_code) < 50, '🌫️',
+        if(long(weather_code) >= 95, '⛈️',
+        if(castAsInt(weather_code) in (51, 56), '🌦️',
+        if(castAsInt(weather_code) in (71, 73, 75, 77, 85, 86), '❄️', '🌧️'))))))) as sky,
+        centre
+      sort: long(population) desc
+
+  result:
+    type: flow.collect
+    in: in-order
+    config: { name: weather }
+
+  map:
+    type: chart.map
+    in: in-order
+    config:
+      title: The weather now
+      latitude: centre.coordinates.1
+      longitude: centre.coordinates.0
+      pictogram: "{sky}"
+      name: "{town} {temperature} °C"
+      color: temperature
+      shades: ORANGE
+      tooltip: |
+        {sky} **{town}** {temperature} °C
+        Wind {wind} km/h, rain {rain} mm
+
+  # Not a result: this flow gives one table to those that use it as a step
+  look:
+    type: flow.sample
+    in: map
+    config: { name: map, last: 1 }

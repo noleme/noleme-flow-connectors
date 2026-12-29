@@ -1,0 +1,107 @@
+description: >-
+  Compares current fuel prices across French departments. It reads the government's zipped XML file, with about 10,000 stations, and saves
+  the result as a CSV file in object storage
+
+connections:
+  prices:
+    type: http
+    config: { base: "https://donnees.roulez-eco.fr/opendata/" }
+
+steps:
+  download:
+    type: http.get
+    connection: prices
+    config: { path: instantane }
+
+  files:
+    type: archive.unzip
+    in: download
+
+  document:
+    type: crawl.parse
+    in: files.content
+    config: { as: XML }
+
+  stations:
+    type: crawl.extract-each
+    in: document
+    config:
+      each: pdv
+      fields:
+        - { name: postcode, attribute: cp, required: true }
+        - { name: town, select: ville }
+        - { name: address, select: adresse }
+        - { name: diesel, select: "prix[nom=Gazole]", attribute: valeur }
+        - { name: e10, select: "prix[nom=E10]", attribute: valeur }
+
+  table:
+    type: dflib.table-all
+    in: stations
+
+  prices:
+    type: dflib.select
+    in: table
+    config: { columns: "substr(postcode, 0, 2) as department, town, address, castAsDecimal(diesel) as diesel, castAsDecimal(e10) as e10" }
+
+  # No station of Corsica sells E10: the lowest of no decimal is empty, and that of no double would be 0
+  departments:
+    type: dflib.query
+    in: prices
+    config:
+      by: [department]
+      values: >-
+        department, count() as stations, scale(median(decimal(diesel)), 3) as diesel, min(decimal(diesel)) as cheapest_diesel,
+        scale(median(decimal(e10)), 3) as e10, min(decimal(e10)) as cheapest_e10
+      sort: department
+
+  look:
+    type: flow.sample
+    in: departments
+    config: { name: by department, last: 1 }
+
+  # Whether a department that is expensive for one is so for the other
+  prices-together:
+    type: chart.scatter
+    in: departments
+    config:
+      title: Median prices by department, in euros
+      x: diesel
+      y: e10
+      size: stations
+      tooltip: |
+        **{department}** {stations} stations
+        Diesel {diesel}, E10 {e10}
+
+  look-at-prices:
+    type: flow.sample
+    in: prices-together
+    config: { name: chart, last: 1 }
+
+  # Not every station sells diesel
+  cheapest:
+    type: dflib.query
+    in: prices
+    config: { where: decimal(diesel) > 0, sort: "decimal(diesel), town", first: 10 }
+
+  look-at-cheapest:
+    type: flow.sample
+    in: cheapest
+    config: { name: cheapest diesel, last: 1 }
+
+  csv:
+    type: dflib.write-csv
+    in: departments
+
+  target:
+    type: s3.at
+    config: { bucket: reports, key: fuel-by-department.csv }
+
+  written:
+    type: s3.write
+    connection: store
+    in: [csv, target]
+
+  result:
+    type: flow.collect-all
+    in: written
+    config: { name: written }

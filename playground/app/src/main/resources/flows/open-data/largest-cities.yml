@@ -1,0 +1,64 @@
+description: >-
+  Finds the largest cities of a continent in Wikidata, with their country and their population, and puts them on a map
+
+steps:
+  continent:
+    type: flow.input-choice
+    config: { key: continent, choices: [Q15, Q46, Q48, Q49, Q18], default: Q46, description: "Q15 is Africa, Q46 Europe, Q48 Asia, Q49 North America and Q18 South America" }
+
+  # A city is in a country, and that country in a continent: P17/P30
+  cities:
+    type: wikidata.find
+    connection: wikidata
+    config:
+      is: [Q515]
+      where:
+        - { property: P17/P30, value: "${continent}" }
+      properties:
+        - { name: country, property: P17 }
+        - { name: population, property: P1082 }
+        - { name: place, property: P625 }
+      sort: population desc
+      first: 40
+
+  table:
+    type: dflib.table
+    in: cities
+
+  result:
+    type: flow.collect
+    in: table
+    config: { name: cities }
+
+  map:
+    type: chart.map
+    in: table
+    config:
+      title: The largest cities
+      latitude: place.latitude
+      longitude: place.longitude
+      name: "{name}"
+      color: population
+      tooltip: |
+        **{name}**, {country}
+        {population} people
+
+  drawn:
+    type: flow.collect
+    in: map
+    config: { name: map }
+
+  first:
+    type: dflib.query
+    in: table
+    config: { columns: "name, long(population) as population", first: 15 }
+
+  bars:
+    type: chart.bar
+    in: first
+    config: { title: Population, x: name, y: [population] }
+
+  compared:
+    type: flow.collect
+    in: bars
+    config: { name: population }

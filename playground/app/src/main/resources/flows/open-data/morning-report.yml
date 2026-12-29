@@ -1,0 +1,64 @@
+description: >-
+  Combines three other flows into one report: the weather in Paris, its shared bikes and the strongest recent earthquakes. The three run
+  in parallel, and some of their settings are changed for this report only
+
+steps:
+  # The coldest first here, and the largest first in the flow
+  weather:
+    type: flows.weather-of-the-towns
+    config: { department: "75" }
+    inside:
+      in-order: { config: { sort: temperature } }
+
+  bikes:
+    type: flows.velib-now
+
+  earthquakes:
+    type: flows.earthquakes-to-database
+    config: { magnitude: 6 }
+
+  # Tables become lists, for the report to be plain JSON
+  weather-list:
+    type: dflib.list
+    in: weather
+
+  bikes-list:
+    type: dflib.list
+    in: bikes.overall
+
+  paris:
+    type: flow.pair
+    in: [weather-list, bikes-list]
+    config: { value: weather, other: bikes }
+
+  world:
+    type: flow.pair
+    in: [earthquakes.strongest, earthquakes.saved]
+    config: { value: strongest earthquakes, other: earthquakes loaded }
+
+  report:
+    type: flow.merge
+    in: [paris, world]
+
+  json:
+    type: commons.to-json
+    in: report
+
+  name:
+    type: flow.text
+    config: { text: reports/morning.json }
+
+  file:
+    type: files.write
+    connection: folder
+    in: [json, name]
+
+  written:
+    type: flow.collect
+    in: file
+    config: { name: written }
+
+  result:
+    type: flow.collect
+    in: report
+    config: { name: report }

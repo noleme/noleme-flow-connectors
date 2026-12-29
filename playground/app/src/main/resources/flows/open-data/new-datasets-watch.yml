@@ -1,0 +1,88 @@
+description: >-
+  Lists the datasets that were just published on data.gouv.fr. It reads the site's feed, skips the datasets it has already seen and opens
+  the page of each new one. The first run opens about 50 pages and takes up to a minute
+
+connections:
+  data-gouv:
+    type: http
+    config: { base: "https://www.data.gouv.fr/api/1/datasets/" }
+
+steps:
+  feed:
+    type: http.get
+    connection: data-gouv
+    config: { path: recent.atom }
+
+  document:
+    type: crawl.parse
+    in: feed
+    config: { as: XML }
+
+  entries:
+    type: crawl.extract-each
+    in: document
+    config:
+      each: entry
+      fields:
+        - { name: title, select: title }
+        - { name: link, select: "link[rel=alternate]", attribute: href, required: true }
+        - { name: publisher, select: author > name }
+        - { name: published, select: published }
+
+  published:
+    type: flow.all
+    in: entries
+
+  # What an earlier run saved
+  seen:
+    type: jdbc.lookup
+    connection: shop
+    in: published
+    config: { sql: select link from datasets }
+
+  new-ones:
+    type: flow.join
+    in: [published, seen]
+    config: { how: EXCEPT, on: link }
+
+  each:
+    type: flow.each
+    in: new-ones
+
+  link:
+    type: flow.field
+    in: each
+    config: { field: link }
+
+  # One page every half second. One that can't be read doesn't stop the others
+  page:
+    type: crawl.page
+    in: link
+    config: { pause: PT0.5S }
+    nonFatal: true
+
+  about:
+    type: crawl.extract
+    in: page
+    config:
+      fields:
+        - { name: about, select: "meta[name=description]", attribute: content }
+
+  dataset:
+    type: flow.merge
+    in: [each, about]
+
+  # Once its page was read: one that couldn't be is tried again by the next run
+  saved:
+    type: jdbc.write
+    connection: shop
+    in: dataset
+    config:
+      sql: >-
+        insert into datasets (link, title, publisher, published) values (:link, :title, :publisher, :published)
+        on conflict (link) do nothing
+
+  result:
+    type: flow.collect-all
+    in: dataset
+    config: { name: new-datasets }

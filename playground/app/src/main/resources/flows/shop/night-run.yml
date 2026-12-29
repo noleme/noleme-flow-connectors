@@ -1,0 +1,45 @@
+description: >-
+  Runs the shop's nightly jobs for one day. Each job is a flow that can also run on its own: click its arrow to see what's inside
+
+steps:
+  day:
+    type: flow.input-date
+    config: { key: day, default: 2026-12-25, description: The day to process }
+
+  orders:
+    type: flows.load-orders
+    in: day
+
+  prices:
+    type: flows.refresh-prices
+
+  web:
+    type: flows.archive-web-orders
+
+  # The products are exported with their new prices
+  up-to-date:
+    type: flow.wait-for
+    in: [day, prices.changes]
+
+  products:
+    type: flows.export-products
+    in: up-to-date
+
+  loaded:
+    type: flow.pair
+    in: [orders.totals, products.exported]
+    config: { value: orders, other: export }
+
+  changed:
+    type: flow.pair
+    in: [prices.changes, web.archived]
+    config: { value: prices, other: archived }
+
+  night:
+    type: flow.merge
+    in: [loaded, changed]
+
+  summary:
+    type: flow.collect
+    in: night
+    config: { name: summary }

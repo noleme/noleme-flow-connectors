@@ -1,0 +1,84 @@
+description: >-
+  Maps the shared bikes that are available in Paris right now. It asks for the stations and their current status in parallel, then joins
+  the two
+
+connections:
+  velib:
+    type: http
+    config: { base: "https://velib-metropole-opendata.smovengo.cloud/opendata/Velib_Metropole/" }
+
+steps:
+  # Where the stations are, which hardly changes
+  ask-stations:
+    type: http.get
+    connection: velib
+    config: { path: station_information.json }
+
+  stations:
+    type: dflib.read-json
+    in: ask-stations
+    config: { at: data.stations }
+
+  # What they have, which changes each minute
+  ask-status:
+    type: http.get
+    connection: velib
+    config: { path: station_status.json }
+
+  status:
+    type: dflib.read-json
+    in: ask-status
+    config: { at: data.stations }
+
+  together:
+    type: dflib.join
+    in: [stations, status]
+    config: { on: [stationCode] }
+
+  bikes:
+    type: dflib.select
+    in: together
+    config:
+      columns: >-
+        name, long(capacity) as capacity, long(num_bikes_available) as bikes, long(num_docks_available) as docks,
+        long(is_renting) as renting, lat, lon
+
+  # Those that are closed are empty too
+  without-bikes:
+    type: dflib.query
+    in: bikes
+    config: { where: "long(bikes) = 0 and long(renting) = 1", columns: "name, capacity, docks", sort: "long(capacity) desc, name" }
+
+  empty:
+    type: flow.collect
+    in: without-bikes
+    config: { name: empty-stations }
+
+  sums:
+    type: dflib.aggregate
+    in: bikes
+    config: { by: [], values: "count() as stations, sum(long(bikes)) as bikes, sum(long(docks)) as free_docks" }
+
+  overall:
+    type: flow.collect
+    in: sums
+    config: { name: overall }
+
+  map:
+    type: chart.map
+    in: bikes
+    config:
+      title: The bikes of each station
+      latitude: lat
+      longitude: lon
+      name: "{name}"
+      pictogram: bike
+      color: bikes
+      tooltip: |
+        **{name}**
+        {bikes} bikes, {docks} free docks
+
+  look:
+    type: flow.sample
+    in: map
+    config: { name: map, last: 1 }

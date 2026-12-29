@@ -1,0 +1,92 @@
+description: >-
+  Follows edits to Wikipedia and its sister sites as they happen. Every ten seconds, it shows the busiest sites and sends the edits to a
+  topic. To finish and get the totals, click **End** on the `edits` step. After an hour the run is stopped without totals
+
+connections:
+  wikimedia:
+    type: http
+    config: { base: "https://stream.wikimedia.org/v2/stream/", accept: application/json, timeout: PT1H }
+
+steps:
+  # The answer never ends: the connection gives it an hour
+  live:
+    type: http.get
+    connection: wikimedia
+    config: { path: recentchange }
+
+  edits:
+    type: commons.json-values
+    in: live
+
+  timed:
+    type: flow.timed
+    in: edits
+    config: { field: meta.dt, late: PT5S }
+
+  every-10s:
+    type: flow.per-period
+    in: timed
+    config: { every: PT10S }
+
+  table:
+    type: dflib.table
+    in: every-10s.items
+
+  # About half of what comes isn't an edit: a page that gets a category, or a line in a log
+  slim:
+    type: dflib.query
+    in: table
+    config:
+      where: type = 'edit' or type = 'new'
+      columns: server_name as site, type as kind, title, user as author, bool(bot) as bot, long(timestamp) as second
+
+  by-site:
+    type: dflib.aggregate
+    in: slim
+    config: { by: [site], values: "site, count() as edits" }
+
+  busiest:
+    type: dflib.query
+    in: by-site
+    config: { sort: "edits desc, site", first: 5 }
+
+  look:
+    type: flow.sample
+    in: busiest
+    config: { name: busiest sites of each 10 seconds, last: 30 }
+
+  # The counts of all the periods, for those of the whole run
+  all-periods:
+    type: dflib.concat
+    in: by-site
+
+  whole-run:
+    type: dflib.query
+    in: all-periods
+    config: { by: [site], values: "site, sum(long(edits)) as edits", sort: "edits desc, site" }
+
+  overall:
+    type: dflib.aggregate
+    in: whole-run
+    config: { by: [], values: "sum(long(edits)) as edits, count() as sites" }
+
+  total:
+    type: flow.collect
+    in: overall
+    config: { name: total }
+
+  sites:
+    type: flow.collect
+    in: whole-run
+    config: { name: edits by site }
+
+  rows:
+    type: dflib.rows
+    in: slim
+
+  # From there, any other flow can read them
+  sent:
+    type: kafka.send-all
+    connection: events
+    in: rows
+    config: { topic: edits, key: site }

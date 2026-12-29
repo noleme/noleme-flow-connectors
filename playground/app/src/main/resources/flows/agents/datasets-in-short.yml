@@ -1,0 +1,49 @@
+description: >-
+  Sums up what was just published on data.gouv.fr, by subject. It needs a connection named model, and an internet connection. A run takes one
+  request to the model
+
+connections:
+  data-gouv:
+    type: http
+    config: { base: "https://www.data.gouv.fr/api/1/datasets/" }
+
+steps:
+  language:
+    type: flow.input-choice
+    config: { key: language, choices: [English, French], default: English, description: The language of the summary }
+
+  feed:
+    type: http.get
+    connection: data-gouv
+    config: { path: recent.atom }
+
+  document:
+    type: crawl.parse
+    in: feed
+    config: { as: XML }
+
+  entries:
+    type: crawl.extract-each
+    in: document
+    config:
+      each: entry
+      fields:
+        - { name: title, select: title }
+        - { name: publisher, select: author > name }
+
+  datasets:
+    type: flow.all
+    in: entries
+
+  summary:
+    type: agent.ask
+    connection: model
+    in: datasets
+    config:
+      prompt: These datasets were just published. Group them by subject, and tell in one line for each subject what is new and who publishes it.
+      instructions: Answer in ${language}, in Markdown, in ten lines at most. Only tell what the list says.
+
+  result:
+    type: flow.collect
+    in: summary
+    config: { name: summary }

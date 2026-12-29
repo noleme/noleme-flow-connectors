@@ -1,0 +1,85 @@
+description: >-
+  Compares a partner's prices with the shop's own. It crawls the partner's website, then shows the largest differences in a report and a
+  chart
+
+steps:
+  address:
+    type: flow.input-string
+    config: { key: address, default: "http://localhost:8190/partner/shop/", description: The page to start from }
+  most-pages:
+    type: flow.input-number
+    config: { key: pages, default: 60, min: 1, max: 500, description: The maximum number of pages to read }
+  most-shown:
+    type: flow.input-number
+    config: { key: shown, default: 10, min: 1, max: 100, description: How many differences to show }
+
+  # On a real site, leave a longer pause: a second or more
+  pages:
+    type: crawl.follow
+    in: address
+    config: { pages: "${pages}", pause: PT0.02S }
+
+  # The pages that aren't of a product have no sku: they are left out
+  products:
+    type: crawl.extract
+    in: pages
+    config:
+      fields:
+        - { name: sku, select: .product .sku, required: true }
+        - { name: name, select: .product h1 }
+        - { name: price, select: .product .price }
+
+  read:
+    type: dflib.table-all
+    in: products
+
+  theirs:
+    type: dflib.query
+    in: read
+    config: { columns: "sku, name, castAsDecimal(price) as theirs" }
+
+  our-products:
+    type: jdbc.query
+    connection: shop
+    config: { sql: "select sku, price from products" }
+
+  ours:
+    type: dflib.table-all
+    in: our-products
+
+  both:
+    type: dflib.join
+    in: [theirs, ours]
+    config: { on: [sku] }
+
+  compared:
+    type: dflib.query
+    in: both
+    config:
+      columns: "sku, name, scale(castAsDecimal(long(price)) / 100, 2) as ours, theirs, decimal(theirs) - scale(castAsDecimal(long(price)) / 100, 2) as difference"
+      sort: abs(decimal(difference)) desc, sku
+      first: "${shown}"
+
+  rows:
+    type: dflib.list
+    in: compared
+
+  report:
+    type: flows.write-report
+    in: rows
+    config: { name: prices }
+
+  bars:
+    type: chart.bar
+    in: compared
+    config: { title: "Our prices and theirs, in euros", x: name, y: [ours, theirs], tooltip: "**{name}** {ours} €, theirs {theirs} €" }
+
+  look:
+    type: flow.sample
+    in: bars
+    config: { name: chart, last: 1 }
+
+  differences:
+    type: flow.collect
+    in: compared
+    config: { name: differences }

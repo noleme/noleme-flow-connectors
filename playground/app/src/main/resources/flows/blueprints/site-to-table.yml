@@ -1,0 +1,44 @@
+description: Crawls a website, extracts the same fields from each product page and writes them to a CSV file
+
+steps:
+  address:
+    type: flow.input-string
+    config: { key: address, default: "http://localhost:8190/partner/shop/" }
+
+  # On a real site, leave a longer pause: a second or more
+  pages:
+    type: crawl.follow
+    in: address
+    config: { pages: 60, pause: PT0.02S }
+
+  # The pages that aren't of a product have no sku: they are left out
+  products:
+    type: crawl.extract
+    in: pages
+    config:
+      fields:
+        - { name: sku, select: .product .sku, required: true }
+        - { name: name, select: .product h1 }
+        - { name: price, select: .product .price }
+
+  table:
+    type: dflib.table-all
+    in: products
+
+  result:
+    type: flow.collect
+    in: table
+    config: { name: products }
+
+  csv:
+    type: dflib.write-csv
+    in: table
+
+  name:
+    type: flow.text
+    config: { text: crawled/products.csv }
+
+  written:
+    type: files.write
+    connection: folder
+    in: [csv, name]

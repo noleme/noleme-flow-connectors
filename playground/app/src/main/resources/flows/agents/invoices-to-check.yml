@@ -1,0 +1,90 @@
+description: >-
+  Reads the invoices that suppliers send as text, and checks them before anyone pays. The model finds the amounts, but a plain rule adds them
+  up. An invoice that doesn't add up goes back to the model, to explain why. It needs a connection named model, and each invoice takes one or
+  two requests to it
+
+steps:
+  mails:
+    type: flow.list
+    config:
+      items:
+        - { mail: 1, text: "Hi, please find invoice F-2041 for the clay of December. 320.00 € before tax, VAT 20% 64.00 €, total 384.00 €. Due on January 31, 2027. Argiles du Midi" }
+        - { mail: 2, text: "INVOICE 88-117 / Northern Boxes Ltd / 500 boxes at 0.42 = 210.00 / delivery 25.00 / VAT 47.00 / TOTAL 282.00 EUR / payable by 2027-01-15" }
+        - { mail: 3, text: "Facture n° 7730 de l'atelier Lumen : émaux 145,50 € HT, TVA 29,10 €, soit 184,60 € TTC, à régler avant le 20 janvier 2027." }
+        - { mail: 4, text: "Your parcel is on its way! Follow it with the number 1Z-998. Quick Post" }
+        - { mail: 5, text: "Kiln repair, invoice R-12: labour 480.00, parts 119.50, tax 119.90, amount due 719.40 €. Thirty days from December 28, 2026. Four & Co" }
+
+  mail:
+    type: flow.each
+    in: mails
+    maxParallelism: 4
+
+  amounts:
+    type: agent.extract
+    connection: model
+    in: mail
+    nonFatal: true
+    config:
+      prompt: This is a mail that a workshop got. If it's an invoice, find what to pay. Copy the amounts as they are written, without correcting them.
+      fields:
+        - { name: invoice, description: The number of the invoice. Empty if the mail isn't an invoice }
+        - { name: supplier }
+        - { name: before_tax, type: NUMBER, description: "The total without tax, in euros. If the mail only has parts, add them up" }
+        - { name: tax, type: NUMBER }
+        - { name: total, type: NUMBER, description: What the supplier asks for }
+        - { name: due, type: DATE, description: When to pay at the latest }
+
+  known:
+    type: flow.merge
+    in: [mail, amounts]
+
+  table:
+    type: dflib.table-all
+    in: known
+
+  # A model is good at reading, not at counting: the rule is in the flow
+  invoices:
+    type: dflib.query
+    in: table
+    config:
+      where: invoice != null and invoice != ''
+      columns: "invoice, supplier, before_tax, tax, total, due, text, abs(castAsDouble(before_tax) + castAsDouble(tax) - castAsDouble(total)) < 0.01 as adds_up"
+
+  right:
+    type: dflib.query
+    in: invoices
+    config: { where: bool(adds_up), columns: "due, supplier, invoice, total", sort: due }
+
+  to-pay:
+    type: flow.collect
+    in: right
+    config: { name: to-pay }
+
+  wrong:
+    type: dflib.where
+    in: invoices
+    config: { condition: "adds_up = null or not bool(adds_up)" }
+
+  doubtful:
+    type: dflib.rows
+    in: wrong
+    maxParallelism: 4
+
+  why:
+    type: agent.ask
+    connection: model
+    in: doubtful
+    nonFatal: true
+    config:
+      prompt: The amounts that were read in this invoice don't add up. Read the text again, and tell in two sentences whether the supplier or the reading is wrong, and what to ask the supplier.
+      instructions: Someone reads your answer before the workshop pays. Quote the amounts that you talk about.
+
+  doubt:
+    type: flow.pair
+    in: [doubtful, why]
+    config: { value: invoice, other: why }
+
+  to-check:
+    type: flow.collect-all
+    in: doubt
+    config: { name: to-check }

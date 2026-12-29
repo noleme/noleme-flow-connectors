@@ -1,0 +1,72 @@
+description: >-
+  Charts the monthly value of the euro. The European Central Bank publishes daily rates since 1999 as a zipped CSV file, which this flow
+  reads, averages by month and saves
+
+connections:
+  ecb:
+    type: http
+    config: { base: "https://www.ecb.europa.eu/stats/eurofxref/" }
+
+steps:
+  download:
+    type: http.get
+    connection: ecb
+    config: { path: eurofxref-hist.zip }
+
+  files:
+    type: archive.unzip
+    in: download
+
+  days:
+    type: dflib.read-csv
+    in: files.content
+    config: { columns: [{ name: Date, type: DATE }] }
+
+  # Of the years that are recent: the average of each month, the latest first
+  months:
+    type: dflib.query
+    in: days
+    config:
+      where: year(date(Date)) >= 2024
+      columns: >-
+        substr(Date, 0, 7) as month, castAsDouble(USD) as dollar, castAsDouble(GBP) as pound, castAsDouble(CHF) as franc,
+        castAsDouble(JPY) as yen
+      by: [month]
+      values: >-
+        month, count() as days, scale(castAsDecimal(avg(double(dollar))), 4) as dollar, scale(castAsDecimal(avg(double(pound))), 4) as pound,
+        scale(castAsDecimal(avg(double(franc))), 4) as franc, scale(castAsDecimal(avg(double(yen))), 2) as yen
+      sort: month desc
+
+  look:
+    type: flow.sample
+    in: months
+    config: { name: rates by month, last: 1 }
+
+  # Each on a scale of its own: one euro is about 180 yen, which would flatten the others
+  lines:
+    type: chart.line
+    in: months
+    config: { title: What a euro is worth, y: [dollar, pound, franc, yen], apart: true }
+
+  look-at-lines:
+    type: flow.sample
+    in: lines
+    config: { name: chart, last: 1 }
+
+  csv:
+    type: dflib.write-csv
+    in: months
+
+  name:
+    type: flow.text
+    config: { text: rates/euro-by-month.csv }
+
+  file:
+    type: files.write
+    connection: folder
+    in: [csv, name]
+
+  result:
+    type: flow.collect-all
+    in: file
+    config: { name: written }

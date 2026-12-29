@@ -1,0 +1,27 @@
+description: Reads a paginated API and keeps a database table up to date with its items
+
+connections:
+  partner:
+    type: http
+    config: { base: "http://localhost:8190/partner/" }
+
+steps:
+  items:
+    type: http.pages
+    connection: partner
+    config: { path: products, items: items, next: next }
+
+  # A page at a time, each in one transaction
+  saved:
+    type: jdbc.write
+    connection: shop
+    in: items
+    config:
+      sql: >-
+        insert into products (sku, name, price) values (:sku, :name, :price)
+        on conflict (sku) do update set name = excluded.name, price = excluded.price
+
+  result:
+    type: flow.collect-all
+    in: saved
+    config: { name: rows per page }

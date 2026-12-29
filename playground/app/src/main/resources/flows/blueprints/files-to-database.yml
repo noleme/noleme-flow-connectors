@@ -1,0 +1,35 @@
+description: >-
+  Loads new files from object storage into a database table. Each file is loaded in one transaction, and loading it twice changes nothing
+
+steps:
+  where:
+    type: s3.at
+    config: { bucket: orders, key: 2026-12-25/ }
+
+  files:
+    type: s3.open
+    connection: store
+    in: where
+    config: { atOnce: 3 }
+
+  text:
+    type: commons.gunzip
+    in: files.content
+
+  orders:
+    type: commons.json-values
+    in: text
+
+  saved:
+    type: jdbc.write
+    connection: shop
+    in: orders
+    config:
+      sql: >-
+        insert into orders (id, customer, amount, currency, at) values (:id, :customer, :amount, :currency, :at)
+        on conflict (id) do update set customer = excluded.customer, amount = excluded.amount, currency = excluded.currency, at = excluded.at
+
+  result:
+    type: flow.collect-all
+    in: saved
+    config: { name: rows per file }

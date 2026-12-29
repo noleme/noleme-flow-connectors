@@ -1,0 +1,60 @@
+description: >-
+  Reads one day of orders from object storage and separates the valid ones from the invalid ones. It changes nothing, so other flows can
+  use it as a step
+
+steps:
+  day:
+    type: flow.input-date
+    config: { key: day, default: 2026-12-25, description: The day of the orders }
+
+  where:
+    type: s3.under
+    in: day
+    config: { bucket: orders, path: "{}/" }
+
+  files:
+    type: s3.open
+    connection: store
+    in: where
+    config: { atOnce: 3 }
+
+  text:
+    type: commons.gunzip
+    in: files.content
+
+  lines:
+    type: commons.json-values
+    in: text
+
+  of-a-file:
+    type: dflib.table-all
+    in: lines
+
+  # A file that has another format fails here, before anything is done with the others
+  checked:
+    type: dflib.require-columns
+    in: of-a-file
+    config: { columns: [id, customer, amount, currency, at] }
+
+  orders:
+    type: dflib.concat
+    in: checked
+
+  can-be-right:
+    type: dflib.where
+    in: orders
+    config: { condition: long(amount) > 0 }
+
+  cannot:
+    type: dflib.where
+    in: orders
+    config: { condition: amount = null or long(amount) <= 0 }
+
+  right:
+    type: flow.collect
+    in: can-be-right
+    config: { name: right }
+  wrong:
+    type: flow.collect
+    in: cannot
+    config: { name: wrong }

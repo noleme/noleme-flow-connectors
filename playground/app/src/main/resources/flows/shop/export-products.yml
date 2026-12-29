@@ -1,0 +1,59 @@
+description: >-
+  Exports all products to one compressed file for the day. It then writes a small file next to it, with the number of products, to show
+  that the export is complete
+
+steps:
+  day:
+    type: flow.input-date
+    config: { key: day, default: 2026-12-25, description: The day to put in the file name }
+
+  # It has no use for the day, but starts once it is there: a flow that has this one as a step can make it wait
+  products:
+    type: jdbc.query-each
+    connection: shop
+    in: day
+    config: { sql: "select sku, name, price from products order by sku" }
+
+  target:
+    type: s3.under
+    in: day
+    config: { bucket: exports, path: "products/{}.jsonl.gz" }
+
+  written:
+    type: s3.write-lines
+    connection: store
+    in: [products, target]
+    config: { gzip: true }
+
+  count:
+    type: flow.count
+    in: products
+
+  about:
+    type: flow.pair
+    in: [day, count]
+    config: { value: day, other: products }
+
+  # Whoever reads the export waits for this file, so it can't be there before the other one
+  complete:
+    type: flow.wait-for
+    in: [about, written]
+
+  json:
+    type: commons.to-json
+    in: complete
+
+  beside:
+    type: s3.under
+    in: day
+    config: { bucket: exports, path: "products/{}.done.json" }
+
+  told:
+    type: s3.write
+    connection: store
+    in: [json, beside]
+
+  exported:
+    type: flow.collect
+    in: complete
+    config: { name: exported }

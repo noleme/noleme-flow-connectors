@@ -1,0 +1,47 @@
+description: >-
+  Archives a Kafka topic to object storage, with one compressed file per hour. Each run picks up where the last one stopped, and leaves
+  the current hour for the next run
+
+steps:
+  records:
+    type: kafka.available
+    connection: events
+    config: { topic: visits, group: topic-to-lake, timed: false }
+
+  visits:
+    type: commons.from-json
+    in: records
+
+  # The time of the visit, rather than when it reached the topic
+  timed:
+    type: flow.timed
+    in: visits
+    config: { field: at }
+
+  hours:
+    type: flow.per-period
+    in: timed
+    config: { every: PT1H }
+
+  lines:
+    type: commons.json-lines
+    in: hours.items
+
+  packed:
+    type: commons.gzip
+    in: lines
+
+  target:
+    type: s3.under
+    in: hours.start
+    config: { bucket: lake, path: "visits/{}.jsonl.gz" }
+
+  written:
+    type: s3.write
+    connection: store
+    in: [packed, target]
+
+  result:
+    type: flow.collect-all
+    in: written
+    config: { name: written }

@@ -1,0 +1,39 @@
+description: Combines the sales files of several shops, totals them by customer and writes the report
+
+steps:
+  files:
+    type: files.open
+    connection: folder
+    config: { glob: "sales/*.csv" }
+
+  sales:
+    type: dflib.one-table
+    in: [files.name, files.content]
+    config: { nameColumn: shop }
+
+  customers:
+    type: dflib.query
+    in: sales
+    config:
+      columns: "customer, castAsInt(quantity) as quantity"
+      by: [customer]
+      values: "customer, count() as sales, sum(int(quantity)) as items"
+      sort: int(items) desc
+
+  result:
+    type: flow.collect
+    in: customers
+    config: { name: customers }
+
+  csv:
+    type: dflib.write-csv
+    in: customers
+
+  name:
+    type: flow.text
+    config: { text: reports/customers.csv }
+
+  written:
+    type: files.write
+    connection: folder
+    in: [csv, name]
