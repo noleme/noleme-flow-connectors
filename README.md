@@ -7,9 +7,29 @@
 
 This library provides ready-made steps for building [`noleme-flow`](https://github.com/noleme/noleme-flow) based ETLs: files, JSON, HTTP, S3, Kafka, SQL databases, tables, archives, websites, Wikidata and AI agents.
 
-Flows are written in Java, or described in [YAML files](doc/13-flow-files.md). A [web application](doc/14-playground.md) lets you try them without writing code.
+Flows are written in Java, or described in [YAML files](doc/13-flow-files.md). You can also draw and run them in [the playground](#the-playground), without writing code.
 
 _Note: This library is considered as "in beta" and as such significant API changes may occur without prior warning._
+
+## The Playground
+
+**From a question to a running data flow, in one browser tab.** Connect your files, databases, APIs and topics, and see what comes out at each step.
+
+[![The playground: a flow and its results, then its schedule and its API, a map, a network and the assistant](doc/images/playground/pitch.webp)](doc/14-playground.md)
+
+* **Build** a flow as a graph or as YAML. Each one edits the other.
+* **Run** it by hand, on [a schedule](doc/playground/schedules-and-apis.md), or as [an API](doc/playground/schedules-and-apis.md#calling-a-flow-from-a-program) that other programs call.
+* **See** its results as tables, [charts, maps and networks](doc/15-playground-steps.md#charts).
+* **Ask** [the assistant](doc/playground/assistant.md) to write a flow, run it or find out why it failed, with the AI model of your choice.
+* **Keep** what you made: a flow is a text file, and can become [a class in your Java project](doc/playground/sharing.md#in-a-java-project).
+
+Try it with Docker, with samples on public data:
+
+```
+docker run --rm -p 127.0.0.1:8190:8190 -e PLAYGROUND_DEMO=true noleme/flow-playground
+```
+
+Then open <http://localhost:8190> and pick the workspace *Open data*. When it's time to share it, there is [a login with roles](doc/playground/team.md), and a setup for [Docker](doc/docker/README.md) and [Kubernetes](doc/kubernetes/README.md).
 
 ## I. Installation
 
