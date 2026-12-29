@@ -149,7 +149,9 @@ playground:
   # What is kept of the runs
   history:
     # The latest finished runs of each flow: that many that someone started, that its schedule did, and that were called
-    max-runs: 100
+    max-runs: 1000
+    # How often the older ones are forgotten. There can be more of them in the meantime
+    cleaning-interval: 10S
     # Of the log of a run, from its first line
     max-log-lines: 5000
     # The latest failures of each step. The others are counted
@@ -367,6 +369,7 @@ quarkus:
       restart-delay: 0.2S
     history:
       max-runs: 3
+      cleaning-interval: 0.2S
     endpoints:
       timeout: 3S
       max-concurrent-calls: 2

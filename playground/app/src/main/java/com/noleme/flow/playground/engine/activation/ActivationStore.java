@@ -226,16 +226,31 @@ public class ActivationStore
         return this.database.query(ALL + " where a.flow = ? and a.state in ('QUEUED', 'RUNNING') order by a.asked_at desc", ActivationStore::activation, flow);
     }
 
-    /** Forgets the oldest ones of the same flow and origin, among those that are over: many calls don't hide the last turns of a schedule. */
-    public void keepLatest(String id, int most)
+    /** Those of a flow that have the same origin. They are counted apart: many calls don't hide the last turns of a schedule. */
+    public record Alike(String flow, String origin) {}
+
+    /** Where there are more than that. */
+    public List<Alike> beyond(int most)
     {
-        this.values.forget(this.database.query("""
+        return this.database.query("select flow, origin from activations group by flow, origin having count(*) > ?", row -> new Alike(row.getString("flow"), row.getString("origin")), most);
+    }
+
+    /**
+     * Forgets those before the latest ones, if they are over.
+     *
+     * @param batch how many at once
+     * @return how many it forgot
+     */
+    public int keepLatest(Alike runs, int most, int batch)
+    {
+        var forgotten = this.database.query("""
             delete from activations
-            where (flow, origin) = (select flow, origin from activations where id = ?)
+            where id in (select id from activations where flow = ? and origin = ? order by asked_at desc limit ? offset ?)
               and state not in ('QUEUED', 'RUNNING')
-              and id not in (select id from activations where (flow, origin) = (select flow, origin from activations where id = ?) order by asked_at desc limit ?)
             returning id
-            """, row -> row.getString("id"), id, id, most));
+            """, row -> row.getString("id"), runs.flow(), runs.origin(), batch, most);
+        this.values.forget(forgotten);
+        return forgotten.size();
     }
 
     /** Again changes nothing: a database that goes away may have written it without saying so. */

@@ -340,7 +340,6 @@ public class Scheduler
         catch (RefusedActivation e) {
             this.schedules.take(schedule, next, flow.yaml(), Formats.JSON.writeValueAsString(inputs), origin, moment).ifPresent(id -> {
                 this.store.end(id, State.FAILED, new Outcome(e.problems(), Map.of(), Map.of(), Map.of()));
-                this.store.keepLatest(id, this.history.maxRuns());
                 this.meters.ended(flow.name(), origin, State.FAILED);
             });
         }
