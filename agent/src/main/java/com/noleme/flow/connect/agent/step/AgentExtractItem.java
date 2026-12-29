@@ -24,7 +24,7 @@ public final class AgentExtractItem<I> implements Transformer<I, Map<String, Obj
     public AgentExtractItem(
         Agent agent,
         @JsonPropertyDescription("What the value is and what to look for, such as `This is an email from a customer. Find what it asks for`") @Multiline String prompt,
-        @JsonPropertyDescription("The fields to return. One that the value doesn't tell is empty") List<AgentField> fields,
+        @JsonPropertyDescription("The fields to return. A field that isn't in the value is empty") List<AgentField> fields,
         @JsonPropertyDescription("Who the agent is and the rules that it follows, such as `When an amount has no currency, assume euros`") @Multiline Optional<String> instructions,
         @JsonPropertyDescription("The MCP servers that the agent can use, by their names in the connection") Optional<List<String>> servers,
         @JsonUnwrapped AgentProperties properties

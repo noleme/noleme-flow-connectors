@@ -1,6 +1,8 @@
 package com.noleme.flow.connect.samples;
 
 import com.noleme.flow.connect.agent.Agent;
+import com.noleme.flow.connect.agent.model.AgentConversation;
+import com.noleme.flow.connect.agent.model.AgentEvent;
 import com.noleme.flow.connect.agent.model.AgentModel;
 import com.noleme.flow.connect.agent.model.AgentQuestion;
 import com.noleme.flow.connect.support.Runner;
@@ -29,12 +31,30 @@ class AgentSamplesTest
         assertEquals("We have 7 left.", Runner.SERIAL.run(told).get(told));
     }
 
+    @Test
+    void chat() throws Exception
+    {
+        var page = new StringBuilder();
+        AgentSamples.chat((FakeModel) question -> "About " + question.message() + ". ", List.of("mugs", "plates"), page::append);
+        assertEquals("About mugs. About plates. ", page.toString());
+    }
+
     /** Stands for a provider: no model is asked. */
     @FunctionalInterface
     private interface FakeModel extends AgentModel
     {
         @Override
         String answer(AgentQuestion question) throws Exception;
+
+        @Override
+        default AgentConversation begin()
+        {
+            return (question, listener) -> {
+                var answer = this.answer(question);
+                listener.accept(new AgentEvent.Text(answer));
+                return answer;
+            };
+        }
 
         @Override
         default void close() {}

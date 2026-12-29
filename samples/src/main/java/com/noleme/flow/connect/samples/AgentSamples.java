@@ -5,8 +5,12 @@ import com.noleme.flow.Flow;
 import com.noleme.flow.connect.agent.Agent;
 import com.noleme.flow.connect.agent.AgentField;
 import com.noleme.flow.connect.agent.AgentField.Type;
+import com.noleme.flow.connect.agent.AgentProperties;
 import com.noleme.flow.connect.agent.AgentTask;
 import com.noleme.flow.connect.agent.FlowAgent;
+import com.noleme.flow.connect.agent.model.AgentEvent;
+import com.noleme.flow.connect.agent.model.AgentModel;
+import com.noleme.flow.connect.agent.model.AgentQuestion;
 import com.noleme.flow.connect.agent.model.AnthropicModel;
 import com.noleme.flow.connect.agent.model.ClaudeCodeModel;
 import com.noleme.flow.connect.agent.model.ClaudeCodeProperties;
@@ -22,6 +26,7 @@ import java.time.Duration;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.function.Consumer;
 import java.util.function.Function;
 
 final class AgentSamples
@@ -84,7 +89,7 @@ final class AgentSamples
 
     static Agent withTickets(AnthropicModel model, String token)
     {
-        var tickets = new AgentServer("tickets", URI.create("https://tickets.example.org/mcp"), Optional.of(token), Optional.of(List.of("search")), Duration.ofSeconds(30));
+        var tickets = new AgentServer("tickets", URI.create("https://tickets.example.org/mcp"), Map.of("Authorization", "Bearer " + token), Optional.of(List.of("search")), Duration.ofSeconds(30));
         return new Agent(model, tickets);
     }
 
@@ -96,5 +101,21 @@ final class AgentSamples
         var task = AgentTask.of("Has this happened before? Tell which tickets are about it.").withServers("tickets");
 
         return Flow.from(() -> problem).pipe(FlowAgent.ask(agent, task)).collect();
+    }
+
+    /**
+     * Answers questions that follow from each other, and shows the answers as they come.
+     */
+    static void chat(AgentModel model, List<String> questions, Consumer<String> page) throws Exception
+    {
+        var conversation = model.begin();
+        for (var question : questions)
+        {
+            var asked = new AgentQuestion(Optional.of("You help the customers of a shop."), question, List.of(), List.of(), Optional.empty(), AgentProperties.DEFAULT);
+            conversation.answer(asked, event -> {
+                if (event instanceof AgentEvent.Text(var text))
+                    page.accept(text);
+            });
+        }
     }
 }

@@ -16,7 +16,7 @@ public record ClaudeCodeProperties(String command, Duration timeout, int longest
     public ClaudeCodeProperties
     {
         if (!timeout.isPositive())
-            throw new IllegalArgumentException("timeout has to be more than nothing");
+            throw new IllegalArgumentException("timeout has to be positive");
     }
 
     /** The same, with another time limit. */

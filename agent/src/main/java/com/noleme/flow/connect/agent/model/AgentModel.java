@@ -12,6 +12,9 @@ public interface AgentModel extends AutoCloseable
      */
     String answer(AgentQuestion question) throws Exception;
 
+    /** Starts a conversation. Nothing is sent before its first question. */
+    AgentConversation begin();
+
     @Override
     void close();
 }

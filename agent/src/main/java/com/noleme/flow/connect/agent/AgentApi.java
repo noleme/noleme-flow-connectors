@@ -10,6 +10,7 @@ import com.noleme.flow.connect.module.settings.Secret;
 import java.net.URI;
 import java.time.Duration;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 
 /**
@@ -30,7 +31,7 @@ public record AgentApi(
     {
         private AgentServer open(SecretResolver secrets)
         {
-            return new AgentServer(this.name, this.address, this.token.map(token -> secrets.require(token.secret())), this.tools, this.timeout);
+            return new AgentServer(this.name, this.address, this.token.map(token -> Map.of("Authorization", "Bearer " + secrets.require(token.secret()))).orElse(Map.of()), this.tools, this.timeout);
         }
     }
 

@@ -37,7 +37,7 @@ public record Anthropic(
         if (base.isPresent() && !List.of("http", "https").contains(String.valueOf(base.get().getScheme())))
             throw new IllegalArgumentException("base starts with http:// or https://");
         if (!timeout.isPositive() || attempts < 1)
-            throw new IllegalArgumentException("timeout has to be more than nothing, and attempts is 1 or more");
+            throw new IllegalArgumentException("timeout has to be positive, and attempts is 1 or more");
     }
 
     @Override

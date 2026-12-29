@@ -1,6 +1,7 @@
 package com.noleme.flow.connect.agent;
 
 import com.noleme.flow.connect.agent.AgentField.Type;
+import com.noleme.flow.connect.agent.model.AgentConversation;
 import com.noleme.flow.connect.agent.model.AgentModel;
 import com.noleme.flow.connect.agent.model.AgentQuestion;
 import com.noleme.flow.connect.agent.tool.AgentServer;
@@ -11,6 +12,7 @@ import java.net.URI;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -95,7 +97,7 @@ class FlowAgentTest
 
     private static AgentServer server(String name)
     {
-        return new AgentServer(name, URI.create("http://localhost/mcp"), Optional.empty(), Optional.empty(), Duration.ofSeconds(1));
+        return new AgentServer(name, URI.create("http://localhost/mcp"), Map.of(), Optional.empty(), Duration.ofSeconds(1));
     }
 
     /** A model that always says the same. */
@@ -114,6 +116,12 @@ class FlowAgentTest
         {
             this.asked.add(question);
             return this.answer;
+        }
+
+        @Override
+        public AgentConversation begin()
+        {
+            return (question, _) -> this.answer(question);
         }
 
         @Override

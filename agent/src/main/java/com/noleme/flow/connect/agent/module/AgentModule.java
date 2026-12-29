@@ -27,7 +27,7 @@ public record AgentModule() implements FlowModule<Agent>
     @Override
     public String description()
     {
-        return "Gives values to an AI agent, with the model of your choice: from Anthropic, from OpenAI, from any server with the same API as OpenAI, such as Mistral or Ollama, or from the `claude` command of this machine.\n\n- It needs a connection with a model. Each value is at least one request, which most providers bill: try a flow on a few values first.\n- An agent can use the MCP servers of its connection, if its step names them.\n- A model can be wrong: check what matters.";
+        return "Gives values to an AI agent, with the model of your choice: from Anthropic, from OpenAI, from any server with the same API as OpenAI, such as Mistral or Ollama, or from the `claude` command of the server that runs the flows.\n\n- It needs a connection with a model. Each value is at least one request, which most providers bill: try a flow on a few values first.\n- An agent can use the MCP servers of its connection, if its step names them.\n- A model can be wrong: check what matters.";
     }
 
     @Override

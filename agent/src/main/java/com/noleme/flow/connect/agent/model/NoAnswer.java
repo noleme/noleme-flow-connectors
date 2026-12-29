@@ -17,12 +17,12 @@ final class NoAnswer
 
     static IOException tooLong(AgentProperties properties)
     {
-        return new IOException("The answer has more than " + properties.longestAnswer() + " tokens. Raise longest_answer, or ask for less");
+        return new IOException("The answer has more than " + properties.longestAnswer() + " tokens. Raise this limit, or ask for less");
     }
 
     static IOException tooManyTurns(AgentProperties properties)
     {
-        return new IOException("The agent still has no answer after " + properties.turns() + " turns. Raise turns, or ask for less");
+        return new IOException("The agent still has no answer after " + properties.turns() + " turns. Raise this limit, or ask for less");
     }
 
     static IOException withoutItsFields()

@@ -28,7 +28,7 @@ public record OpenAiProperties(URI base, Limit limit, Duration timeout, int atte
         if (!List.of("http", "https").contains(String.valueOf(base.getScheme())))
             throw new IllegalArgumentException("base starts with http:// or https://");
         if (!timeout.isPositive() || attempts < 1)
-            throw new IllegalArgumentException("timeout has to be more than nothing, and attempts is 1 or more");
+            throw new IllegalArgumentException("timeout has to be positive, and attempts is 1 or more");
     }
 
     /** Another server with the same format, such as {@code http://localhost:11434/v1} for Ollama. */
