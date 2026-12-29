@@ -8,7 +8,7 @@ import ResizeHandle from '@/components/ResizeHandle.vue'
 import StatePill from '@/components/StatePill.vue'
 import CodeEditor from '@/components/CodeEditor.vue'
 import { isOver, type Pace } from '@/domain/activation'
-import type { Checked, FlowDefinition, Module, Place, SavedFlow, StepType } from '@/domain/flow'
+import type { Checked, FlowDefinition, Module, Offered, Place, SavedFlow, StepType } from '@/domain/flow'
 import type { ToldEndpoint } from '@/domain/endpoint'
 import { whenText, type ToldSchedule } from '@/domain/schedule'
 import { DEFAULT_WORKSPACE } from '@/domain/workspace'
@@ -43,7 +43,7 @@ import { usePanels } from '@/pages/flow/model/usePanels'
 import { useSaving } from '@/pages/flow/model/useSaving'
 import { countGoing, listActivations, paceStream, stopActivation, stopAll } from '@/services/api/activations'
 import { errorText } from '@/services/api/client'
-import { checkText, deleteFlow, getFlow, getFlowNamed, listModules, moveFlow, renameFlow, runFlow } from '@/services/api/flows'
+import { checkText, deleteFlow, getFlow, getFlowNamed, listModules, listVariables, moveFlow, renameFlow, runFlow } from '@/services/api/flows'
 import { getEndpoint } from '@/services/api/endpoints'
 import { getSchedule } from '@/services/api/schedules'
 import { dateText, lasted } from '@/services/format/time'
@@ -62,6 +62,7 @@ const router = useRouter()
 const { refused: message, error, isBusy, attempt } = useAttempt()
 const { flow, text, edited, isChanged, isNew, isBehind, isConflict, open, showSaved, save: saveNext, saveOver, dropMine } = useSaving(props.id, { error, attempt }, () => forgetPlaces())
 const modules = shallowRef<Module[]>([])
+const variables = shallowRef<Offered[]>([])
 const frames = computed(() => framesOf(modules.value))
 const types = computed(() => new Map(modules.value.flatMap(module => module.types).map(type => [type.type, type])))
 const checked = shallowRef<Checked>({ definition: null, problems: [], inputs: [], connections: [] })
@@ -163,7 +164,9 @@ watch(run.activation, (now, before) => {
 const load = () => attempt(async () => {
   const saved = await getFlow(props.id)
   currentWorkspace.value = saved.workspace
-  modules.value = await listModules(saved.workspace)
+  const [known, named] = await Promise.all([listModules(saved.workspace), listVariables()])
+  modules.value = known
+  variables.value = named.map(({ name, schema }) => ({ key: name, schema, isVariable: true }))
   layout.value = saved.layout
   open(saved)
   await count()
@@ -547,7 +550,7 @@ onBeforeUnmount(() => {
           <button v-if="going > 1 && mayRun" type="button" class="btn-stop" title="Stop all runs of this flow, including those waiting" @click="stopEach"><AppIcon name="stop" />Stop all {{ going }}</button>
           <template #schedule>
             <p v-if="isNew" class="setting-words">Save the flow first: scheduled runs use its last saved version.</p>
-            <ScheduleView v-else :flow="id" :told="schedule" :inputs="checked.inputs" :is-changed="isChanged" @changed="told => { schedule = told; restarts() }" />
+            <ScheduleView v-else :flow="id" :told="schedule" :inputs="checked.inputs" :variables="variables" :is-changed="isChanged" @changed="told => { schedule = told; restarts() }" />
           </template>
           <template #api>
             <p v-if="isNew" class="setting-words">Save the flow first: calls use its last saved version.</p>
@@ -592,7 +595,7 @@ onBeforeUnmount(() => {
         </div>
         <div v-if="side === 'step'" class="flow-side-body">
           <StepPanel
-            v-if="selected.length === 1 && isThere(selected[0]!)" :key="current" :name="current" :source="isInside ? sourceOf(current) : undefined" :pace="run.paces.value[current]" @pace="pace(current, $event)" :definition="definition" :graph="graph" :types="types" :frames="frames" :shown="shown?.step === current ? shown : undefined" :connections="checked.connections" :run-inputs="checked.inputs" :problems="checked.problems" :is-editable="isReadable"
+            v-if="selected.length === 1 && isThere(selected[0]!)" :key="current" :name="current" :source="isInside ? sourceOf(current) : undefined" :pace="run.paces.value[current]" @pace="pace(current, $event)" :definition="definition" :graph="graph" :types="types" :frames="frames" :shown="shown?.step === current ? shown : undefined" :connections="checked.connections" :run-inputs="[...checked.inputs, ...variables]" :problems="checked.problems" :is-editable="isReadable"
             @rename="rename(selected[0]!, $event)" @remove="remove(selected)" @unframe="setFrame(current, $event, false)" @frame="adding = { ...below($event), after: current, at: null, link: null, isAround: true }" @link="(input, ref) => edit(text => linked(text, selected[0]!, input, ref))"
             @set="(path, value) => change(current, ['config', ...path], value)" @set-option="(option, value) => change(current, [option], value)" @set-with="(path, value) => change(current, ['with', ...path], value)"
             @pick="inner => inner ? pointOut(`${selected[0]}/${inner}`) : pick(selected[0]!)" @put-back="inner => edit(text => putBack(text, `${selected[0]}/${inner}`))"
@@ -650,6 +653,6 @@ onBeforeUnmount(() => {
 
     <AddStepMenu v-if="adding" :key="`${adding.x} ${adding.y}`" :modules="adding.link ? reachable(modules, definition, types, adding.link) : modules" :frames="offers" :adding="adding" @add="add" @frame="putAround" @close="adding = null" />
     <NameFlow v-if="over === 'name'" :flow="flow!" :text="text" @saved="named" @close="over = null" />
-    <ShareFlow v-if="over === 'share'" :title="flow!.title" :text="text" :workspace="flow!.workspace" @close="over = null" />
+    <ShareFlow v-if="over === 'share'" :flow="id" :title="flow!.title" :text="text" :workspace="flow!.workspace" @close="over = null" />
   </main>
 </template>

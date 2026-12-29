@@ -26,6 +26,7 @@ import java.sql.DriverManager;
 import java.sql.SQLException;
 import java.time.Duration;
 import java.time.Instant;
+import java.time.ZonedDateTime;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -76,10 +77,10 @@ class TakeOverTest
     void whatNothingFollowsIsFound() throws InterruptedException
     {
         /* The answer of the database didn't come: this server doesn't know that it has them */
-        var ran = this.activations.ask("flow", YAML, "{}", Origin.MANUAL);
+        var ran = this.activations.ask("flow", YAML, "{}", Origin.MANUAL, ZonedDateTime.now());
         assertTrue(this.activations.start(ran));
-        var waits = this.activations.ask("flow", YAML, "{}", Origin.MANUAL);
-        var called = this.activations.ask("flow", YAML, "{}", Origin.CALL);
+        var waits = this.activations.ask("flow", YAML, "{}", Origin.MANUAL, ZonedDateTime.now());
+        var called = this.activations.ask("flow", YAML, "{}", Origin.CALL, ZonedDateTime.now());
         this.scheduler.takeOver(Instant.now().minus(Duration.ofMinutes(1)));
         this.awaitState(State.LOST, ran);
         this.awaitState(State.SUCCEEDED, waits);

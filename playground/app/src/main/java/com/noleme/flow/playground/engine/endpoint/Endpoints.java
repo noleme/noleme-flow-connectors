@@ -5,6 +5,7 @@ import com.noleme.flow.connect.module.definition.InvalidFlow;
 import com.noleme.flow.connect.module.definition.InvalidFlow.Problem;
 import com.noleme.flow.connect.module.description.RunInput;
 import com.noleme.flow.connect.module.graph.Checked;
+import com.noleme.flow.connect.module.variable.RunContext;
 import com.noleme.flow.playground.engine.Absent;
 import com.noleme.flow.playground.engine.Conflict;
 import com.noleme.flow.playground.engine.activation.Activation.State;
@@ -27,6 +28,7 @@ import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.node.ObjectNode;
 
 import java.time.Instant;
+import java.time.ZonedDateTime;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -155,7 +157,7 @@ public class Endpoints
                 problems.add(Problem.ofFlow("it has no result to send back: add a flow.collect step"));
             else if (!checked.results().containsKey(endpoint.result()))
                 problems.add(Problem.ofFlow("it has no result named " + endpoint.result() + ". It has " + String.join(", ", checked.results().keySet())));
-            problems.addAll(problemsOfInputs(checked, endpoint));
+            problems.addAll(problemsOfInputs(checked, endpoint, flow.at(ZonedDateTime.now())));
             return problems;
         }
         catch (InvalidFlow e) {
@@ -170,7 +172,7 @@ public class Endpoints
         return problems.isEmpty() ? flow.endless().stream().map(step -> Problem.of(step, "it runs until someone stops it, so a call would never be answered")).toList() : problems;
     }
 
-    private static List<Problem> problemsOfInputs(Checked flow, Endpoint endpoint)
+    private static List<Problem> problemsOfInputs(Checked flow, Endpoint endpoint, RunContext now)
     {
         List<Problem> problems = new ArrayList<>();
         var keys = flow.inputs().stream().map(RunInput::key).collect(Collectors.toSet());
@@ -182,7 +184,7 @@ public class Endpoints
             .collect(Collectors.toSet())
         ;
         try {
-            problems.addAll(flow.forRun(endpoint.inputs()).problems());
+            problems.addAll(flow.forRun(endpoint.inputs(), now).problems());
         }
         catch (InvalidFlow e) {
             e.problems().stream().filter(problem -> problem.step().filter(awaited::contains).isEmpty()).forEach(problems::add);
@@ -222,11 +224,12 @@ public class Endpoints
             var ready = this.ready(flow, endpoint);
             over.thenRun(ready::close);
             var inputs = inputs(ready.flow().inputs(), endpoint, given);
-            var run = ready.flow().forRun(inputs);
+            var now = ZonedDateTime.now();
+            var run = ready.flow().forRun(inputs, flow.at(now));
             /* Of a setting that takes an input, for the value that this call gives */
             if (!run.problems().isEmpty())
                 throw new InvalidFlow(run.problems());
-            return this.scheduler.call(flow, run, ready.connections(), inputs, this.properties.timeout(), () -> over.complete(null));
+            return this.scheduler.call(flow, run, ready.connections(), inputs, now, this.properties.timeout(), () -> over.complete(null));
         }
         catch (RuntimeException | Error e) {
             over.complete(null);

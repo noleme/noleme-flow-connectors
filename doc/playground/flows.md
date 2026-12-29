@@ -78,6 +78,7 @@ Steps such as `flow.input-date` or `flow.input-number` ask for a value when the 
 ![The run settings, with the inputs and the schedule of a flow](../images/playground/run-settings.webp)
 
 Any setting of any step can use an input, as `${day}`. See [how to use inputs in settings](../15-playground-steps.md#using-inputs-in-settings).
+Some values need no input, such as `${now.date}` for the date of the run or `${flow.name}` for the name of the flow: see [the variables](../15-playground-steps.md#variables).
 
 In the same window, you can also have the flow run by itself: see [Schedules & APIs](schedules-and-apis.md).
 

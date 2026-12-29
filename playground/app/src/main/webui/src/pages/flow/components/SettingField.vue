@@ -2,16 +2,16 @@
 import { computed, ref, useTemplateRef } from 'vue'
 import AppIcon from '@/components/AppIcon.vue'
 import MarkdownText from '@/components/MarkdownText.vue'
-import { choiceOf, type Checked, type Problem, type Setting } from '@/domain/flow'
+import { choiceOf, type Offered, type Problem, type Setting } from '@/domain/flow'
 import type { Path } from '@/pages/flow/model/edit'
 import { blank, isInput, pathOf, takes, titleOf, toldOf, typed } from '@/pages/flow/model/settings'
 import { isRecord } from '@/services/tools/isRecord'
 
 /**
  * One setting, whatever its shape: a list and a record have others in them, and one of several records has those of the chosen one.
- * @property inputs those of the run, that it can take. None if it can't
+ * @property inputs those of the run and the variables, that it can take. None if it can't
  */
-const props = defineProps<{ path: Path; schema: Setting; value: unknown; isRequired: boolean; problems: Problem[]; isEditable: boolean; inputs?: Checked['inputs'] }>()
+const props = defineProps<{ path: Path; schema: Setting; value: unknown; isRequired: boolean; problems: Problem[]; isEditable: boolean; inputs?: Offered[] }>()
 const emit = defineEmits<{ set: [path: Path, value: unknown] }>()
 
 const set = (value: unknown) => emit('set', props.path, value)
@@ -48,6 +48,7 @@ function type(event: Event) {
 }
 
 const offered = computed(() => props.inputs?.filter(input => takes(props.schema, input.schema)) ?? [])
+const groups = computed(() => [{ name: 'Inputs', items: offered.value.filter(one => !one.isVariable) }, { name: 'Variables', items: offered.value.filter(one => one.isVariable) }].filter(group => group.items.length))
 /* A text can have more around the input: it stays a field */
 const isTaken = computed(() => isInput(props.value) && (props.schema.type !== 'string' || props.schema.enum !== undefined || props.schema.format === 'date'))
 const field = useTemplateRef<HTMLInputElement | HTMLTextAreaElement>('field')
@@ -143,9 +144,11 @@ const control = computed(() => ({ 'disabled': !props.isEditable, 'aria-label': l
       />
     </label>
 
-    <select v-if="offered.length && isEditable" class="setting-inputs" :aria-label="`Use an input of the run in ${label}`" title="Use an input of the flow" @change="take">
+    <select v-if="offered.length && isEditable" class="setting-inputs" :aria-label="`Use an input or a variable in ${label}`" title="Use an input or a variable" @change="take">
       <option value="">${ }</option>
-      <option v-for="input in offered" :key="input.key" :value="input.key">{{ input.key }}</option>
+      <optgroup v-for="group in groups" :key="group.name" :label="group.name">
+        <option v-for="one in group.items" :key="one.key" :value="one.key">{{ one.key }}</option>
+      </optgroup>
     </select>
 
     <p v-for="message in wrong" :key="message" class="setting-wrong">{{ message }}</p>

@@ -264,7 +264,7 @@ class ConnectorsTest
     {
         var settings = Map.of("playground.modules.shop.enabled", "false", "playground.modules.crawl.enabled", "true", "playground.modules.chart.map.tiles", "none");
         var config = new SmallRyeConfigBuilder().withSources(new PropertiesConfigSource(settings, "test", 100)).build();
-        var names = new PlaygroundConfig().types(config, Path.of("nowhere")).describe().stream().map(module -> module.name()).toList();
+        var names = new PlaygroundConfig().types(config, Path.of("nowhere"), List.of()).describe().stream().map(module -> module.name()).toList();
         assertFalse(names.contains("shop"), names.toString());
         assertTrue(names.containsAll(List.of("crawl", "chart", "flow", "s3")), names.toString());
     }

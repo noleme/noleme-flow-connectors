@@ -30,12 +30,13 @@ it('goes to the settings in a list of records', async () => {
   ])
 })
 
-it('takes an input of the run', async () => {
-  const inputs = [{ key: 'day', schema: { type: 'string', format: 'date' }, step: 'day', takenBy: [] }, { key: 'most', schema: { type: 'number' }, step: 'most', takenBy: [] }]
+it('takes an input of the run, or a variable', async () => {
+  const inputs = [{ key: 'now.date', schema: { type: 'string', format: 'date' }, isVariable: true }, { key: 'day', schema: { type: 'string', format: 'date' }, step: 'day', takenBy: [] }, { key: 'most', schema: { type: 'number' }, step: 'most', takenBy: [] }]
   const offering = (schema: Setting, value: unknown) => mount(SettingField, { props: { path: ['limits'], schema, value, isRequired: false, problems: [], isEditable: true, inputs } })
 
   const text = offering({ type: 'string' }, 'crawled/.csv')
-  expect(text.findAll('option').map(option => option.text())).toEqual(['${ }', 'day', 'most'])
+  expect(text.findAll('option').map(option => option.text())).toEqual(['${ }', 'day', 'most', 'now.date'])
+  expect(text.findAll('optgroup').map(group => group.attributes('label'))).toEqual(['Inputs', 'Variables'])
   text.find('input').element.setSelectionRange(8, 8)
   await text.find('select').setValue('day')
   expect(text.emitted('set')).toEqual([[['limits'], 'crawled/${day}.csv']])

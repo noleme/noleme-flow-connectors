@@ -1,5 +1,7 @@
 package com.noleme.flow.playground.engine.schedule;
 
+import com.noleme.flow.connect.module.graph.FlowTypes;
+import com.noleme.flow.connect.module.variable.RunContext;
 import com.noleme.flow.playground.engine.activation.Activation;
 import com.noleme.flow.playground.engine.activation.Activation.Origin;
 import com.noleme.flow.playground.engine.activation.Activation.State;
@@ -67,9 +69,10 @@ class SchedulesTest
     @Test
     void theTurnTellsTheDay()
     {
-        var schedule = new Schedule("night", new Cron("30 0 * * *", "Europe/Paris"), Map.of("day", "${yesterday}", "name", "from ${yesterday} to ${today}, ${else}"), true, SINCE, Optional.empty(), 0);
+        var schedule = new Schedule("night", new Cron("30 0 * * *", "Europe/Paris"), Map.of("day", "${yesterday}", "name", "${flow.name} from ${yesterday} to ${now.date} ${now.time}, ${else}"), true, SINCE, Optional.empty(), 0);
         /* Which is still the 5th in UTC */
-        assertEquals(Map.of("day", "2027-01-05", "name", "from 2027-01-05 to 2027-01-06, ${else}"), schedule.inputsAt(at("2027-01-06T00:30+01:00")));
+        assertEquals(Map.of("day", "2027-01-05", "name", "night from 2027-01-05 to 2027-01-06 00-30-00, ${else}"),
+            schedule.inputsAt(new RunContext(Optional.empty(), Optional.of("night"), Optional.empty(), at("2027-01-06T00:30+01:00").atZone(schedule.when().dayIn())), new FlowTypes(List.of()).variables()));
     }
 
     @Test

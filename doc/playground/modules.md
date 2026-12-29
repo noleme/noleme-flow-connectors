@@ -23,6 +23,8 @@ To write one, follow [Your Own Steps](../13-flow-files.md#your-own-steps), in a 
 * Put the other libraries that it needs in its JAR, for example with the `maven-shade-plugin`. Each module is a single JAR.
 * Start its name with your domain, as in `com.acme`.
 
+A module can also [add variables](../13-flow-files.md#your-own-variables), which the settings of every flow can use.
+
 A few limits to know:
 
 * If the playground also has a library that you use, such as Jackson, your module gets the playground's version.

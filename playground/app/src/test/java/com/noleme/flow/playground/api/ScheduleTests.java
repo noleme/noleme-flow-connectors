@@ -58,6 +58,29 @@ abstract class ScheduleTests extends RunningPlayground
         request().get("/api/flows/{id}/schedule", flow.id()).then().statusCode(200).body("payload", equalTo(null));
     }
 
+    /* The run was for that time, whenever it starts */
+    @Test
+    void theVariablesOfATurnAreThoseOfItsTime()
+    {
+        var yaml = """
+            steps:
+              day:  { type: flow.input-string, config: { key: day } }
+              text: { type: flow.text, config: { text: "${now.date} ${now.time} ${flow.name}" } }
+              kept: { type: flow.collect, in: text, config: { name: text } }
+              too:  { type: flow.collect, in: day, config: { name: day } }
+            """;
+        var flow = this.flow(yaml);
+        this.schedule(flow, Map.of("kind", "cron", "expression", "30 0 1 1 *", "zone", "Asia/Tokyo"), Map.of("day", "${now.date}"), true).statusCode(200);
+        this.schedule(flow, EACH_SECOND, Map.of("day", "${test.nothing}"), true).statusCode(400).body("status.message", containsString("there is no value for ${test.nothing}"));
+        /* Which is the 7th in Tokyo */
+        assertEquals(1, this.database.update("update schedules set next_at = ? where flow = ?", Instant.parse("2026-12-06T15:30:00Z").toEpochMilli(), flow.id()));
+        this.await(() -> !this.runs(flow, State.SUCCEEDED).isEmpty());
+        var run = this.runs(flow, State.SUCCEEDED).getFirst();
+        assertEquals(Map.of("day", "2026-12-07"), run.inputs());
+        assertThat(this.activations.detail(run.id()).orElseThrow().outcome().orElseThrow().toString(), containsString("2026-12-07 00-30-00 " + flow.name().orElseThrow()));
+        request().delete("/api/flows/{id}/schedule", flow.id()).then().statusCode(204);
+    }
+
     /* As a program would, which only sends what it has to say */
     @Test
     void aScheduleIsToldWhatItLacks()

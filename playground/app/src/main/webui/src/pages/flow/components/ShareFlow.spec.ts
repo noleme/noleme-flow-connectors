@@ -5,7 +5,7 @@ import { writeJava } from '@/services/api/flows'
 
 vi.mock('@/services/api/flows', () => ({ writeJava: vi.fn() }))
 
-const share = () => mount(ShareFlow, { props: { title: 'Orders of the day', text: 'steps: {}\n', workspace: 'default' }, attachTo: document.body })
+const share = () => mount(ShareFlow, { props: { flow: 'f', title: 'Orders of the day', text: 'steps: {}\n', workspace: 'default' }, attachTo: document.body })
 const choose = async (dialog: ReturnType<typeof share>, format: string) => {
   await dialog.findAll('.switch button').find(button => button.text() === format)!.trigger('click')
   await flushPromises()
@@ -19,7 +19,7 @@ it('names the file of a class after it', async () => {
   expect(dialog.find('a[download]').attributes('download')).toBe('Orders-of-the-day.yml')
 
   await choose(dialog, 'Java')
-  expect(writeJava).toHaveBeenCalledExactlyOnceWith('default', 'Orders of the day', 'steps: {}\n')
+  expect(writeJava).toHaveBeenCalledExactlyOnceWith('default', 'f', 'Orders of the day', 'steps: {}\n')
   expect(dialog.find('a[download]').attributes('download')).toBe('OrdersOfTheDay.java')
   expect(dialog.find('.cm-content').text()).toContain('public final class OrdersOfTheDay {}')
 

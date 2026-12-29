@@ -64,6 +64,8 @@ abstract class FlowTests extends RunningPlayground
         this.awaitState(run, State.SUCCEEDED);
         assertEquals("files-to-database", this.activations.find(run).orElseThrow().flowTitle());
         request().get("/api/flows/{id}/versions", id).then().body("payload", equalTo(List.of()));
+        var named = "steps: { text: { type: flow.text, config: { text: '${flow.name}' } }, kept: { type: flow.collect, in: text, config: { name: text } } }";
+        request().body(Map.of("yaml", named, "inputs", Map.of())).post("/api/flows/{id}/activations", id).then().statusCode(400).body("status.message", containsString("It has none until it is saved"));
         assertFalse(request().get("/api/modules").then().extract().<List<String>>path("payload.last().types.type").contains("flows." + id));
         this.schedule(opened, EACH_SECOND, Map.of("orders", "3"), true).statusCode(409).body("status.message", containsString("Save this flow first"));
 
@@ -226,7 +228,7 @@ abstract class FlowTests extends RunningPlayground
         request().body(Map.of("yaml", yaml, "inputs", Map.of("most", "0"))).post("/api/flows/{id}/activations", flow.id()).then()
             .statusCode(400).body("status.message", equalTo("This flow can't run: look last: takes 1 to 1000, but got 0")).body("status.metadata.problems[0].setting", equalTo("last"));
         request().body(Map.of("yaml", yaml.replace("${most}", "${least}"))).post("/api/check").then()
-            .body("payload.problems[0].message", equalTo("has ${least}, and no input has that key. To write this text as it is, use $${least}"));
+            .body("payload.problems[0].message", equalTo("has ${least}, and there is no input or variable of that name. To write this text as it is, use $${least}"));
     }
 
     /* Without a default nor an example, there is nothing to check its settings with before that */
@@ -294,6 +296,11 @@ abstract class FlowTests extends RunningPlayground
             .body("payload.text", containsString("public static Results of(S3Client store)"))
             .body("payload.text", containsString("new S3Store("))
             .body("payload.problems", equalTo(List.of()));
+        var flow = this.flow("steps: {}");
+        var told = "steps: { text: { type: flow.text, config: { text: '${flow.uid} ${now.date}' } }, kept: { type: flow.collect, in: text, config: { name: text } } }";
+        request().body(Map.of("yaml", told, "name", "told", "flow", flow.id())).post("/api/java").then().statusCode(200)
+            .body("payload.text", containsString("\"" + flow.id() + "\"")).body("payload.text", containsString("now.toLocalDate()"));
+        request().get("/api/variables").then().statusCode(200).body("payload.name", hasItems("now.date", "now.time", "flow.uid", "flow.name", "flow.title"));
         request().body(Map.of("yaml", TOTALS, "name", "totals")).post("/api/java").then().statusCode(200)
             .body("payload.problems[0].message", equalTo("only has steps that work in this application, so there is no Java to export"));
         var charted = """

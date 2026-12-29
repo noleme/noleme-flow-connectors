@@ -81,6 +81,7 @@ async function open() {
 const places = () => sent.filter(one => one.url.endsWith('/layout')).map(one => one.body as Record<string, { x: number; y: number }>)
 
 it('puts a retry around a step, and takes it off', async () => {
+  answers['/api/variables'] = [{ name: 'app.tries', description: '', schema: { type: 'number' }, example: 3 }]
   const { page, canvas, text, act } = await open()
   const around = () => (canvas.props('graph') as Graph).steps[1]!.around.map(frame => frame.name)
   await act('add', { x: 0, y: 0, after: 'b', at: null, link: null, isAround: true })
@@ -89,6 +90,7 @@ it('puts a retry around a step, and takes it off', async () => {
   await flushPromises()
   expect(text()).toContain('b: { type: x.go, in: a, with: { x.retry: {} } }')
   expect(around()).toEqual(['retry'])
+  expect(page.findAll('[data-frame="x.retry"] .setting-inputs option').map(one => one.text())).toEqual(['${ }', 'app.tries'])
   await page.find('[data-frame="x.retry"] input').setValue('5')
   expect(text()).toContain('x.retry: { attempts: 5 }')
 

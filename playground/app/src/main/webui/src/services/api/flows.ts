@@ -1,5 +1,5 @@
 import type { Activation, FlowMetrics } from '@/domain/activation'
-import type { Checked, FlowSummary, Inside, JavaText, Module, Place, SavedFlow, Version } from '@/domain/flow'
+import type { Checked, FlowSummary, Inside, JavaText, Module, Place, SavedFlow, Variable, Version } from '@/domain/flow'
 import type { Page } from '@/domain/page'
 import { queryOf, request } from '@/services/api/client'
 import type { Sort } from '@/services/tools/filters'
@@ -45,9 +45,11 @@ export const getMetrics = (id: string) => request<FlowMetrics>(`/api/flows/${id}
 export const checkText = (workspace: string, yaml: string) => request<Checked>(within('/api/check', workspace), { method: 'POST', body: { yaml } })
 
 /** As a class. Without it, the problems tell what can't be written. */
-export const writeJava = (workspace: string, name: string, yaml: string) => request<JavaText>(within('/api/java', workspace), { method: 'POST', body: { name, yaml } })
+export const writeJava = (workspace: string, flow: string, name: string, yaml: string) => request<JavaText>(within('/api/java', workspace), { method: 'POST', body: { flow, name, yaml } })
 
 export const openStep = (workspace: string, yaml: string, step: string) => request<Inside>(within('/api/inside', workspace), { method: 'POST', body: { yaml, step } })
 
 /** With the flows that those of the workspace can use. */
 export const listModules = (workspace: string) => request<Module[]>(within('/api/modules', workspace))
+
+export const listVariables = () => request<Variable[]>('/api/variables')
