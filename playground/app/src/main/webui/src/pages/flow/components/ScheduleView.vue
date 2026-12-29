@@ -2,7 +2,7 @@
 import { computed, ref, shallowRef, watch } from 'vue'
 import AppIcon from '@/components/AppIcon.vue'
 import ChoiceSwitch from '@/components/ChoiceSwitch.vue'
-import type { Checked } from '@/domain/flow'
+import type { Checked, Offered } from '@/domain/flow'
 import { UNITS, type ToldSchedule, type Unit, type Wanted, type When } from '@/domain/schedule'
 import RunInputs from '@/pages/flow/components/RunInputs.vue'
 import { givenAs } from '@/pages/flow/model/settings'
@@ -17,11 +17,11 @@ import { useCheck } from '@/services/tools/useCheck'
  * @property told the schedule that it has
  * @property isChanged whether its text has changes that aren't saved
  */
-const props = defineProps<{ flow: string; told: ToldSchedule | null; inputs: Checked['inputs']; isChanged: boolean }>()
+const props = defineProps<{ flow: string; told: ToldSchedule | null; inputs: Checked['inputs']; variables: Offered[]; isChanged: boolean }>()
 const emit = defineEmits<{ changed: [told: ToldSchedule | null] }>()
 
 /** What the day of a turn gives. */
-const DAYS: Checked['inputs'] = ['today', 'yesterday'].map(key => ({ key, schema: { type: 'string', format: 'date' }, step: '', takenBy: [] }))
+const DAYS: Offered[] = ['today', 'yesterday'].map(key => ({ key, schema: { type: 'string', format: 'date' }, isVariable: true }))
 const KINDS: Record<When['kind'], string> = { every: 'At intervals', cron: 'Cron', always: 'Always active' }
 const ZONES = Intl.supportedValuesOf('timeZone')
 
@@ -85,7 +85,7 @@ const remove = () => attempt(async () => {
 
       <div v-if="inputs.length" class="run-inputs">
         <h3>Inputs of the scheduled runs</h3>
-        <RunInputs :inputs="inputs" :values="values" :problems="[]" :offered="DAYS" @set="(key, value) => values[key] = value" />
+        <RunInputs :inputs="inputs" :values="values" :problems="[]" :offered="[...DAYS, ...variables]" @set="(key, value) => values[key] = value" />
       </div>
 
       <p v-if="refused" class="form-error" role="alert">{{ refused }}</p>

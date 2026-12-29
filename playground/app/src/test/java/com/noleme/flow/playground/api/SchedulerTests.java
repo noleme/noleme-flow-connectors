@@ -3,6 +3,7 @@ package com.noleme.flow.playground.api;
 import com.noleme.flow.playground.engine.activation.Activation;
 import com.noleme.flow.playground.engine.activation.Activation.Origin;
 import com.noleme.flow.playground.engine.activation.Activation.State;
+import com.noleme.flow.playground.engine.activation.ActivationStore.Asked;
 import com.noleme.flow.playground.engine.activation.RunLimits;
 import com.noleme.flow.playground.engine.setting.AppSettingStore;
 import io.restassured.response.ValidatableResponse;
@@ -10,6 +11,7 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 
 import java.time.Instant;
+import java.time.ZonedDateTime;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -104,15 +106,16 @@ abstract class SchedulerTests extends RunningPlayground
     void whatAFormerServerLeftRunningIsLost()
     {
         var flow = this.flow(SLOW);
-        var waiting = this.activations.ask(flow.id(), SLOW, "{}", Origin.MANUAL);
-        var running = this.activations.ask(flow.id(), SLOW, "{}", Origin.MANUAL);
+        var moment = ZonedDateTime.parse("2027-01-06T00:30:00+01:00[Europe/Paris]");
+        var waiting = this.activations.ask(flow.id(), SLOW, "{}", Origin.MANUAL, moment);
+        var running = this.activations.ask(flow.id(), SLOW, "{}", Origin.MANUAL, moment);
         assertTrue(this.activations.start(running));
         assertFalse(this.activations.start(running));
         assertTrue(this.activations.going(Instant.now()).stream().anyMatch(asked -> asked.id().equals(running)));
         assertTrue(this.activations.lose(running));
         assertFalse(this.activations.lose(running));
         assertEquals(State.LOST, this.state(running));
-        assertTrue(this.activations.queued().stream().anyMatch(asked -> asked.id().equals(waiting)));
+        assertEquals(List.of(moment), this.activations.queued().stream().filter(asked -> asked.id().equals(waiting)).map(Asked::moment).toList(), "it is still for that time");
         assertTrue(this.activations.askToStop(waiting));
         assertFalse(this.activations.askToStop(waiting));
     }

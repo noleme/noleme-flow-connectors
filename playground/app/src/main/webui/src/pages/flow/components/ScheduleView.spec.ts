@@ -30,7 +30,7 @@ const settle = async () => {
   await flushPromises()
 }
 async function view(told: ToldSchedule | null, inputs = INPUTS) {
-  const one = mount(ScheduleView, { props: { flow: 'f', told, inputs, isChanged: false } })
+  const one = mount(ScheduleView, { props: { flow: 'f', told, inputs, variables: [{ key: 'now.date', schema: { type: 'string', format: 'date' }, isVariable: true }], isChanged: false } })
   await settle()
   return one
 }
@@ -42,6 +42,7 @@ it('sets one, with the day before for a date', async () => {
   expect(one.findAll('li').length).toBe(3)
   await one.findAll('.switch button')[1]!.trigger('click')
   await one.get('.schedule-cron').setValue('30 1 * * 1')
+  expect(one.get('.setting-inputs').findAll('option').map(option => option.text())).toEqual(['${ }', 'today', 'yesterday', 'now.date'])
   await one.get('.setting-inputs').setValue('yesterday')
   expect(one.get('.setting-taken').text()).toContain('${yesterday}')
   await one.get('form').trigger('submit')

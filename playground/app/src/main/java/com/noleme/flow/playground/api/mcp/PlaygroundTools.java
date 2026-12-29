@@ -5,6 +5,7 @@ import com.noleme.flow.connect.module.definition.InvalidFlow;
 import com.noleme.flow.connect.module.description.ConnectionDescription;
 import com.noleme.flow.connect.module.description.ModuleDescription;
 import com.noleme.flow.connect.module.description.TypeDescription;
+import com.noleme.flow.connect.module.description.VariableDescription;
 import com.noleme.flow.connect.module.description.WrapperDescription;
 import com.noleme.flow.connect.module.run.Pace;
 import com.noleme.flow.playground.api.ActivationResource;
@@ -77,7 +78,7 @@ public final class PlaygroundTools
     private static final String ACTIVATION = "the id of a run, as run tells it";
     private static final String YAML = "the whole text of the flow";
     private static final String WHEN = "one of { kind: every, many: 15, unit: MINUTES }, with SECONDS, MINUTES, HOURS, DAYS or WEEKS, counted from when it's set; { kind: cron, expression: \"0 2 * * *\", zone: Europe/Paris }, the five fields of a crontab on the clock of that zone, or of the server without zone; { kind: always }, one run that starts again whenever it ends, for a flow that reads a stream without end";
-    private static final String TURN_INPUTS = "the inputs of each run by key, as texts. ${today} and ${yesterday} are the day of the turn and the one before, such as 2026-12-27. Those that have a default can be left out";
+    private static final String TURN_INPUTS = "the inputs of each run by key, as texts. ${today} and ${yesterday} are the day of the turn and the one before, such as 2026-12-27, and the variables can be used too. Those that have a default can be left out";
     private static final String CONNECTIONS = "the whole text: connections:, and under it each one by its name, with its type, such as s3, and its config. What config takes is in the module of that type. For a password or a key, only the name of a secret, as in { secret: SHOP_PASSWORD }, and never its value: whoever runs the application sets it";
 
     /** A module without the settings of its steps, which are long. */
@@ -146,6 +147,12 @@ public final class PlaygroundTools
     )
     {
         return this.modules.modules(workspace).payload().stream().filter(module -> module.name().equals(name)).findFirst().orElseThrow(Absent::new);
+    }
+
+    @Tool(description = "The variables: values that any setting can use without asking the run for them, as in ${now.date} or ${flow.name}. Use one rather than an input for what the run knows by itself", annotations = @Annotations(readOnlyHint = true))
+    public List<VariableDescription> variables()
+    {
+        return this.modules.variables().payload();
     }
 
     @Tool(description = "Flows that do what many need, such as files into a database. Each runs as it is: good examples of the format, and to start one from", annotations = @Annotations(readOnlyHint = true))

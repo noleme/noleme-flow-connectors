@@ -49,6 +49,7 @@ class PlaygroundToolsTest
         assertEquals("s3", s3.getJsonObject("connection").getString("type"));
         assertTrue(s3.getJsonArray("types").getJsonObject(0).getJsonObject("settings").containsKey("properties"));
         assertEquals(9, this.items("blueprints", Map.of()).size());
+        assertEquals("now.date", this.items("variables", Map.of()).getFirst().getString("name"));
         assertEquals("default", this.items("workspaces", Map.of()).getFirst().getString("id"));
         this.client.when().toolsList(page -> assertTrue(page.tools().stream().noneMatch(tool -> tool.name().startsWith("delete")))).thenAssertResults();
     }

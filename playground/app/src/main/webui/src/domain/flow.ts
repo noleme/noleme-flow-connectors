@@ -38,6 +38,17 @@ export interface Blueprint {
   yaml: string
 }
 
+/** What any setting can use, and that no one gives: a run knows it. */
+export interface Variable {
+  name: string
+  description: string
+  schema: Setting
+  example: unknown
+}
+
+/** What a setting can name, as in `${day}`: an input of the run, or a variable. */
+export interface Offered { key: string; schema: Setting; isVariable?: boolean }
+
 export interface Version {
   version: number
   savedAt: string

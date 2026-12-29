@@ -101,7 +101,7 @@ public class Schedules
         var now = Instant.now().truncatedTo(ChronoUnit.MILLIS);
         var schedule = new Schedule(flow.id(), when, inputs, isOn, now, isOn ? when.after(now) : Optional.empty(), 0);
         if (isOn)
-            this.scheduler.check(flow, flow.yaml(), schedule.inputsAt(now));
+            this.scheduler.check(flow, schedule, now);
         return schedule;
     }
 

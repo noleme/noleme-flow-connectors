@@ -30,6 +30,7 @@ import java.lang.reflect.Proxy;
 import java.nio.file.Path;
 import java.sql.SQLException;
 import java.time.Duration;
+import java.time.ZonedDateTime;
 import java.util.Collection;
 import java.util.List;
 import java.util.Map;
@@ -158,10 +159,10 @@ class RunTest
 
     private Run run(ActivationStore store, int orders, Duration longest)
     {
-        var id = store.ask("orders", ORDERS, "{}", Origin.MANUAL);
+        var id = store.ask("orders", ORDERS, "{}", Origin.MANUAL, ZonedDateTime.now());
         var flow = TYPES.check(FlowDefinition.ofYaml(ORDERS)).forRun(Map.of("orders", String.valueOf(orders)));
         assertEquals(List.of(), flow.problems());
-        var work = new Work(new Asked(id, "orders", Optional.empty(), ORDERS, "{}", Origin.MANUAL), () -> {
+        var work = new Work(new Asked(id, "orders", Optional.empty(), ORDERS, "{}", Origin.MANUAL, ZonedDateTime.now()), () -> {
             var connections = flow.connect(_ -> Optional.empty());
             return new Ready(flow, connections, connections);
         }, Optional.of(longest));

@@ -11,6 +11,7 @@ import tools.jackson.core.type.TypeReference;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.time.Instant;
+import java.time.ZonedDateTime;
 import java.util.List;
 import java.util.Optional;
 
@@ -80,16 +81,17 @@ public class ScheduleStore
      * lose a turn, and two of them don't run it twice.
      *
      * @param schedule as it was read
+     * @param moment the time of this turn
      * @return the run. Empty if the flow still runs or waits, which counts as a skipped turn, or if the schedule changed meanwhile
      */
     @Transactional
-    public Optional<String> take(Schedule schedule, Optional<Instant> next, String yaml, String inputs, Origin origin)
+    public Optional<String> take(Schedule schedule, Optional<Instant> next, String yaml, String inputs, Origin origin, ZonedDateTime moment)
     {
         int taken = this.database.update("update schedules set next_at = ? where flow = ? and is_on = 1 and since = ? and coalesce(next_at, 0) = ?",
             millis(next), schedule.flow(), schedule.since().toEpochMilli(), schedule.next().map(Instant::toEpochMilli).orElse(0L));
         if (taken == 0)
             return Optional.empty();
-        var run = this.activations.askAlone(schedule.flow(), yaml, inputs, origin);
+        var run = this.activations.askAlone(schedule.flow(), yaml, inputs, origin, moment);
         if (run.isEmpty())
             this.database.update("update schedules set skipped = skipped + 1 where flow = ?", schedule.flow());
         return run;

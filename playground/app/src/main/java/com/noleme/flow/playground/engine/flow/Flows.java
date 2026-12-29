@@ -14,6 +14,7 @@ import com.noleme.flow.connect.module.graph.Checked;
 import com.noleme.flow.connect.module.graph.FlowTypes;
 import com.noleme.flow.connect.module.graph.OpenConnections;
 import com.noleme.flow.connect.module.secret.SecretResolver;
+import com.noleme.flow.connect.module.variable.RunContext;
 import com.noleme.flow.playground.engine.Absent;
 import com.noleme.flow.playground.engine.Conflict;
 import com.noleme.flow.playground.engine.InvalidName;
@@ -234,11 +235,12 @@ public final class Flows
      * As a class, which has the connections that the flow shares. The steps of the playground itself are comments there.
      *
      * @param name what the class is named after
+     * @param known what its variables tell of the flow
      */
-    public JavaText java(String workspace, String name, String yaml)
+    public JavaText java(String workspace, String name, String yaml, RunContext known)
     {
         try {
-            return switch (this.read(workspace, yaml).toJava(name, Flows::isOfPlayground)) {
+            return switch (this.read(workspace, yaml).toJava(name, Flows::isOfPlayground, known)) {
                 case JavaCode.Written(var className, var text) -> new JavaText(Optional.of(className), Optional.of(text), List.of());
                 case JavaCode.Refused(var problems) -> new JavaText(Optional.empty(), Optional.empty(), problems);
             };

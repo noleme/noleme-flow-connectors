@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import type { Checked, Problem, Setting } from '@/domain/flow'
+import type { Checked, Offered, Problem, Setting } from '@/domain/flow'
 import SettingField from '@/pages/flow/components/SettingField.vue'
 import type { Path } from '@/pages/flow/model/edit'
 
@@ -9,7 +9,7 @@ import type { Path } from '@/pages/flow/model/edit'
  * @property offered what a value can name, as in `${today}`
  * @property title what a field is called, when the input is named around it. It can then be left empty
  */
-const props = defineProps<{ inputs: Checked['inputs']; values: Record<string, unknown>; problems: Problem[]; offered?: Checked['inputs']; title?: string }>()
+const props = defineProps<{ inputs: Checked['inputs']; values: Record<string, unknown>; problems: Problem[]; offered?: Offered[]; title?: string }>()
 const emit = defineEmits<{ set: [key: string, value: unknown] }>()
 
 /** A list starts with the items of its default, to change some of them. */

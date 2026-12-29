@@ -7,6 +7,7 @@ import com.noleme.flow.connect.module.description.RunInput;
 import com.noleme.flow.connect.module.graph.Checked;
 import com.noleme.flow.connect.module.graph.OpenConnections;
 import com.noleme.flow.connect.module.run.Pace;
+import com.noleme.flow.connect.module.variable.VariableRegistry;
 import com.noleme.flow.io.output.Output;
 import com.noleme.flow.playground.engine.activation.Activation.Origin;
 import com.noleme.flow.playground.engine.activation.Activation.State;
@@ -39,6 +40,8 @@ import tools.jackson.core.type.TypeReference;
 
 import java.time.Duration;
 import java.time.Instant;
+import java.time.ZonedDateTime;
+import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -71,6 +74,7 @@ public class Scheduler
     private final SchedulerProperties properties;
     private final HistoryProperties history;
     private final ServerMeters meters;
+    private final VariableRegistry variables;
     /* Each activation takes a place until it is over: what is over the limit waits there. Many that someone starts don't hold the schedules back */
     private final ThreadPoolExecutor places;
     private final ThreadPoolExecutor scheduled;
@@ -117,7 +121,8 @@ public class Scheduler
         AppSettingStore settings,
         SchedulerProperties properties,
         HistoryProperties history,
-        ServerMeters meters
+        ServerMeters meters,
+        VariableRegistry variables
     )
     {
         this.flows = flows;
@@ -129,6 +134,7 @@ public class Scheduler
         this.properties = properties;
         this.history = history;
         this.meters = meters;
+        this.variables = variables;
         this.places = pool("activation-", properties.maxConcurrentRuns());
         this.scheduled = pool("scheduled-", properties.maxConcurrentScheduledRuns());
         for (var origin : Origin.values())
@@ -252,9 +258,10 @@ public class Scheduler
     {
         if (this.schedules.isAlwaysActive(flow.id()))
             throw new RefusedActivation(List.of(Problem.ofFlow("It is always active. Disable its schedule to run it yourself")));
-        var given = this.check(flow, yaml, inputs);
-        var id = this.store.ask(flow.id(), yaml, given, Origin.MANUAL);
-        this.submit(new Asked(id, flow.id(), flow.name(), yaml, given, Origin.MANUAL));
+        var now = ZonedDateTime.now();
+        var given = this.check(flow, yaml, inputs, now);
+        var id = this.store.ask(flow.id(), yaml, given, Origin.MANUAL, now);
+        this.submit(new Asked(id, flow.id(), flow.name(), yaml, given, Origin.MANUAL, now));
         return this.store.find(id).orElseThrow();
     }
 
@@ -264,6 +271,7 @@ public class Scheduler
      * @param checked the flow as it was last saved, with its inputs
      * @param connections those of its steps, which stay open
      * @param inputs those that it was given, as someone types them
+     * @param moment the one that it was given
      * @param longest how long the run can take. The answer comes then, whether or not the flow can be stopped
      * @param onceOver called once nothing runs any more, which can be after the answer. Never, if this throws
      */
@@ -272,14 +280,15 @@ public class Scheduler
         Checked checked,
         OpenConnections connections,
         Map<String, String> inputs,
+        ZonedDateTime moment,
         Duration longest,
         Runnable onceOver
     )
     {
         var given = given(checked.inputs(), inputs);
-        var id = this.store.ask(flow.id(), flow.yaml(), given, Origin.CALL);
+        var id = this.store.ask(flow.id(), flow.yaml(), given, Origin.CALL, moment);
         this.own.add(id);
-        var run = this.run(new Work(new Asked(id, flow.id(), flow.name(), flow.yaml(), given, Origin.CALL), () -> new Ready(checked, connections, () -> {}), Optional.of(longest)));
+        var run = this.run(new Work(new Asked(id, flow.id(), flow.name(), flow.yaml(), given, Origin.CALL, moment), () -> new Ready(checked, connections, () -> {}), Optional.of(longest)));
         try {
             this.calls.submit(() -> {
                 try {
@@ -317,17 +326,19 @@ public class Scheduler
     {
         var origin = schedule.when() instanceof Always ? Origin.ALWAYS : Origin.SCHEDULED;
         var next = schedule.when().after(turn);
-        var inputs = schedule.inputsAt(turn);
+        var moment = turn.atZone(schedule.when().dayIn());
+        var inputs = new HashMap<>(schedule.inputs());
         try {
-            var given = this.check(flow, flow.yaml(), inputs);
-            this.schedules.take(schedule, next, flow.yaml(), given, origin).ifPresentOrElse(id -> {
+            inputs.putAll(this.inputsOf(flow, schedule, moment));
+            var given = this.check(flow, flow.yaml(), inputs, moment);
+            this.schedules.take(schedule, next, flow.yaml(), given, origin, moment).ifPresentOrElse(id -> {
                 if (origin == Origin.SCHEDULED)
                     this.meters.turn(Duration.between(turn, Instant.now()));
-                this.submit(new Asked(id, flow.id(), flow.name(), flow.yaml(), given, origin));
+                this.submit(new Asked(id, flow.id(), flow.name(), flow.yaml(), given, origin, moment));
             }, this.meters::skipped);
         }
         catch (RefusedActivation e) {
-            this.schedules.take(schedule, next, flow.yaml(), Formats.JSON.writeValueAsString(inputs), origin).ifPresent(id -> {
+            this.schedules.take(schedule, next, flow.yaml(), Formats.JSON.writeValueAsString(inputs), origin, moment).ifPresent(id -> {
                 this.store.end(id, State.FAILED, new Outcome(e.problems(), Map.of(), Map.of(), Map.of()));
                 this.store.keepLatest(id, this.history.maxRuns());
                 this.meters.ended(flow.name(), origin, State.FAILED);
@@ -336,19 +347,42 @@ public class Scheduler
     }
 
     /**
+     * Whether a turn of a schedule could run, before that is set.
+     *
+     * @throws RefusedActivation as {@link #ask}
+     */
+    public void check(SavedFlow flow, Schedule schedule, Instant turn)
+    {
+        var moment = turn.atZone(schedule.when().dayIn());
+        this.check(flow, flow.yaml(), this.inputsOf(flow, schedule, moment), moment);
+    }
+
+    /** @throws RefusedActivation if one takes a variable that has no value, or that fails: a module can have its own */
+    private Map<String, String> inputsOf(SavedFlow flow, Schedule schedule, ZonedDateTime moment)
+    {
+        try {
+            return schedule.inputsAt(flow.at(moment), this.variables);
+        }
+        catch (RuntimeException e) {
+            throw new RefusedActivation(List.of(Problem.ofFlow("the inputs of its schedule can't be filled: " + e.getMessage())));
+        }
+    }
+
+    /**
      * What a run would be given: all the inputs, in JSON.
      *
      * @param inputs as someone typed them. One that is blank or missing takes its default
+     * @param moment when it is for
      * @throws RefusedActivation if the text has problems, or if an input has no value, or one that is wrong for itself or for a
      *                           setting that takes it
      */
-    public String check(SavedFlow flow, String yaml, Map<String, String> inputs)
+    private String check(SavedFlow flow, String yaml, Map<String, String> inputs, ZonedDateTime moment)
     {
         var checked = this.flows.check(flow.workspace(), yaml);
         if (!checked.problems().isEmpty())
             throw new RefusedActivation(checked.problems());
         try {
-            var problems = this.flows.problems(this.flows.read(flow.workspace(), yaml).forRun(inputs));
+            var problems = this.flows.problems(this.flows.read(flow.workspace(), yaml).forRun(inputs, flow.at(moment)));
             if (!problems.isEmpty())
                 throw new RefusedActivation(problems);
         }
@@ -461,7 +495,8 @@ public class Scheduler
     /** Reads the flow, and opens connections of its own. */
     private Ready ready(Asked asked)
     {
-        var flow = this.flows.read(this.flows.find(asked.flow()).orElseThrow().workspace(), asked.yaml()).forRun(Formats.JSON.readValue(asked.inputs(), new TypeReference<>() {}));
+        var saved = this.flows.find(asked.flow()).orElseThrow();
+        var flow = this.flows.read(saved.workspace(), asked.yaml()).forRun(Formats.JSON.readValue(asked.inputs(), new TypeReference<>() {}), saved.at(asked.moment()));
         var connections = this.flows.connect(flow);
         return new Ready(flow, connections, connections);
     }

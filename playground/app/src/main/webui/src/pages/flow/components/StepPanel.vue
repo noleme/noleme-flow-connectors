@@ -6,7 +6,7 @@ import MarkdownText from '@/components/MarkdownText.vue'
 import ModuleIcon from '@/components/ModuleIcon.vue'
 import NameField from '@/components/NameField.vue'
 import type { Pace } from '@/domain/activation'
-import type { Checked, FlowDefinition, Problem, Reachable, Step, StepType } from '@/domain/flow'
+import type { FlowDefinition, Offered, Problem, Reachable, Step, StepType } from '@/domain/flow'
 import PaceButtons from '@/pages/flow/components/PaceButtons.vue'
 import SettingField from '@/pages/flow/components/SettingField.vue'
 import { around, offered, type Frame } from '@/pages/flow/model/around'
@@ -18,11 +18,11 @@ import type { Graph } from '@/pages/flow/model/graph'
 import { pathOf, titleOf, toldOf } from '@/pages/flow/model/settings'
 
 /**
- * @property runInputs what a run is given, which its settings can take
+ * @property runInputs what its settings can take: what a run is given, and the variables
  * @property name of a step, or of one inside a flow that is used as a step, such as `few/checked`
  * @property source for one inside: as it is in its flow
  */
-const props = defineProps<{ name: string; source?: Step; pace?: Pace; definition: FlowDefinition; graph: Graph; types: Map<string, StepType>; frames: Frame[]; shown?: { id: string; isNew: boolean }; connections: Reachable[]; runInputs: Checked['inputs']; problems: Problem[]; isEditable: boolean }>()
+const props = defineProps<{ name: string; source?: Step; pace?: Pace; definition: FlowDefinition; graph: Graph; types: Map<string, StepType>; frames: Frame[]; shown?: { id: string; isNew: boolean }; connections: Reachable[]; runInputs: Offered[]; problems: Problem[]; isEditable: boolean }>()
 const emit = defineEmits<{
   rename: [to: string]
   link: [input: number, ref: string]
@@ -60,7 +60,7 @@ const inputs = computed(() => type.value?.inputs.map((input, index) => ({
   offered: referencesOf(props.definition, props.types).filter(output => fits(output, input) && !comesAfter(props.graph, stepOf(output.ref), props.name)),
 })) ?? [])
 
-/* An input can't take another */
+/* An input can't take another, nor a variable */
 const offeredInputs = computed(() => type.value?.kind === 'input' ? [] : props.runInputs)
 
 const connections = computed(() => props.connections.filter(connection => connection.type === type.value?.connection))

@@ -11,17 +11,17 @@ import { writeJava } from '@/services/api/flows'
 import { useAsync } from '@/services/tools/useAsync'
 
 /** The flow as a text, to give to someone or to keep elsewhere. */
-const props = defineProps<{ title: string; text: string; workspace: string }>()
+const props = defineProps<{ flow: string; title: string; text: string; workspace: string }>()
 defineEmits<{ close: [] }>()
 
 const FORMATS = { yml: 'YAML', json: 'JSON', java: 'Java' }
 const HELP = {
   yml: "To import it, open Flows and choose New flow. Shared connections and the flows used as steps aren't included.",
   json: "To import it, open Flows and choose New flow. JSON has no comments, so those of the YAML are left out. Shared connections and the flows used as steps aren't included.",
-  java: 'To run it, add the connectors that it imports to your project. `main` opens the connections, with the secrets in variables such as `FLOW_SECRET_SHOP_PASSWORD`. Steps that only the playground has, such as charts, are comments. The comments of the YAML are left out.',
+  java: 'To run it, add the connectors that it imports to your project. `main` opens the connections, with the secrets in variables such as `FLOW_SECRET_SHOP_PASSWORD`. Steps that only the playground has, such as charts, are comments. Variables such as `${now.date}` are arguments that `main` gives. The comments of the YAML are left out.',
 }
 const format = ref<keyof typeof FORMATS>('yml')
-const { data: java, error, run: write } = useAsync(() => writeJava(props.workspace, props.title, props.text))
+const { data: java, error, run: write } = useAsync(() => writeJava(props.workspace, props.flow, props.title, props.text))
 const shown = computed(() => ({ yml: props.text, json: toJson(props.text), java: java.value?.text ?? null })[format.value])
 const file = computed(() => ({
   /* Java wants the file of a class to have its name */

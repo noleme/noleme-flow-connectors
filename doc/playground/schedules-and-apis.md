@@ -10,7 +10,7 @@ A flow can run:
 * **with a cron expression**, such as `0 2 * * *` for every day at 2:00, in the time zone you choose
 * **always**, in which case it restarts each time it ends
 
-A schedule has its own inputs. For example, use `${yesterday}` as the day of a flow that runs every night.
+A schedule has its own inputs. For example, use `${yesterday}` as the day of a flow that runs every night. These inputs can use `${today}`, `${yesterday}` and [the variables](../15-playground-steps.md#variables), such as `${now.time}`.
 
 A few rules make schedules predictable:
 

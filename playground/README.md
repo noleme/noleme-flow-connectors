@@ -59,7 +59,7 @@ These interfaces have one implementation per place or provider. To add another, 
 - `Schedules` looks for due turns every second. The next turn of a schedule is stored in the database, and moves on in the same transaction that asks for the run, so a turn is neither lost nor run twice.
 - A call to a flow that is an API doesn't take a place of `Scheduler`: `Endpoints` counts the calls. `ReadyFlows` keeps each flow checked, with its connections open, in a Caffeine cache. An entry is made again when the flow, one that it uses or its workspace has another version, and its connections close once the last call that uses them is over.
 - Whether a flow ends can't be told from its steps alone, since a source is only over when it says so. `NodeType.ofEndlessStream` is how a connector declares that a step never does. The time limit of calls stops the others. A step that doesn't stop then keeps its place until it's done, but its caller has an answer a second later.
-- `${key}` is replaced before the settings of a step are read, so modules have nothing to do to support inputs. A step can take the inputs of a text apart with `@InputsOf`, as SQL does.
+- `${key}` is replaced before the settings of a step are read, so modules have nothing to do to support inputs. A step can take the inputs of a text apart with `@InputsOf`, as SQL does. Variables such as `${now.date}` are replaced at the same time. A run keeps the moment it's for in `activations.moment`, so that one that waited, or that a new start of the server resumes, still has the same date. The modules declare variables, and any bean that implements `VariableProvider` adds one: `VariableRegistry` has them all.
 
 ## Security
 

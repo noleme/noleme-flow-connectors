@@ -1,6 +1,9 @@
 package com.noleme.flow.playground.engine.flow;
 
+import com.noleme.flow.connect.module.variable.RunContext;
+
 import java.time.Instant;
+import java.time.ZonedDateTime;
 import java.util.Map;
 import java.util.Optional;
 
@@ -22,5 +25,11 @@ public record SavedFlow(String id, Optional<String> name, String title, String w
     public SavedFlow
     {
         layout = Map.copyOf(layout);
+    }
+
+    /** What its variables are made from, for a run at that time. */
+    public RunContext at(ZonedDateTime time)
+    {
+        return new RunContext(Optional.of(this.id), this.name, Optional.of(this.title), time);
     }
 }

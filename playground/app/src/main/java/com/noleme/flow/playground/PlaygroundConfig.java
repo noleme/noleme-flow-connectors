@@ -6,6 +6,8 @@ import com.noleme.flow.connect.module.secret.CompositeSecretResolver;
 import com.noleme.flow.connect.module.secret.DirectorySecretResolver;
 import com.noleme.flow.connect.module.secret.EnvironmentSecretResolver;
 import com.noleme.flow.connect.module.secret.SecretResolver;
+import com.noleme.flow.connect.module.variable.VariableProvider;
+import com.noleme.flow.connect.module.variable.VariableRegistry;
 import com.noleme.flow.playground.engine.access.People;
 import com.noleme.flow.playground.engine.access.PeopleStore;
 import com.noleme.flow.playground.engine.access.Role;
@@ -38,6 +40,7 @@ import io.micrometer.core.instrument.Meter;
 import io.micrometer.core.instrument.config.MeterFilter;
 import io.micrometer.core.instrument.distribution.DistributionStatisticConfig;
 import io.quarkus.agroal.DataSource;
+import io.quarkus.arc.All;
 import io.quarkus.arc.InjectableInstance;
 import io.quarkus.runtime.Startup;
 import io.quarkus.vertx.http.HttpServer;
@@ -67,18 +70,28 @@ final class PlaygroundConfig
      * The types of steps that flows can use: those of the modules that are in the class path, and in the folder of whoever runs it.
      *
      * @param config whether each is enabled, by its name as in files. One that says nothing is
+     * @param variables those of the application. The modules have theirs
      */
     @Produces
     @Singleton
     FlowTypes types(
         Config config,
-        @ConfigProperty(name = "playground.custom-modules") Path custom
+        @ConfigProperty(name = "playground.custom-modules") Path custom,
+        @All List<VariableProvider> variables
     ) throws IOException
     {
         var modules = CustomModules.with(FlowModule.all(), custom).stream()
             .filter(module -> config.getOptionalValue("playground.modules." + module.name().inFiles() + ".enabled", Boolean.class).orElse(true))
             .toList();
-        return new FlowTypes(modules);
+        return new FlowTypes(modules, variables);
+    }
+
+    /** All that settings can use, for who needs one elsewhere than in a flow. */
+    @Produces
+    @Singleton
+    VariableRegistry variables(FlowTypes types)
+    {
+        return types.variables();
     }
 
     @Produces

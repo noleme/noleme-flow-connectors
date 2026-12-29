@@ -140,6 +140,7 @@ class LoginTest
             new Endpoint(Takes.ANY_ROLE, "PUT /api/me/preferences", "/api/me/preferences", json(Map.of("theme", "graphite", "isDark", false, "pageSize", 25))),
             new Endpoint(Takes.ANY_ROLE, "GET /api/map", "/api/map", ""),
             new Endpoint(Takes.ANY_ROLE, "GET /api/blueprints", "/api/blueprints", ""),
+            new Endpoint(Takes.ANY_ROLE, "GET /api/variables", "/api/variables", ""),
             new Endpoint(Takes.ANY_ROLE, "GET /api/workspaces", "/api/workspaces", ""),
             new Endpoint(Takes.TO_CHAT, "POST /api/chats", "/api/chats", ""),
             new Endpoint(Takes.TO_CHAT, "GET /api/chats/{id}/messages", "/api/chats/nope/messages", ""),

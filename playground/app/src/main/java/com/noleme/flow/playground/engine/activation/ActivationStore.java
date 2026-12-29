@@ -17,6 +17,8 @@ import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.time.Duration;
 import java.time.Instant;
+import java.time.ZoneId;
+import java.time.ZonedDateTime;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -59,8 +61,9 @@ public class ActivationStore
     /**
      * @param name that of the flow. Empty if it was never saved
      * @param inputs in JSON
+     * @param moment when it was for, which may be long before it starts
      */
-    public record Asked(String id, String flow, Optional<String> name, String yaml, String inputs, Origin origin) {}
+    public record Asked(String id, String flow, Optional<String> name, String yaml, String inputs, Origin origin, ZonedDateTime moment) {}
 
     /**
      * @param content in JSON
@@ -73,21 +76,21 @@ public class ActivationStore
         this.values = values;
     }
 
-    public String ask(String flow, String yaml, String inputs, Origin origin)
+    public String ask(String flow, String yaml, String inputs, Origin origin, ZonedDateTime moment)
     {
         var id = UUID.randomUUID().toString();
-        this.database.update("insert into activations (id, flow, yaml, inputs, origin, state, asked_at) values (?, ?, ?, ?, ?, 'QUEUED', ?)", id, flow, yaml, inputs, origin.name(), System.currentTimeMillis());
+        this.database.update("insert into activations (id, flow, yaml, inputs, origin, state, asked_at, moment) values (?, ?, ?, ?, ?, 'QUEUED', ?, ?)", id, flow, yaml, inputs, origin.name(), System.currentTimeMillis(), moment.toString());
         return id;
     }
 
     /** Empty if the flow runs or waits already. A call doesn't count: one that is called all the time would never have its turn. */
-    public Optional<String> askAlone(String flow, String yaml, String inputs, Origin origin)
+    public Optional<String> askAlone(String flow, String yaml, String inputs, Origin origin, ZonedDateTime moment)
     {
         var id = UUID.randomUUID().toString();
         int asked = this.database.update("""
-            insert into activations (id, flow, yaml, inputs, origin, state, asked_at)
-            select ?, ?, ?, ?, ?, 'QUEUED', ? where not exists (select 1 from activations where flow = ? and state in ('QUEUED', 'RUNNING') and origin <> 'CALL')
-            """, id, flow, yaml, inputs, origin.name(), System.currentTimeMillis(), flow);
+            insert into activations (id, flow, yaml, inputs, origin, state, asked_at, moment)
+            select ?, ?, ?, ?, ?, 'QUEUED', ?, ? where not exists (select 1 from activations where flow = ? and state in ('QUEUED', 'RUNNING') and origin <> 'CALL')
+            """, id, flow, yaml, inputs, origin.name(), System.currentTimeMillis(), moment.toString(), flow);
         return asked == 1 ? Optional.of(id) : Optional.empty();
     }
 
@@ -153,8 +156,8 @@ public class ActivationStore
     private List<Asked> asked(String condition, Object... values)
     {
         return this.database.query(
-            "select a.id, a.flow, case when f.version > 0 then f.name end as name, a.yaml, a.inputs, a.origin from activations a join flows f on f.id = a.flow where " + condition + " order by a.asked_at",
-            row -> new Asked(row.getString("id"), row.getString("flow"), Optional.ofNullable(row.getString("name")), row.getString("yaml"), row.getString("inputs"), Origin.valueOf(row.getString("origin"))),
+            "select a.id, a.flow, case when f.version > 0 then f.name end as name, a.yaml, a.inputs, a.origin, a.asked_at, a.moment from activations a join flows f on f.id = a.flow where " + condition + " order by a.asked_at",
+            row -> new Asked(row.getString("id"), row.getString("flow"), Optional.ofNullable(row.getString("name")), row.getString("yaml"), row.getString("inputs"), Origin.valueOf(row.getString("origin")), moment(row)),
             values
         );
     }
@@ -260,6 +263,12 @@ public class ActivationStore
             time(row, "stop_asked_at"),
             time(row, "ended_at")
         );
+    }
+
+    private static ZonedDateTime moment(ResultSet row) throws SQLException
+    {
+        var moment = row.getString("moment");
+        return moment == null ? Instant.ofEpochMilli(row.getLong("asked_at")).atZone(ZoneId.systemDefault()) : ZonedDateTime.parse(moment);
     }
 
     private static Optional<Instant> time(ResultSet row, String column) throws SQLException
