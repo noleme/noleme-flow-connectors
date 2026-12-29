@@ -27,6 +27,8 @@ There is a [similar library](/doc/06-tablesaw.md) for Tablesaw. Neither needs th
 | `FlowDataFrame.concat()` | `Collection<DataFrame> → DataFrame` | the tables of a stream, one under the other ; a column that some don't have is empty for them |
 | `FlowDataFrame.requireColumns(names...)` | `DataFrame → DataFrame` | fails if one is missing |
 
+The steps of [flow files](13-flow-files.md) are in the `step` package, and take DFLib's expressions as text: `DflibReadCsv`, `DflibReadJson`, `DflibToTable`, `DflibGatherTable`, `DflibRequireColumns`, `DflibQueryTable`, `DflibFilterRows`, `DflibSelectColumns`, `DflibGroupRows`, `DflibSortRows`, `DflibJoinTables`, `DflibStackTables`, `DflibStreamRows`, `DflibListRows` and `DflibWriteCsv`. See [Steps by Name](01-principles.md#steps-by-name).
+
 ## Reading and Writing a CSV
 
 From a CSV to another one:
@@ -221,21 +223,21 @@ static Recipient<DataFrame> anyQuery(DataSource database, String sql)
 
 | slice | from → to | |
 |---|---|---|
-| `OneDataFrame(read, nameColumn)` | `Contents → DataFrame` | makes a single table of many contents, with a column for the name of each |
+| `DflibOneDataFrame(read, nameColumn)` | `Contents → DataFrame` | makes a single table of many contents, with a column for the name of each |
 
 ```java
 static Recipient<DataFrame> directory(Path directory)
 {
     return Flow.from(() -> directory)
-        .pipe(new OpenFiles("*.csv", 4))
-        .pipe(new OneDataFrame(FlowDataFrame.readCsv(Csv.loader().longCol("amount")), "shop")) // a column tells which file a row comes from
+        .pipe(new FilesOpenAll("*.csv", 4))
+        .pipe(new DflibOneDataFrame(FlowDataFrame.readCsv(Csv.loader().longCol("amount")), "shop")) // a column tells which file a row comes from
         .collect()
     ;
 }
 ```
 
 All of them need to have the same columns, in any order.
-DFLib's own `union` only keeps the ones they all have, `OneDataFrame` fails instead. For tables that aren't meant to be the same, there is `FlowDataFrame.concat()`, which keeps every column.
+DFLib's own `union` only keeps the ones they all have, `DflibOneDataFrame` fails instead. For tables that aren't meant to be the same, there is `FlowDataFrame.concat()`, which keeps every column.
 
 ## What Can Go Wrong
 

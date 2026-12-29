@@ -48,7 +48,7 @@ class DocsTest
     @Test
     void theDocsHaveCode() throws Exception
     {
-        assertEquals(13, pages().size());
+        assertEquals(14, pages().size());
         assertFalse(code(ROOT.resolve("README.md")).isEmpty());
     }
 

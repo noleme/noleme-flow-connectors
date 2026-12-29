@@ -34,12 +34,6 @@ import java.util.function.Supplier;
  */
 public final class FlowS3
 {
-    /* Up to 160 GB, as an upload takes 10,000 parts at most; the smallest that S3 accepts is 5 MiB */
-    private static final int PART_SIZE = 16 * 1024 * 1024;
-    /* Reading that much costs less than another connection */
-    private static final int WORTH_READING = 64 * 1024;
-    private static final int CONFLICTS = 5;
-
     private FlowS3() {}
 
     /**
@@ -81,7 +75,13 @@ public final class FlowS3
      */
     public static Transformer<S3Location, InputStream> read(S3Client client)
     {
-        return at -> new ObjectStream(at, naming("read", at, () -> client.getObject(
+        return read(client, S3Properties.DEFAULT);
+    }
+
+    /** Same as {@link #read(S3Client)}, with properties of your own. */
+    public static Transformer<S3Location, InputStream> read(S3Client client, S3Properties properties)
+    {
+        return at -> new ObjectStream(at, properties.worthReading(), naming("read", at, () -> client.getObject(
             get -> get.bucket(at.bucket()).key(at.key()),
             /* The client drops an object that isn't read within a minute, in case it was forgotten: a flow closes what it opens */
             ResponseTransformer.toInputStream(Duration.ZERO)
@@ -115,8 +115,14 @@ public final class FlowS3
      */
     public static BiTransformer<byte[], S3Location, S3Location> writeIfAbsent(S3Client client)
     {
+        return writeIfAbsent(client, S3Properties.DEFAULT);
+    }
+
+    /** Same as {@link #writeIfAbsent(S3Client)}, with properties of your own. */
+    public static BiTransformer<byte[], S3Location, S3Location> writeIfAbsent(S3Client client, S3Properties properties)
+    {
         return (content, at) -> naming("write", at, () -> {
-            for (int conflicts = 0; ; conflicts++)
+            for (int attempt = 1; ; attempt++)
             {
                 try {
                     client.putObject(put -> put.bucket(at.bucket()).key(at.key()).ifNoneMatch("*"), body(content, content.length));
@@ -126,7 +132,7 @@ public final class FlowS3
                     if (e.statusCode() == 412)
                         return at;
                     /* Another write was under way: there may be an object once it is over, or not */
-                    if (e.statusCode() != 409 || conflicts == CONFLICTS)
+                    if (e.statusCode() != 409 || attempt == properties.attempts())
                         throw e;
                 }
             }
@@ -139,16 +145,23 @@ public final class FlowS3
      */
     public static BiTransformer<InputStream, S3Location, S3Location> writeStream(S3Client client)
     {
+        return writeStream(client, S3Properties.DEFAULT);
+    }
+
+    /** Same as {@link #writeStream(S3Client)}, with properties of your own, such as the size of the parts. */
+    public static BiTransformer<InputStream, S3Location, S3Location> writeStream(S3Client client, S3Properties properties)
+    {
+        int partSize = properties.partSize();
         return (content, at) -> {
             /* Holds each part in turn */
-            var part = content.readNBytes(PART_SIZE);
-            if (part.length < PART_SIZE)
+            var part = content.readNBytes(partSize);
+            if (part.length < partSize)
                 return write(client).transform(part, at);
 
             var upload = naming("write", at, () -> client.createMultipartUpload(create -> create.bucket(at.bucket()).key(at.key())).uploadId());
             try {
                 var parts = new ArrayList<CompletedPart>();
-                for (int size = PART_SIZE; size > 0; size = content.readNBytes(part, 0, PART_SIZE))
+                for (int size = partSize; size > 0; size = content.readNBytes(part, 0, partSize))
                     parts.add(naming("write", at, sending(client, at, upload, parts.size() + 1, body(part, size))));
                 return naming("write", at, () -> {
                     client.completeMultipartUpload(complete -> complete.bucket(at.bucket()).key(at.key()).uploadId(upload).multipartUpload(whole -> whole.parts(parts)));
@@ -255,12 +268,14 @@ public final class FlowS3
     private static final class ObjectStream extends InputStream
     {
         private final S3Location at;
+        private final int worthReading;
         private final ResponseInputStream<GetObjectResponse> object;
         private long left;
 
-        ObjectStream(S3Location at, ResponseInputStream<GetObjectResponse> object)
+        ObjectStream(S3Location at, int worthReading, ResponseInputStream<GetObjectResponse> object)
         {
             this.at = at;
+            this.worthReading = worthReading;
             this.object = object;
             /* Not every store tells it */
             this.left = Optional.ofNullable(object.response().contentLength()).orElse(Long.MAX_VALUE);
@@ -292,7 +307,7 @@ public final class FlowS3
         @Override
         public void close()
         {
-            if (this.left > WORTH_READING)
+            if (this.left > this.worthReading)
                 this.object.abort();
             try {
                 this.object.close();

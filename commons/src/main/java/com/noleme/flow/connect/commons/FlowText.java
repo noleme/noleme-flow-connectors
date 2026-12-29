@@ -19,8 +19,6 @@ import java.nio.charset.StandardCharsets;
  */
 public final class FlowText
 {
-    private static final int CHUNK_SIZE = 1024 * 1024;
-
     private FlowText() {}
 
     /**
@@ -55,7 +53,13 @@ public final class FlowText
      */
     public static Transformer<InputStream, Generator<InputStream>> chunks()
     {
-        return in -> new TextChunks(in, CHUNK_SIZE);
+        return chunks(TextProperties.DEFAULT);
+    }
+
+    /** Same as {@link #chunks()}, with properties of your own, such as the size of the chunks. */
+    public static Transformer<InputStream, Generator<InputStream>> chunks(TextProperties properties)
+    {
+        return in -> new TextChunks(in, properties.chunkSize());
     }
 
     /**
@@ -63,7 +67,13 @@ public final class FlowText
      */
     public static Transformer<InputStream, Generator<InputStream>> chunksWithHeader()
     {
-        return in -> withHeader(in, CHUNK_SIZE);
+        return chunksWithHeader(TextProperties.DEFAULT);
+    }
+
+    /** Same as {@link #chunksWithHeader()}, with properties of your own, such as the size of the chunks. */
+    public static Transformer<InputStream, Generator<InputStream>> chunksWithHeader(TextProperties properties)
+    {
+        return in -> withHeader(in, properties.chunkSize());
     }
 
     static Generator<InputStream> withHeader(InputStream in, int size) throws IOException

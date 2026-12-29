@@ -150,6 +150,13 @@ static Recipient<Order[]> withBackup(HttpClient client, URI orders, Path backup,
 
 `andThen` makes a single wrapper out of several, in the same order as successive calls to `with`.
 
+## With Settings Only
+
+`ResilienceLimit`, `ResilienceBreaker` and `ResilienceRetry` are what [flow files](13-flow-files.md) have as `resilience.limit`, `resilience.breaker` and `resilience.retry`.
+They take a few settings instead of a configuration of resilience4j, and log what they do: `.with(new ResilienceRetry(3, Duration.ofMillis(500), 2))` makes three attempts, and waits about half a second, then a second.
+
+Each has a count of its own: give the same one to several steps for a breaker to count the calls of all of them.
+
 ## Trying Again on a Result
 
 A `Retry` can also look at what a step returned:

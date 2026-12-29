@@ -5,11 +5,11 @@ import com.noleme.flow.compiler.RunException;
 import com.noleme.flow.connect.commons.FlowFile;
 import com.noleme.flow.connect.commons.FlowJson;
 import com.noleme.flow.connect.commons.generator.BatchGenerator;
-import com.noleme.flow.connect.commons.slice.OpenFiles;
+import com.noleme.flow.connect.commons.slice.FilesOpenAll;
 import com.noleme.flow.connect.jdbc.FlowJdbc;
 import com.noleme.flow.connect.tablesaw.FlowTablesaw;
 import com.noleme.flow.connect.tablesaw.TableProperties;
-import com.noleme.flow.connect.tablesaw.slice.OneTable;
+import com.noleme.flow.connect.tablesaw.slice.TablesawOneTable;
 import com.noleme.flow.io.output.Recipient;
 import com.noleme.flow.node.Node;
 import tech.tablesaw.api.BooleanColumn;
@@ -85,8 +85,8 @@ final class TablesawSamples
     static Recipient<Table> directory(Path directory)
     {
         return Flow.from(() -> directory)
-            .pipe(new OpenFiles("*.csv", 4))
-            .pipe(new OneTable(FlowTablesaw.readCsv(Map.of("amount", LONG)), "shop")) // a column tells which file a row comes from
+            .pipe(new FilesOpenAll("*.csv", 4))
+            .pipe(new TablesawOneTable(FlowTablesaw.readCsv(Map.of("amount", LONG)), "shop")) // a column tells which file a row comes from
             .collect()
         ;
     }

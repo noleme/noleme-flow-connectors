@@ -20,8 +20,6 @@ import java.util.Objects;
  */
 public final class FlowHttp
 {
-    private static final int EXCERPT = 500;
-
     private FlowHttp() {}
 
     /**
@@ -51,11 +49,17 @@ public final class FlowHttp
      */
     public static Transformer<HttpRequest, InputStream> send(HttpClient client)
     {
+        return send(client, HttpProperties.DEFAULT);
+    }
+
+    /** Same as {@link #send(HttpClient)}, with properties of your own. */
+    public static Transformer<HttpRequest, InputStream> send(HttpClient client, HttpProperties properties)
+    {
         return request -> {
             var response = client.send(request, HttpResponse.BodyHandlers.ofInputStream());
             if (response.statusCode() / 100 == 2)
                 return response.body();
-            throw new HttpStatusException(request.method(), request.uri(), response.statusCode(), excerpt(response.body()));
+            throw new HttpStatusException(request.method(), request.uri(), response.statusCode(), excerpt(response.body(), properties.longestReason()));
         };
     }
 
@@ -90,10 +94,10 @@ public final class FlowHttp
     }
 
     /* The status matters more than what comes with it, which may be cut */
-    private static String excerpt(InputStream response)
+    private static String excerpt(InputStream response, int longest)
     {
         try (response) {
-            return new String(response.readNBytes(EXCERPT), StandardCharsets.UTF_8);
+            return new String(response.readNBytes(longest), StandardCharsets.UTF_8);
         }
         catch (IOException e) {
             return "(" + e + ")";

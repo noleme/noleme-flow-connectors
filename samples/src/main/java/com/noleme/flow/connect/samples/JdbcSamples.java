@@ -9,11 +9,14 @@ import com.noleme.flow.connect.commons.FlowText;
 import com.noleme.flow.connect.commons.PendingFile;
 import com.noleme.flow.connect.commons.generator.BatchGenerator;
 import com.noleme.flow.connect.jdbc.FlowJdbc;
+import com.noleme.flow.connect.jdbc.JdbcDatabase;
 import com.noleme.flow.connect.jdbc.NamedSql;
+import com.noleme.flow.connect.jdbc.slice.JdbcQueryRows;
+import com.noleme.flow.connect.module.secret.SecretResolver;
+import com.noleme.flow.connect.module.settings.Secret;
 import com.noleme.flow.io.output.Recipient;
 import com.noleme.flow.node.Node;
 
-import javax.sql.DataSource;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.sql.Connection;
@@ -24,6 +27,9 @@ import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import javax.sql.DataSource;
 
 final class JdbcSamples
 {
@@ -184,5 +190,21 @@ final class JdbcSamples
                 statement.setLong(3, total.amount());
             }))
         ;
+    }
+
+    static Collection<Map<String, Object>> largestOrders(SecretResolver secrets) throws Exception
+    {
+        var shop = new JdbcDatabase(
+            "jdbc:postgresql://localhost:5432/shop", // url
+            Optional.of("reader"), // user
+            Optional.of(new Secret("SHOP_PASSWORD")), // password
+            10, // maxConnections
+            Duration.ofSeconds(30), // timeout
+            Optional.empty() // initialSql
+        );
+        try (var database = shop.open(secrets)) {
+            var rows = Flow.from(new JdbcQueryRows(database, "select * from orders order by amount desc limit 10")).accumulate().collect();
+            return Flow.createPipeline(rows).run().get(rows);
+        }
     }
 }

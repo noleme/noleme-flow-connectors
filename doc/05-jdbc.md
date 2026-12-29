@@ -224,9 +224,13 @@ static Node hourlyTotals(DataSource database, FlowOut<Order> orders)
 
 | slice | from → to | |
 |---|---|---|
-| `QueryEach(database, sql, binding, row)` | `I → O` | a query per item, whose rows are streamed |
+| `JdbcQueryEach(database, sql, binding, row)` | `I → O` | a query per item, whose rows are streamed |
+| `JdbcQueryItems(database, sql)` | `I → Map` | the same for items of any type, whose fields the query names, as in `where id = :id` |
+| `JdbcQueryRows(database, sql)` | `Void → Map` | the rows of a query |
 
-It is the counterpart of `lookup` for queries which return a lot of rows.
+The other steps of [flow files](13-flow-files.md) are in the `step` package: `JdbcLookUpItem`, `JdbcWriteItem` and `JdbcWriteItems`. See [Steps by Name](01-principles.md#steps-by-name).
+
+`JdbcQueryEach` is the counterpart of `lookup` for queries which return a lot of rows.
 Here, each customer has their own file:
 
 ```java
@@ -235,9 +239,9 @@ static Recipient<Collection<Path>> filePerCustomer(DataSource database, List<Str
     var each = Flow.stream(() -> new IterableGenerator<>(customers)).setMaxParallelism(2); // two connections at once
 
     return each
-        .pipe(new QueryEach<>(database, "select * from orders where customer = ?", (query, customer) -> query.setString(1, customer), JdbcSamples::order))
+        .pipe(new JdbcQueryEach<>(database, "select * from orders where customer = ?", (query, customer) -> query.setString(1, customer), JdbcSamples::order))
         .pipe(FlowJson.write())
-        .pipe(new WriteLines(each.pipe(customer -> directory.resolve(customer + ".jsonl")))) // a stream in a stream: a file per customer
+        .pipe(new FilesWriteLines(each.pipe(customer -> directory.resolve(customer + ".jsonl")))) // a stream in a stream: a file per customer
         .accumulate()
         .collect()
     ;

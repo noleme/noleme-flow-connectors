@@ -68,7 +68,7 @@ Steps with the same name add up.
 
 > 💡 Name what you alert on: a name you chose stays the same when the code around it changes.
 
-> 🚨 There are two limits with slices. Their number depends on their order in the flow, so adding one can turn `quote#1` into `quote#2`. And the steps inside of the slices of these connectors have no name, e.g. a topic that is read with `ReadTopic` has no lag: write its steps in your flow if you need it, as [below](#is-it-keeping-up).
+> 🚨 There are two limits with slices. Their number depends on their order in the flow, so adding one can turn `quote#1` into `quote#2`. And the steps inside of the slices of these connectors have no name, e.g. a topic that is read with `KafkaReadTopic` has no lag: write its steps in your flow if you need it, as [below](#is-it-keeping-up).
 
 ## Metrics
 

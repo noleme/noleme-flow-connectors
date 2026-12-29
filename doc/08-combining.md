@@ -63,7 +63,7 @@ static Recipient<S3Location> tableToObject(DataSource database, Path scratch, S3
         .open(FlowJdbc.query("select * from orders"))
         .stream(FlowJdbc.rows(JdbcSamples::order)).setMaxParallelism(4)
         .pipe(FlowJson.write())
-        .pipe(new WriteLinesToObject(s3, scratch, Flow.from(() -> S3Location.of("s3://exports/orders.jsonl.gz")), GZIPOutputStream::new))
+        .pipe(new S3WriteLinesToObject(s3, scratch, Flow.from(() -> S3Location.of("s3://exports/orders.jsonl.gz")), GZIPOutputStream::new))
         .collect()
     ;
 }
