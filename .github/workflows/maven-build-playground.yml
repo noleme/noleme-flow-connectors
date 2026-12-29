@@ -1,0 +1,49 @@
+name: Maven Build Playground
+
+on:
+  push:
+    branches: [ '*' ]
+  pull_request:
+    branches: [ '*' ]
+  workflow_call:
+
+jobs:
+  build:
+    strategy:
+      matrix:
+        os: [ ubuntu-latest ]
+        java: [ 27 ]
+        node: [ 26 ]
+      fail-fast: false
+
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+
+    steps:
+      - uses: actions/checkout@v7
+      - name: Set up JDK ${{ matrix.java }}
+        uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: ${{ matrix.java }}
+          cache: maven
+      - name: Set up Node ${{ matrix.node }}
+        uses: actions/setup-node@v7
+        with:
+          node-version: ${{ matrix.node }}
+          cache: npm
+          cache-dependency-path: playground/app/src/main/webui/package-lock.json
+      - name: Test the page
+        working-directory: playground/app/src/main/webui
+        run: npm ci && npm test
+      # With the page and its type check, and the connectors as they are in this repository
+      - name: Build with Maven
+        run: mvn -B package --file playground/pom.xml
+      - name: Upload surefire artifact
+        uses: actions/upload-artifact@v7
+        if: failure()
+        with:
+          name: ${{ matrix.os }}-surefire-playground
+          path: |
+            */target/surefire-reports/*
+            playground/app/target/surefire-reports/*
