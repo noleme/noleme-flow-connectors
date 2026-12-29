@@ -27,8 +27,14 @@ public final class FlowHttp
      */
     public static Transformer<URI, InputStream> get(HttpClient client)
     {
-        var send = send(client);
-        return uri -> send.transform(HttpRequest.newBuilder(uri).build());
+        return get(client, HttpProperties.DEFAULT);
+    }
+
+    /** Same as {@link #get(HttpClient)}, with properties of your own. */
+    public static Transformer<URI, InputStream> get(HttpClient client, HttpProperties properties)
+    {
+        var send = send(client, properties);
+        return uri -> send.transform(HttpRequest.newBuilder(uri).timeout(properties.timeout()).build());
     }
 
     /**
@@ -36,7 +42,13 @@ public final class FlowHttp
      */
     public static Transformer<URI, byte[]> getBytes(HttpClient client)
     {
-        var get = get(client);
+        return getBytes(client, HttpProperties.DEFAULT);
+    }
+
+    /** Same as {@link #getBytes(HttpClient)}, with properties of your own. */
+    public static Transformer<URI, byte[]> getBytes(HttpClient client, HttpProperties properties)
+    {
+        var get = get(client, properties);
         return uri -> {
             try (var body = get.transform(uri)) {
                 return body.readAllBytes();
