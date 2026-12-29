@@ -1,0 +1,32 @@
+import { expect, it } from 'vitest'
+import type { Module, StepType } from '@/domain/flow'
+import { around, framesOf, offered, told } from '@/pages/flow/model/around'
+
+const duration = { properties: { after: { type: 'string', format: 'duration' } } }
+const wrapper = (name: string) => ({ wrapper: `safe.${name}`, description: '', settings: duration })
+const frames = framesOf([{ name: 'safe', description: '', pictogram: 'M1 1', connection: null, types: [], wrappers: [wrapper('limit'), wrapper('retry')] } satisfies Module])
+const typeWith = (...options: string[]) => ({ options }) as unknown as StepType
+const namesOf = (some: { name: string }[]) => some.map(frame => frame.name)
+
+it('puts the closest to the step last, whatever the order of the text', () => {
+  expect(namesOf(around({ nonFatal: true, with: { 'safe.retry': null, 'safe.limit': {} } }, frames))).toEqual(['non-fatal', 'retry', 'limit'])
+  expect(around({}, frames)).toEqual([])
+  expect(around({ nonFatal: false }, frames)).toEqual([])
+})
+
+it('shows one that no module has', () => {
+  expect(namesOf(around({ with: { 'other.cache': {}, 'safe.limit': {} } }, frames))).toEqual(['cache', 'limit'])
+})
+
+it('offers what the type can have, and the step has not', () => {
+  expect(namesOf(offered({ with: { 'safe.retry': {} } }, typeWith('nonFatal', 'with'), frames))).toEqual(['non-fatal', 'limit'])
+  expect(offered({}, typeWith('maxParallelism'), frames)).toEqual([])
+  expect(offered({}, undefined, frames)).toEqual([])
+})
+
+it('tells what it is set to', () => {
+  const [limit] = around({ with: { 'safe.limit': { after: 'PT1M30S', maxCalls: 4 } } }, frames)
+  expect(told(limit!)).toBe('after 1m30s, max calls 4')
+  /* It may be written by hand */
+  expect(told({ ...limit!, set: { after: 10 } })).toBe('after 10')
+})

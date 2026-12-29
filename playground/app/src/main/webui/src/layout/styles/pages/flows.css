@@ -1,0 +1,34 @@
+.table-card select { width: auto; max-width: 200px; }
+.workspace-link { display: inline-flex; align-items: center; gap: 8px; }
+.workspace-title { display: flex; align-items: center; gap: 10px; }
+.workspace-title .workspace-badge { width: 32px; height: 32px; border-radius: 7px; font-size: 14px; }
+.workspace-title .workspace-badge .icon { width: 20px; height: 20px; }
+.workspace-form { display: grid; grid-template-columns: minmax(280px, 400px) minmax(0, 1fr); gap: 16px 28px; align-items: start; }
+.workspace-about { display: grid; gap: 16px; }
+.badge-picker { min-width: 0; display: grid; gap: 10px; padding: 0; border: none; font-size: 12px; font-weight: 600; color: var(--text-muted); }
+.badge-picker legend { padding: 0 0 6px; }
+.badge-letters { display: flex; align-items: flex-end; gap: 12px; }
+.badge-letters .workspace-badge { width: var(--control); height: var(--control); border-radius: 8px; font-size: 16px; }
+.badge-letters .workspace-badge .icon { width: 24px; height: 24px; }
+.badge-choices { display: grid; grid-template-columns: repeat(auto-fill, minmax(36px, 1fr)); gap: 4px; }
+.badge-choices label { position: relative; height: 36px; display: grid; place-items: center; border: 1px solid transparent; border-radius: var(--radius); color: var(--text); }
+.badge-choices label:hover { background: var(--surface2); }
+.badge-choices label:has(:checked) { border-color: var(--accent); background: var(--accent-soft); }
+.badge-choices label:has(:focus-visible) { box-shadow: 0 0 0 3px var(--focus-ring); }
+.badge-choices input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; }
+.badge-choices .icon { width: 20px; height: 20px; }
+.workspace-form .step-panel { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); }
+.workspace-form .setting :is(input[type="text"], select) { width: 100%; }
+.workspace-actions { grid-column: 1 / -1; position: sticky; z-index: 5; top: -28px; padding: 12px 0; display: flex; align-items: center; gap: 12px; background: var(--bg); }
+.workspace-actions .btn-danger { margin-left: auto; }
+.members { display: grid; gap: 12px; justify-items: start; }
+.members h2 { font: 700 16px var(--title); }
+.members .table-card { width: 100%; }
+.members .form-field input { width: 320px; }
+.members-found { display: grid; gap: 4px; width: 320px; padding: 0; list-style: none; font-size: 13px; }
+.members-found li { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.members-found small { color: var(--text-muted); }
+
+@media (max-width: 900px) {
+  .workspace-form { grid-template-columns: minmax(0, 1fr); }
+}

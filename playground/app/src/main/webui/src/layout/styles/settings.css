@@ -1,0 +1,30 @@
+/* ── The settings, over any page ── */
+.settings { width: min(860px, 100vw); height: 100vh; max-height: none; margin: 0 0 0 auto; border-width: 0 0 0 1px; border-radius: 0; }
+.settings-body { min-width: 0; display: grid; gap: 28px; padding: 0; border: none; }
+.settings-body legend { float: left; font: 700 14px var(--title); }
+
+.theme-row { clear: both; min-width: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px 14px; }
+.theme-row > :is(h3, p) { grid-column: 1 / -1; font-size: 13px; }
+.theme-row > h3 { font-weight: 600; text-transform: capitalize; }
+.theme-row > p { color: var(--text-muted); margin-bottom: 4px; }
+.theme-mode { min-width: 0; display: grid; gap: 7px; align-content: start; font-size: 13px; cursor: pointer; }
+.theme-mode input { vertical-align: -2px; }
+.theme-mode:has(:checked) .theme-sample { outline: 3px solid var(--accent); outline-offset: 2px; }
+.theme-mode:hover:not(:has(:checked)) .theme-sample { outline: 2px solid var(--border); outline-offset: 2px; }
+
+/* Smaller than the application, so that two are side by side */
+.theme-sample { zoom: 0.44; width: 100%; overflow: hidden; background: var(--bg); color: var(--text); font-family: var(--sans); border: 1px solid var(--border); }
+.theme-canvas { position: relative; flex: 1; min-width: 0; height: 270px; overflow: hidden; background: radial-gradient(var(--border) 1px, transparent 1.5px) 0 0 / 22px 22px var(--bg); }
+.theme-canvas .step { position: absolute; }
+.theme-canvas svg { position: absolute; width: 100%; height: 100%; fill: none; stroke: var(--link); stroke-width: 1.5; }
+.theme-canvas .near { stroke: var(--accent); stroke-width: 2; }
+.theme-sample .flow-side { width: 240px; border-left: 1px solid var(--border); }
+.theme-foot { display: flex; justify-content: space-between; align-items: start; gap: 20px; padding: 14px 20px; background: var(--surface); border-top: 1px solid var(--border); }
+.theme-foot pre { font: 12px/1.55 var(--mono); }
+.theme-foot .yaml-comment { color: var(--yaml-comment); font-style: italic; }
+.theme-foot .yaml-key { color: var(--yaml-key); }
+.theme-foot .yaml-text { color: var(--yaml-text); }
+
+@media (max-width: 800px) {
+  .theme-row { grid-template-columns: minmax(0, 1fr); }
+}

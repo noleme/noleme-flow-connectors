@@ -1,0 +1,60 @@
+/* ── What the themes share, and what is derived from the few colours that each one tells in themes.css ── */
+[data-theme] {
+  --surface2: color-mix(in srgb, var(--bg) 50%, var(--surface));
+  --border: color-mix(in srgb, var(--text) 18%, var(--surface));
+  --text-muted: color-mix(in srgb, var(--text) 74%, var(--surface));
+  --text-dim: color-mix(in srgb, var(--text) 50%, var(--surface));
+  --link: color-mix(in srgb, var(--text) 45%, var(--bg));
+  --accent-soft: color-mix(in srgb, var(--accent) 14%, var(--surface));
+  --busy-soft: color-mix(in srgb, var(--yaml-key) 12%, var(--surface));
+  --good-soft: color-mix(in srgb, var(--good) 13%, var(--surface));
+  --wrong-soft: color-mix(in srgb, var(--wrong) 9%, var(--surface));
+  --focus-ring: color-mix(in srgb, var(--accent) 18%, transparent);
+  --danger-border: color-mix(in srgb, var(--wrong) 40%, transparent);
+  --header-muted: color-mix(in srgb, var(--header-text) 72%, var(--header));
+  --header-edge: color-mix(in srgb, var(--header-text) 16%, var(--header));
+  --sans: system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --mono: ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
+  --title: var(--sans);
+  --radius: 4px;
+  --control: 34px;
+  --shadow: 0 2px 4px rgba(20, 24, 30, 0.08), 0 10px 28px rgba(20, 24, 30, 0.16);
+  --good: #15713f;
+  --wrong: #b3261e;
+  /* Behind white, in both modes */
+  --go: #1c8048;
+  --stop: #c62f26;
+
+  /* The kinds of steps, as in the legend of the graph: the same in every theme */
+  --kind-input: #1c69e3;
+  --kind-output: #fb3a9f;
+  --kind-open: #9d6300;
+  --kind-stream: #1dcf64;
+  --kind-join: #8a2470;
+  --kind-slice: #ada0f5;
+  --kind-data: #1d2322;
+  --kind-function: #199693;
+  --yaml-text: #8a4510;
+  --yaml-number: #7a3d9a;
+  --yaml-comment: var(--text-muted);
+  color-scheme: light;
+}
+
+[data-theme="dark"] {
+  --good: #56cd8d;
+  --wrong: #ff9b90;
+  --wrong-soft: color-mix(in srgb, var(--wrong) 14%, var(--surface));
+  --shadow: 0 2px 4px rgba(0, 0, 0, 0.4), 0 10px 28px rgba(0, 0, 0, 0.5);
+
+  --kind-input: #3f9cf0;
+  --kind-output: #f6a1d7;
+  --kind-open: #a5561f;
+  --kind-stream: #3baa18;
+  --kind-join: #c0689a;
+  --kind-slice: #8b55dc;
+  --kind-data: #e4e8e5;
+  --kind-function: #4ad0ba;
+  --yaml-text: #e5a872;
+  --yaml-number: #cba3ee;
+  color-scheme: dark;
+}
