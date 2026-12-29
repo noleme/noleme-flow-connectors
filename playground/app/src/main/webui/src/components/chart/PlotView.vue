@@ -23,7 +23,7 @@ const apart = computed(() => {
   return part === undefined && (chart.type === 'bars' || chart.type === 'lines') && chart.apart ? comparedOf(chart, isDark.value) : null
 })
 const key = computed(() => props.part === undefined ? keyOf(props.chart, isDark.value) : null)
-const write = computed(() => tipOf(props.chart.about.tooltip))
+const write = computed(() => tipOf(props.chart.about))
 
 watch(() => [props.chart, width.value, isTall(props.chart) ? 0 : height.value, isDark.value], () => {
   if (!width.value || !drawing.value)

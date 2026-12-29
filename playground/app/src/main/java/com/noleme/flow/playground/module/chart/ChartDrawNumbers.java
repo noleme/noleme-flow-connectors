@@ -27,7 +27,7 @@ public record ChartDrawNumbers(
     @Override
     public Chart transform(DataFrame table)
     {
-        var about = new About(this.title, Optional.empty(), this.unit);
+        var about = new About(this.title, Optional.empty(), Optional.empty(), this.unit);
         var numbers = this.y.orElseGet(() -> Series.numbersOf(Kinds.of(table), Stream.empty(), ChartProperties.DEFAULT.columns()));
         return new Figures(about, numbers, Columns.of(about, Stream.empty()).numbers(numbers).rows(table, 1));
     }

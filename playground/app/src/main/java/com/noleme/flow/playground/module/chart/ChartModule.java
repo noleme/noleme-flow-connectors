@@ -52,6 +52,11 @@ public record ChartModule() implements FlowModule<None>
             NodeType.of("heatmap", "Shades a cell where two columns meet, such as the orders by day and hour. Shows " + rows, ChartDrawHeatMap.class),
             NodeType.of("number", "Shows the numbers of the first row in large type, such as a total", ChartDrawNumbers.class),
             NodeType.of("map", "Puts each row on a map, with a pictogram and a name. Shows " + rows + " that have a location", ChartDrawMap.class),
+            NodeType.of("map-bubbles", "Draws a circle for each row on a map, larger for a larger number, such as the population of cities. Shows " + rows + " that have a location", ChartDrawMapBubbles.class),
+            NodeType.of("map-density", "Shows where most rows are on a map, with shaded hexagons. For many places, or for the average of a number around each. Uses all the rows", ChartDrawMapDensity.class),
+            NodeType.of("map-areas", "Shades countries or French departments by a number, with one row for each. The borders are built in: the table only needs a code or a name", ChartDrawMapAreas.class),
+            NodeType.of("map-links", "Draws each row as a line between two places on a map, such as flights. Shows the first " + most.links() + " rows", ChartDrawMapLinks.class),
+            NodeType.of("map-path", "Draws the way that something went on a map, from place to place in the order of the rows. Shows " + rows, ChartDrawMapPath.class),
             NodeType.of("network", "Draws each row as a link between two things, such as who influenced whom. Shows the first " + most.links() + " links", ChartDrawNetwork.class)
         );
     }

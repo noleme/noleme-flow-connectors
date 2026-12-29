@@ -7,6 +7,7 @@ final class ChartSettings
 {
     static final String TITLE = "The title of the chart";
     static final String TOOLTIP = "The text shown on hover, in Markdown. Use `{name}` for a column, as in `**{name}**: {bikes} bikes`, or `{place.x}` for a nested field. By default, it lists the columns that are drawn";
+    static final String TOOLTIP_IMAGES = "Shows the images of `tooltip`, as in `![{name}]({photo})`, instead of links to them. `BLOCK` puts each one on a line of its own, and `LEFT` puts it on the left, with the text around it. Their addresses must be in `https`. The browser of whoever points at the chart loads them from there";
     static final String UNIT = "The unit shown next to the numbers, such as `€` or `°C`";
     static final String X = "The column for the horizontal axis: ISO dates or months, numbers or names. By default, the first column with dates, or else with text";
     static final String SEVERAL = "The columns with the numbers. They share one scale, so use the same unit. By default, all numeric columns";
@@ -16,6 +17,10 @@ final class ChartSettings
     static final String BASE = "The color of a single-color chart";
     static final String COLOR = "The column to color by. Numbers are shown as shades. For other values, the three most frequent ones get a color and the rest are grouped";
     static final String SHADES = "The base color for numeric shades, or for everything when no color column is set";
+
+    static final String LATITUDE = "The column with the latitude, in degrees. By default, the one named `lat` or `latitude`";
+    static final String LONGITUDE = "The column with the longitude, in degrees. By default, the one named `lon`, `lng`, `long` or `longitude`";
+    static final String SCALE = "How the shades follow the numbers. `LOG` is for a few very large values, next to which all the others would look the same";
 
     private ChartSettings() {}
 }

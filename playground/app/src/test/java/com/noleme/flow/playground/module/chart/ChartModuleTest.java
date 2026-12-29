@@ -13,15 +13,20 @@ import com.noleme.flow.connect.module.settings.None;
 import com.noleme.flow.connect.module.type.Kind;
 import com.noleme.flow.connect.module.type.NodeType;
 import com.noleme.flow.connect.module.type.NodeType.Port;
+import com.noleme.flow.playground.module.chart.Chart.Areas;
 import com.noleme.flow.playground.module.chart.Chart.Bars;
 import com.noleme.flow.playground.module.chart.Chart.Boxes;
+import com.noleme.flow.playground.module.chart.Chart.Bubbles;
 import com.noleme.flow.playground.module.chart.Chart.Cells;
 import com.noleme.flow.playground.module.chart.Chart.Figures;
-import com.noleme.flow.playground.module.chart.Chart.Lines;
+import com.noleme.flow.playground.module.chart.Chart.Hexagons;
 import com.noleme.flow.playground.module.chart.Chart.Layout;
+import com.noleme.flow.playground.module.chart.Chart.Lines;
 import com.noleme.flow.playground.module.chart.Chart.Links;
+import com.noleme.flow.playground.module.chart.Chart.Paths;
 import com.noleme.flow.playground.module.chart.Chart.Places;
 import com.noleme.flow.playground.module.chart.Chart.Points;
+import com.noleme.flow.playground.module.chart.Chart.Routes;
 import com.noleme.flow.playground.module.chart.Chart.Rows;
 import org.dflib.DataFrame;
 import org.junit.jupiter.api.Test;
@@ -63,7 +68,7 @@ class ChartModuleTest
         var chart = draw(table, "chart.line, config: { x: day, y: [rate], unit: $, levels: [{ at: 1, name: par }] }");
 
         assertEquals("""
-            {"type":"lines","about":{"title":null,"tooltip":null,"unit":"$"},"x":"day","y":["rate"],"color":null,"stacked":false,"apart":false,\
+            {"type":"lines","about":{"title":null,"tooltip":null,"tooltipImages":null,"unit":"$"},"x":"day","y":["rate"],"color":null,"stacked":false,"apart":false,\
             "levels":[{"at":1.0,"name":"par"}],"shades":"BLUE","rows":{"shown":[{"day":"2026-12-24","rate":1.1787}],"total":1}}""",
             Formats.JSON.valueToTree(chart).toString()
         );
@@ -113,7 +118,7 @@ class ChartModuleTest
 
         /* What a list without any item makes: there is nothing to draw, which isn't a mistake */
         assertEquals(new Rows(List.of(), 0), draw(DataFrame.empty(), "chart.bar, config: { x: town, y: [wind] }").rows());
-        for (var type : List.of("bar", "line", "scatter", "map", "heatmap", "distribution", "number"))
+        for (var type : List.of("bar", "line", "scatter", "map", "heatmap", "distribution", "number", "map-bubbles", "map-density", "map-areas", "map-links", "map-path"))
         {
             assertEquals(new Rows(List.of(), 0), draw(DataFrame.empty(), "chart." + type).rows(), type);
             assertEquals(new Rows(List.of(), 0), draw(EMPTY, "chart." + type).rows(), type);
@@ -270,6 +275,103 @@ class ChartModuleTest
         assertEquals(List.of(Layout.FREE, Layout.LEVELS), List.of(plain.layout(), pictured.layout()));
         assertEquals("https://example.org/x.jpg", pictured.rows().shown().getFirst().get("source_image"));
         assertTrue(assertThrows(RunException.class, () -> draw(SALES, "chart.network")).getCause().getMessage().startsWith("no column of the table fits from"));
+    }
+
+    private static final DataFrame CITIES = DataFrame.foldByRow("city", "lat", "lon", "population", "founded").of("Paris", 48.86, 2.35, 2_100_000, -250, "Nowhere", null, 1.0, 5, 1, "Ghost", 1.0, 1.0, 0, 1, "Rennes", 48.11, -1.68, "227000", 57);
+
+    @Test
+    void aCircleIsOfTheFirstNumberThatIsNotALocation() throws Exception
+    {
+        var bubbles = assertInstanceOf(Bubbles.class, draw(CITIES, "chart.map-bubbles, config: { name: '{city}' }"));
+        assertEquals("population", bubbles.size());
+        /* One has no latitude, and nobody lives in the other */
+        assertEquals(List.of("Paris", "Rennes"), bubbles.rows().shown().stream().map(row -> row.get("city")).toList());
+        assertEquals(List.of(4, new BigDecimal("227000")), List.of(bubbles.rows().total(), bubbles.rows().shown().getLast().get("population")));
+        assertEquals("founded", assertInstanceOf(Bubbles.class, draw(CITIES, "chart.map-bubbles, config: { size: founded }")).size());
+        assertEquals("no column of the table fits size: name one. It has lat (numbers), lon (numbers)", refusal(DataFrame.foldByRow("lat", "lon").of(1, 2), "chart.map-bubbles"));
+    }
+
+    @Test
+    void allThePlacesCountInADensity() throws Exception
+    {
+        /* Two places far apart, and more rows than what a page has */
+        var table = DataFrame.foldByRow("lat", "lon", "price").of(IntStream.range(0, 6_000).boxed().flatMap(i -> List.<Object>of(i % 3 == 0 ? 48.85 : 43.3, i % 3 == 0 ? 2.35 : 5.4, i % 3 == 0 ? i % 2 : 4).stream()).toArray());
+        var counted = assertInstanceOf(Hexagons.class, draw(table, "chart.map-density"));
+        assertEquals("rows", counted.color());
+        assertEquals(List.of(2_000, 4_000), counted.rows().shown().stream().map(cell -> cell.get("rows")).toList());
+        assertEquals(6_000, counted.rows().total());
+
+        var averages = assertInstanceOf(Hexagons.class, draw(table, "chart.map-density, config: { value: price }"));
+        assertEquals("average price", averages.color());
+        assertEquals(List.of(0.5, 4.0), averages.rows().shown().stream().map(cell -> cell.get("average price")).toList());
+        assertEquals("the scale LOG is for numbers from 0 up, but average t has some under it", refusal(DataFrame.foldByRow("lat", "lon", "t").of(1, 2, -3), "chart.map-density, config: { value: t, scale: LOG }"));
+    }
+
+    @Test
+    void aPlaceIsInTheNearestHexagon()
+    {
+        var places = IntStream.range(0, 2_000).mapToObj(i -> Map.<String, Object>of("lat", 40 + i * 7919 % 1000 / 100.0, "lon", i * 104729 % 1000 / 100.0)).toList();
+        var comb = Honeycomb.over(places, "lat", "lon", Optional.empty());
+        assertEquals(2_000, comb.cells().stream().mapToInt(cell -> (int) cell.get("rows")).sum());
+        /* Those of one hexagon alone give the same one: none is further than the corner of its own */
+        for (var place : places)
+        {
+            double nearest = comb.cells().stream().mapToDouble(cell -> Math.hypot((double) cell.get("longitude") - (double) place.get("lon"), north((double) cell.get("latitude")) - north((double) place.get("lat")))).min().orElseThrow();
+            assertTrue(nearest <= comb.width() / Math.sqrt(3) + 1e-9, place + " is " + nearest + " away");
+        }
+        assertEquals(1, Honeycomb.over(List.of(Map.of("lat", 90, "lon", 0), Map.of("lat", 90, "lon", 0)), "lat", "lon", Optional.empty()).cells().size());
+    }
+
+    private static double north(double latitude)
+    {
+        return Math.toDegrees(Math.log(Math.tan(Math.PI / 4 + Math.toRadians(latitude) / 2)));
+    }
+
+    @Test
+    void anAreaHasACodeOrAName() throws Exception
+    {
+        var departments = DataFrame.foldByRow("stations", "department", "diesel").of(12, "01", 1.7, 40, "2A", 1.8, 9, "cotes d'armor", 1.6, 3, "20", 1.9, 8, "Ille-et-Vilaine", null);
+        var areas = assertInstanceOf(Areas.class, draw(departments, "chart.map-areas, config: { borders: FRENCH_DEPARTMENTS, color: diesel }"));
+        /* The stations are numbers of departments too */
+        assertEquals("department", areas.area());
+        assertEquals(Map.of("01", "01", "2A", "2A", "cotes d'armor", "22"), areas.codes());
+        assertEquals(List.of("20"), areas.unknown());
+        assertEquals(List.of(3, 5), List.of(areas.rows().shown().size(), areas.rows().total()));
+
+        assertEquals(Map.of("1", "01", "35", "35"), assertInstanceOf(Areas.class, draw(DataFrame.foldByRow("code", "n").of(1.0, 5, 35.0, 6), "chart.map-areas, config: { borders: FRENCH_DEPARTMENTS }")).codes());
+        var countries = assertInstanceOf(Areas.class, draw(DataFrame.foldByRow("where", "people").of("fr", 68, "NOR", 5, "Côte d'Ivoire", 30, "Congo", 6), "chart.map-areas"));
+        assertEquals(Map.of("fr", "FR", "NOR", "NO", "Côte d'Ivoire", "CI", "Congo", "CG"), countries.codes());
+        assertEquals("people", countries.color());
+        /* Two names of one country */
+        assertEquals("code", assertInstanceOf(Areas.class, draw(DataFrame.foldByRow("name", "code", "n").of("Denmark", "DK", 1, "Kingdom of Denmark", null, 2, "France", "FR", 3), "chart.map-areas")).area());
+    }
+
+    @Test
+    void whatIsNotAnAreaIsTold()
+    {
+        assertEquals("the column c has France several times, but it only has one shade: group the rows first, with dflib.query", refusal(DataFrame.foldByRow("c", "n").of("FR", 1, "France", 2), "chart.map-areas, config: { area: c }"));
+        assertEquals("the column c has no French department. It has FR, DE", refusal(DataFrame.foldByRow("c", "n").of("FR", 1, "DE", 2), "chart.map-areas, config: { borders: FRENCH_DEPARTMENTS, area: c }"));
+        assertTrue(refusal(DataFrame.foldByRow("c", "n").of("x", 1), "chart.map-areas").startsWith("no column of the table fits area"));
+    }
+
+    @Test
+    void aLinkFindsItsTwoPlaces() throws Exception
+    {
+        var flights = DataFrame.foldByRow("from", "from_lat", "from_lon", "to", "toLatitude", "toLongitude", "passengers").of("Paris", 49.0, 2.5, "New York", 40.6, -73.8, 900, "Paris", 49.0, 2.5, "Nice", 43.7, 7.2, null);
+        var routes = assertInstanceOf(Routes.class, draw(flights, "chart.map-links"));
+        assertEquals(List.of("from_lat", "from_lon", "toLatitude", "toLongitude"), List.of(routes.fromLatitude(), routes.fromLongitude(), routes.toLatitude(), routes.toLongitude()));
+        assertEquals(List.of(Optional.of("from"), Optional.of("to"), Optional.of("passengers")), List.of(routes.fromName(), routes.toName(), routes.size()));
+        assertEquals(1, routes.rows().shown().size());
+        assertEquals(Optional.empty(), assertInstanceOf(Routes.class, draw(DataFrame.foldByRow("from_lat", "from_lon", "to_lat", "to_lon").of(1, 2, 3, 4), "chart.map-links")).size());
+    }
+
+    @Test
+    void aPathKeepsTheOrderOfTheRows() throws Exception
+    {
+        var positions = DataFrame.foldByRow("bus", "lat", "lon").of(12, 48.1, -1.6, 7, 48.2, -1.7, 12, 48.0, -1.5, null, 48.0, -1.5);
+        var paths = assertInstanceOf(Paths.class, draw(positions, "chart.map-path, config: { color: bus }"));
+        assertEquals(List.of(48.1, 48.2, 48.0), paths.rows().shown().stream().map(row -> row.get("lat")).toList());
+        assertEquals(4, draw(positions, "chart.map-path").rows().shown().size());
     }
 
     private static Chart draw(DataFrame table, String step) throws Exception

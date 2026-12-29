@@ -62,6 +62,9 @@ playground:
         - flows/open-data/power-by-day.yml
         - flows/open-data/largest-cities.yml
         - flows/open-data/who-influenced-whom.yml
+        - flows/open-data/life-expectancy.yml
+        - flows/open-data/born-and-died.yml
+        - flows/open-data/storms-of-a-year.yml
         - flows/open-data/morning-report.yml
     agents:
       # Its runs ask a model, which most providers bill. It needs a connection of the type agent, named model

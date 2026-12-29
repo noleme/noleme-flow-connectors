@@ -4,6 +4,7 @@ import com.fasterxml.jackson.annotation.JsonProperty;
 import com.fasterxml.jackson.annotation.JsonPropertyDescription;
 import com.noleme.flow.actor.transformer.Transformer;
 import com.noleme.flow.playground.module.chart.Chart.About;
+import com.noleme.flow.playground.module.chart.Chart.Images;
 import com.noleme.flow.playground.module.chart.Chart.Layout;
 import com.noleme.flow.playground.module.chart.Chart.Links;
 import com.noleme.flow.playground.module.chart.Chart.Shades;
@@ -28,7 +29,8 @@ public record ChartDrawNetwork(
     @JsonPropertyDescription("How the network is first drawn: `FREE` places linked things close to each other, `LEVELS` goes from left to right, and `CIRCLES` puts one of them in the middle. Anyone who looks at it can change it") @JsonProperty(defaultValue = "FREE") Layout layout,
     @JsonPropertyDescription("The base color") @JsonProperty(defaultValue = "BLUE") Shades shades,
     @JsonPropertyDescription(ChartSettings.TITLE) Optional<String> title,
-    @JsonPropertyDescription(ChartSettings.TOOLTIP) Optional<String> tooltip
+    @JsonPropertyDescription(ChartSettings.TOOLTIP) Optional<String> tooltip,
+    @JsonPropertyDescription(ChartSettings.TOOLTIP_IMAGES) Optional<Images> tooltipImages
 ) implements Transformer<DataFrame, Chart>
 {
     @Override
@@ -42,7 +44,7 @@ public record ChartDrawNetwork(
         var startImage = this.fromImage.or(() -> besides(start, "image", kinds));
         var endImage = this.toImage.or(() -> besides(end, "image", kinds));
         var what = this.link.or(() -> Stream.of("link_?name", "link").flatMap(name -> kinds.named(name).stream()).findFirst());
-        var about = new About(this.title, this.tooltip, Optional.empty());
+        var about = new About(this.title, this.tooltip, this.tooltipImages, Optional.empty());
         var ends = List.of(start, end);
         var columns = Columns.of(about, Stream.of(ends.stream(), startName.stream(), endName.stream(), startImage.stream(), endImage.stream(), what.stream()).flatMap(names -> names)).required(ends);
         return new Links(about, start, end, startName, endName, startImage, endImage, what, this.layout, this.shades, columns.rows(table, ChartProperties.DEFAULT.links()));

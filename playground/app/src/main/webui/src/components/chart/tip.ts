@@ -1,6 +1,6 @@
 import { written } from '@/components/chart/numbers'
-import type { Row } from '@/domain/chart'
-import { markdown } from '@/services/format/markdown'
+import type { Chart, Row } from '@/domain/chart'
+import { markdown, markdownWithImages } from '@/services/format/markdown'
 
 const COLUMN = /\{([^{}]+)}/g
 /* Characters without a meaning in any language, which Markdown leaves as they are */
@@ -26,23 +26,27 @@ export const filled = (text: string, row: Row) => text.replace(COLUMN, (_, name:
 
 /**
  * Writes what shows over a chart, once for each row that is there. The values come from anywhere, so they are only put in what the
- * Markdown has become: as text, or in the address of a link. Whatever they have in them isn't read as Markdown, nor as HTML.
+ * Markdown has become: as text, or in the address of a link or of an image. Whatever they have in them isn't read as Markdown, nor as HTML.
  */
-export function tipOf(tooltip: string | null): (told: Told) => HTMLElement {
+export function tipOf({ tooltip, tooltipImages }: Partial<Chart['about']> = {}): (told: Told) => HTMLElement {
   if (!tooltip)
     return listed
 
   const names: string[] = []
-  const model = document.createElement('div')
-  model.innerHTML = markdown.render(tooltip.replace(COLUMN, (_, name: string) => `${OPEN}${names.push(name) - 1}${CLOSE}`))
+  /* In a document of its own, where no image is loaded */
+  const model = document.implementation.createHTMLDocument().createElement('div')
+  model.innerHTML = (tooltipImages ? markdownWithImages : markdown).render(tooltip.replace(COLUMN, (_, name: string) => `${OPEN}${names.push(name) - 1}${CLOSE}`))
   const writtenOf = (row: Row) => {
     const tip = model.cloneNode(true) as HTMLElement
     const value = (index: string) => textOf(row[names[Number(index)]!])
+    const part = (index: string) => String(row[names[Number(index)]!] ?? '')
     const texts = document.createTreeWalker(tip, NodeFilter.SHOW_TEXT)
     while (texts.nextNode())
       (texts.currentNode as Text).data = (texts.currentNode as Text).data.replace(HELD, (_, index: string) => value(index))
     for (const link of tip.querySelectorAll('a'))
-      lead(link, decodeURI(link.getAttribute('href') ?? ''), index => String(row[names[Number(index)]!] ?? ''))
+      lead(link, addressOf(link.getAttribute('href'), part))
+    for (const image of tip.querySelectorAll('img'))
+      show(image, addressOf(image.getAttribute('src'), part), image.alt.replace(HELD, (_, index: string) => value(index)), tooltipImages === 'LEFT')
     return tip
   }
   return ({ rows }) => {
@@ -54,10 +58,29 @@ export function tipOf(tooltip: string | null): (told: Told) => HTMLElement {
   }
 }
 
-/** A value is a part of the address, which it can't leave, or the whole of it. Only the web is led to. */
-function lead(link: HTMLAnchorElement, address: string, value: (index: string) => string) {
+/** A value is a part of the address, which it can't leave, or the whole of it. */
+function addressOf(written: string | null, value: (index: string) => string): URL | null {
+  const address = decodeURI(written ?? '')
   const isWhole = new RegExp(`^${HELD.source}$`).test(address)
-  const to = URL.parse(address.replace(HELD, (_, index: string) => isWhole ? value(index) : encodeURIComponent(value(index))))
+  return URL.parse(address.replace(HELD, (_, index: string) => isWhole ? value(index) : encodeURIComponent(value(index))))
+}
+
+/** The one of the model never loads, so a new one takes its place. It isn't there if the row has none, or if it can't be loaded. */
+function show(model: HTMLImageElement, from: URL | null, name: string, isLeft: boolean) {
+  if (from?.protocol !== 'https:')
+    return model.remove()
+  const image = document.createElement('img')
+  image.alt = name
+  image.referrerPolicy = 'no-referrer'
+  image.className = isLeft ? 'is-awaited is-left' : 'is-awaited'
+  image.onload = () => image.classList.remove('is-awaited')
+  image.onerror = () => image.remove()
+  image.src = from.href
+  model.replaceWith(image)
+}
+
+/** Only the web is led to. */
+function lead(link: HTMLAnchorElement, to: URL | null) {
   if (to?.protocol !== 'https:' && to?.protocol !== 'http:')
     return link.removeAttribute('href')
   link.href = to.href

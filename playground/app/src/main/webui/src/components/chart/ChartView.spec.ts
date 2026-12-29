@@ -119,3 +119,11 @@ it('moves what is dragged only where it has no place of its own', async () => {
     expect(await drag()).toBe(false)
   }
 })
+
+it('tells which rows are about no area, and draws the others', async () => {
+  vi.stubGlobal('fetch', async () => ({ ok: true, json: async () => ({ grid: 1, areas: [{ code: 'FR', name: 'France', shape: [[[0, 45, 5, 0, 0, 5, -5, -5]]] }] }) }))
+  const page = await draw({ type: 'areas', about: { title: null, tooltip: null, unit: null }, borders: 'COUNTRIES', area: 'c', codes: { FR: 'FR' }, unknown: ['Utopia'], color: 'n', scale: 'LINEAR', shades: 'BLUE', rows: { shown: [{ c: 'FR', n: 5 }], total: 2 } })
+  expect(page.findAll('.chart-note').map(note => note.text())).toContain('1 of 2 rows. The others have no n, or an unknown country, such as Utopia.')
+  expect(page.find('.leaflet-container').exists()).toBe(true)
+  page.unmount()
+})

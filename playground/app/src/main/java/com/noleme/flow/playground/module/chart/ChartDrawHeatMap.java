@@ -5,6 +5,7 @@ import com.fasterxml.jackson.annotation.JsonPropertyDescription;
 import com.noleme.flow.actor.transformer.Transformer;
 import com.noleme.flow.playground.module.chart.Chart.About;
 import com.noleme.flow.playground.module.chart.Chart.Cells;
+import com.noleme.flow.playground.module.chart.Chart.Images;
 import com.noleme.flow.playground.module.chart.Chart.Shades;
 import org.dflib.DataFrame;
 
@@ -22,7 +23,8 @@ public record ChartDrawHeatMap(
     @JsonPropertyDescription("The base color of the shades") @JsonProperty(defaultValue = "BLUE") Shades shades,
     @JsonPropertyDescription(ChartSettings.TITLE) Optional<String> title,
     @JsonPropertyDescription(ChartSettings.UNIT) Optional<String> unit,
-    @JsonPropertyDescription(ChartSettings.TOOLTIP) Optional<String> tooltip
+    @JsonPropertyDescription(ChartSettings.TOOLTIP) Optional<String> tooltip,
+    @JsonPropertyDescription(ChartSettings.TOOLTIP_IMAGES) Optional<Images> tooltipImages
 ) implements Transformer<DataFrame, Chart>
 {
     @Override
@@ -34,7 +36,7 @@ public record ChartDrawHeatMap(
         var others = Stream.concat(kinds.along().stream(), kinds.numbers().stream()).toList();
         var along = this.x.orElseGet(() -> kinds.first("x", others, Stream.concat(this.y.stream(), Stream.of(shade))));
         var down = this.y.orElseGet(() -> kinds.first("y", others, Stream.of(along, shade)));
-        var about = new About(this.title, this.tooltip, this.unit);
+        var about = new About(this.title, this.tooltip, this.tooltipImages, this.unit);
         var columns = Columns.of(about, Stream.of(along, down)).numbers(List.of(shade)).required(List.of(along, down, shade)).most(along, ChartProperties.DEFAULT.cellsAlong()).most(down, ChartProperties.DEFAULT.bars());
         return new Cells(about, along, down, shade, this.shades, columns.rows(table, ChartProperties.DEFAULT.rows()));
     }

@@ -100,6 +100,17 @@ steps:
     in: map
     config: { name: map, last: 1 }
 
+  # Most of them are where two plates of the Earth meet
+  density:
+    type: chart.map-density
+    in: places-table
+    config: { title: Where they are the most frequent, scale: LOG, shades: RED }
+
+  look-at-density:
+    type: flow.sample
+    in: density
+    config: { name: density, last: 1 }
+
   strongest-ones:
     type: flow.collect
     in: strongest

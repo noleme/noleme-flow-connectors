@@ -1,0 +1,44 @@
+description: >-
+  Shades the countries of the world by how long people live there, from what Wikidata knows
+
+steps:
+  # P297 is the code of a country in two letters, P2250 its life expectancy and P1082 its population
+  countries:
+    type: wikidata.find
+    connection: wikidata
+    config:
+      is: [Q3624078]
+      where:
+        - { property: P297 }
+      properties:
+        - { name: code, property: P297 }
+        - { name: years, property: P2250 }
+        - { name: population, property: P1082 }
+      sort: years desc
+      first: 250
+
+  table:
+    type: dflib.table
+    in: countries
+
+  map:
+    type: chart.map-areas
+    in: table
+    config:
+      title: Life expectancy, in years
+      area: code
+      color: years
+      shades: GREEN
+      tooltip: |
+        **{name}** {years} years
+        {population} people
+
+  drawn:
+    type: flow.collect
+    in: map
+    config: { name: map }
+
+  result:
+    type: flow.collect
+    in: table
+    config: { name: countries }

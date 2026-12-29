@@ -31,7 +31,7 @@ abstract class SampleTests extends RunningPlayground
     @Test
     void theSamplesHaveNoProblem()
     {
-        for (var workspace : Map.of("demo", 15, "open-data", 11).entrySet())
+        for (var workspace : Map.of("demo", 15, "open-data", 14).entrySet())
         {
             List<String> samples = request().get("/api/flows?workspace=" + workspace.getKey()).then().statusCode(200).extract().path("payload.items.id");
             assertEquals(workspace.getValue(), samples.size());
@@ -48,7 +48,7 @@ abstract class SampleTests extends RunningPlayground
         var yamls = new ArrayList<>(request().get("/api/blueprints").then().statusCode(200).extract().<List<String>>path("payload.yaml"));
         this.flows.all().stream().filter(flow -> Set.of("demo", "open-data").contains(flow.workspace())).map(SavedFlow::yaml).forEach(yamls::add);
 
-        assertEquals(9 + 15 + 11, yamls.size());
+        assertEquals(9 + 15 + 14, yamls.size());
         for (var yaml : yamls)
             request().body(Map.of("yaml", yaml)).post("/api/check?workspace={id}", other).then().statusCode(200)
                 /* The other flows of its workspace aren't there */

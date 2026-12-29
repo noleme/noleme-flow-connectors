@@ -608,6 +608,11 @@ Draws charts, maps and networks from a table.
 | `chart.heatmap` | Shades a cell where two columns meet, such as the orders by day and hour. Shows the first 5,000 rows | `ChartDrawHeatMap` |
 | `chart.number` | Shows the numbers of the first row in large type, such as a total | `ChartDrawNumbers` |
 | `chart.map` | Puts each row on a map, with a pictogram and a name. Shows the first 5,000 rows that have a location | `ChartDrawMap` |
+| `chart.map-bubbles` | Draws a circle for each row on a map, larger for a larger number, such as the population of cities. Shows the first 5,000 rows that have a location | `ChartDrawMapBubbles` |
+| `chart.map-density` | Shows where most rows are on a map, with shaded hexagons. For many places, or for the average of a number around each. Uses all the rows | `ChartDrawMapDensity` |
+| `chart.map-areas` | Shades countries or French departments by a number, with one row for each. The borders are built in: the table only needs a code or a name | `ChartDrawMapAreas` |
+| `chart.map-links` | Draws each row as a line between two places on a map, such as flights. Shows the first 500 rows | `ChartDrawMapLinks` |
+| `chart.map-path` | Draws the way that something went on a map, from place to place in the order of the rows. Shows the first 5,000 rows | `ChartDrawMapPath` |
 | `chart.network` | Draws each row as a link between two things, such as who influenced whom. Shows the first 500 links | `ChartDrawNetwork` |
 
 ### Settings of `chart`
@@ -627,6 +632,7 @@ Draws charts, maps and networks from a table.
 |  | `levels[].name` | The label of the line, such as `target` |  |
 |  | `shades` | The color of a single-color chart. One of `BLUE`, `ORANGE`, `GREEN`, `PINK`, `VIOLET`, `RED` | `BLUE` |
 |  | `tooltip` | The text shown on hover, in Markdown. Use `{name}` for a column, as in `**{name}**: {bikes} bikes`, or `{place.x}` for a nested field. By default, it lists the columns that are drawn |  |
+|  | `tooltipImages` | Shows the images of `tooltip`, as in `![{name}]({photo})`, instead of links to them. `BLOCK` puts each one on a line of its own, and `LEFT` puts it on the left, with the text around it. Their addresses must be in `https`. The browser of whoever points at the chart loads them from there |  |
 | `chart.line` | `x` | The column for the horizontal axis: ISO dates or months, numbers or names. By default, the first column with dates, or else with text |  |
 |  | `y` | The columns with the numbers. They share one scale, so use the same unit. By default, all numeric columns |  |
 |  | `color` | The column to color by, such as the shop, when all numbers are in one column. Rows with the same `x` and color are added up. When there are many, the largest ones keep a color and the rest are grouped. If `x` or `y` is also empty, this column is detected when `x` repeats |  |
@@ -639,6 +645,7 @@ Draws charts, maps and networks from a table.
 |  | `levels[].name` | The label of the line, such as `target` |  |
 |  | `shades` | The color of a single-color chart. One of `BLUE`, `ORANGE`, `GREEN`, `PINK`, `VIOLET`, `RED` | `BLUE` |
 |  | `tooltip` | The text shown on hover, in Markdown. Use `{name}` for a column, as in `**{name}**: {bikes} bikes`, or `{place.x}` for a nested field. By default, it lists the columns that are drawn |  |
+|  | `tooltipImages` | Shows the images of `tooltip`, as in `![{name}]({photo})`, instead of links to them. `BLOCK` puts each one on a line of its own, and `LEFT` puts it on the left, with the text around it. Their addresses must be in `https`. The browser of whoever points at the chart loads them from there |  |
 | `chart.scatter` | `x` | The numeric column for the horizontal axis. By default, the first one |  |
 |  | `y` | The numeric column for the vertical axis. By default, the next one |  |
 |  | `color` | The column to color by. Numbers are shown as shades. For other values, the three most frequent ones get a color and the rest are grouped |  |
@@ -646,6 +653,7 @@ Draws charts, maps and networks from a table.
 |  | `size` | The numeric column that sets the size of each dot |  |
 |  | `title` | The title of the chart |  |
 |  | `tooltip` | The text shown on hover, in Markdown. Use `{name}` for a column, as in `**{name}**: {bikes} bikes`, or `{place.x}` for a nested field. By default, it lists the columns that are drawn |  |
+|  | `tooltipImages` | Shows the images of `tooltip`, as in `![{name}]({photo})`, instead of links to them. `BLOCK` puts each one on a line of its own, and `LEFT` puts it on the left, with the text around it. Their addresses must be in `https`. The browser of whoever points at the chart loads them from there |  |
 | `chart.distribution` | `x` | The column with the numbers. By default, the first numeric column |  |
 |  | `by` | Draws one box plot for each value of this column, instead of a single histogram |  |
 |  | `step` | The width of each histogram bar, such as `0.5`. By default, a round number that fits the data |  |
@@ -659,6 +667,7 @@ Draws charts, maps and networks from a table.
 |  | `title` | The title of the chart |  |
 |  | `unit` | The unit shown next to the numbers, such as `€` or `°C` |  |
 |  | `tooltip` | The text shown on hover, in Markdown. Use `{name}` for a column, as in `**{name}**: {bikes} bikes`, or `{place.x}` for a nested field. By default, it lists the columns that are drawn |  |
+|  | `tooltipImages` | Shows the images of `tooltip`, as in `![{name}]({photo})`, instead of links to them. `BLOCK` puts each one on a line of its own, and `LEFT` puts it on the left, with the text around it. Their addresses must be in `https`. The browser of whoever points at the chart loads them from there |  |
 | `chart.number` | `y` | The columns with the numbers. By default, all numeric columns |  |
 |  | `title` | The title of the chart |  |
 |  | `unit` | The unit shown next to the numbers, such as `€` or `°C` |  |
@@ -670,6 +679,47 @@ Draws charts, maps and networks from a table.
 |  | `shades` | The base color for numeric shades, or for everything when no color column is set. One of `BLUE`, `ORANGE`, `GREEN`, `PINK`, `VIOLET`, `RED` | `BLUE` |
 |  | `title` | The title of the chart |  |
 |  | `tooltip` | The text shown on hover, in Markdown. Use `{name}` for a column, as in `**{name}**: {bikes} bikes`, or `{place.x}` for a nested field. By default, it lists the columns that are drawn |  |
+|  | `tooltipImages` | Shows the images of `tooltip`, as in `![{name}]({photo})`, instead of links to them. `BLOCK` puts each one on a line of its own, and `LEFT` puts it on the left, with the text around it. Their addresses must be in `https`. The browser of whoever points at the chart loads them from there |  |
+| `chart.map-bubbles` | `size` | The column with the number that the circles stand for. Rows without a number above 0 are left out. By default, the first numeric column that isn't a location |  |
+|  | `latitude` | The column with the latitude, in degrees. By default, the one named `lat` or `latitude` |  |
+|  | `longitude` | The column with the longitude, in degrees. By default, the one named `lon`, `lng`, `long` or `longitude` |  |
+|  | `name` | The label next to each circle, with columns in braces, as in `{town}`. The largest circles have priority, and the others appear when you zoom in |  |
+|  | `color` | The column to color by. Numbers are shown as shades. For other values, the three most frequent ones get a color and the rest are grouped |  |
+|  | `shades` | The base color for numeric shades, or for everything when no color column is set. One of `BLUE`, `ORANGE`, `GREEN`, `PINK`, `VIOLET`, `RED` | `BLUE` |
+|  | `title` | The title of the chart |  |
+|  | `tooltip` | The text shown on hover, in Markdown. Use `{name}` for a column, as in `**{name}**: {bikes} bikes`, or `{place.x}` for a nested field. By default, it lists the columns that are drawn |  |
+|  | `tooltipImages` | Shows the images of `tooltip`, as in `![{name}]({photo})`, instead of links to them. `BLOCK` puts each one on a line of its own, and `LEFT` puts it on the left, with the text around it. Their addresses must be in `https`. The browser of whoever points at the chart loads them from there |  |
+| `chart.map-density` | `value` | A numeric column: each hexagon then shows its average, instead of how many rows there are |  |
+|  | `latitude` | The column with the latitude, in degrees. By default, the one named `lat` or `latitude` |  |
+|  | `longitude` | The column with the longitude, in degrees. By default, the one named `lon`, `lng`, `long` or `longitude` |  |
+|  | `scale` | How the shades follow the numbers. `LOG` is for a few very large values, next to which all the others would look the same. One of `LINEAR`, `LOG` | `LINEAR` |
+|  | `shades` | The base color of the shades. One of `BLUE`, `ORANGE`, `GREEN`, `PINK`, `VIOLET`, `RED` | `BLUE` |
+|  | `title` | The title of the chart |  |
+| `chart.map-areas` | `borders` | The areas to show. One of `COUNTRIES`, `FRENCH_DEPARTMENTS` | `COUNTRIES` |
+|  | `area` | The column that tells which area a row is about. For countries: a code of two or three letters, or the English name. For French departments: the number, such as `35` or `2A`, or the name. By default, the column with the most of them |  |
+|  | `color` | The column to color by. By default, the first numeric column. Numbers are shown as shades. For other values, the three most frequent ones get a color and the rest are grouped |  |
+|  | `scale` | How the shades follow the numbers. `LOG` is for a few very large values, next to which all the others would look the same. One of `LINEAR`, `LOG` | `LINEAR` |
+|  | `shades` | The base color of the shades. One of `BLUE`, `ORANGE`, `GREEN`, `PINK`, `VIOLET`, `RED` | `BLUE` |
+|  | `title` | The title of the chart |  |
+|  | `tooltip` | The text shown on hover, in Markdown. Use `{name}` for a column, as in `**{name}**: {bikes} bikes`, or `{place.x}` for a nested field. By default, it lists the columns that are drawn |  |
+|  | `tooltipImages` | Shows the images of `tooltip`, as in `![{name}]({photo})`, instead of links to them. `BLOCK` puts each one on a line of its own, and `LEFT` puts it on the left, with the text around it. Their addresses must be in `https`. The browser of whoever points at the chart loads them from there |  |
+| `chart.map-links` | `fromLatitude` | The column with the latitude of the place where each link starts. By default, one named `from_lat` or similar |  |
+|  | `fromLongitude` | The column with the longitude of the place where each link starts. By default, one named `from_lon` or similar |  |
+|  | `toLatitude` | The column with the latitude of the place where each link ends. By default, one named `to_lat` or similar |  |
+|  | `toLongitude` | The column with the longitude of the place where each link ends. By default, one named `to_lon` or similar |  |
+|  | `size` | The column with the number that the width of the lines stands for. Rows without a number above 0 are left out. By default, the first numeric column that isn't a location. Without any, all lines are the same |  |
+|  | `color` | The column to color by. Numbers are shown as shades. For other values, the three most frequent ones get a color and the rest are grouped |  |
+|  | `shades` | The base color for numeric shades, or for everything when no color column is set. One of `BLUE`, `ORANGE`, `GREEN`, `PINK`, `VIOLET`, `RED` | `BLUE` |
+|  | `title` | The title of the chart |  |
+|  | `tooltip` | The text shown on hover, in Markdown. Use `{name}` for a column, as in `**{name}**: {bikes} bikes`, or `{place.x}` for a nested field. By default, it lists the columns that are drawn |  |
+|  | `tooltipImages` | Shows the images of `tooltip`, as in `![{name}]({photo})`, instead of links to them. `BLOCK` puts each one on a line of its own, and `LEFT` puts it on the left, with the text around it. Their addresses must be in `https`. The browser of whoever points at the chart loads them from there |  |
+| `chart.map-path` | `latitude` | The column with the latitude, in degrees. By default, the one named `lat` or `latitude` |  |
+|  | `longitude` | The column with the longitude, in degrees. By default, the one named `lon`, `lng`, `long` or `longitude` |  |
+|  | `color` | Draws a line for each value of this column, such as the bus that a row is about. The three with the most rows get a color and the rest are grouped. By default, all rows are one line |  |
+|  | `shades` | The color of a single-color chart. One of `BLUE`, `ORANGE`, `GREEN`, `PINK`, `VIOLET`, `RED` | `BLUE` |
+|  | `title` | The title of the chart |  |
+|  | `tooltip` | The text shown on hover, in Markdown. Use `{name}` for a column, as in `**{name}**: {bikes} bikes`, or `{place.x}` for a nested field. By default, it lists the columns that are drawn |  |
+|  | `tooltipImages` | Shows the images of `tooltip`, as in `![{name}]({photo})`, instead of links to them. `BLOCK` puts each one on a line of its own, and `LEFT` puts it on the left, with the text around it. Their addresses must be in `https`. The browser of whoever points at the chart loads them from there |  |
 | `chart.network` | `from` | The column with what each link starts from. By default, the one named `from` or `source` |  |
 |  | `to` | The column with what each link leads to. By default, the one named `to` or `target` |  |
 |  | `fromName` | The column with the name to show for `from`, when that one has ids. By default, the one named after it, such as `from_name` |  |
@@ -681,3 +731,4 @@ Draws charts, maps and networks from a table.
 |  | `shades` | The base color. One of `BLUE`, `ORANGE`, `GREEN`, `PINK`, `VIOLET`, `RED` | `BLUE` |
 |  | `title` | The title of the chart |  |
 |  | `tooltip` | The text shown on hover, in Markdown. Use `{name}` for a column, as in `**{name}**: {bikes} bikes`, or `{place.x}` for a nested field. By default, it lists the columns that are drawn |  |
+|  | `tooltipImages` | Shows the images of `tooltip`, as in `![{name}]({photo})`, instead of links to them. `BLOCK` puts each one on a line of its own, and `LEFT` puts it on the left, with the text around it. Their addresses must be in `https`. The browser of whoever points at the chart loads them from there |  |

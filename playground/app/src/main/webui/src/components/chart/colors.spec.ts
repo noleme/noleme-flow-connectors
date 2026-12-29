@@ -17,6 +17,15 @@ it('has shades for a number', () => {
   expect(coloringOf(points([{ n: 5 }], 'n'), false).of({ n: 5 })).toBe(shades[0])
 })
 
+it('follows the logarithm of a number, where 0 is as pale as the lowest one', () => {
+  const { of, key } = coloringOf({ ...points([{ n: 0 }, { n: 1 }, { n: 10 }, { n: 100 }], 'n'), scale: 'LOG' }, false)
+  expect([of({ n: 0 }), of({ n: 1 }), of({ n: 100 })]).toEqual([shades[0], shades[0], shades.at(-1)])
+  expect(shades.indexOf(of({ n: 10 }))).toBe(Math.round((shades.length - 1) / 2))
+  expect(key).toMatchObject({ from: 1, to: 100, isLog: true })
+  /* There is nothing to follow */
+  expect(coloringOf({ ...points([{ n: 0 }], 'n'), scale: 'LOG' }, false).key).toMatchObject({ from: 0, to: 0 })
+})
+
 it('has the shades that are asked for, and as many in each', () => {
   for (const isDark of [false, true]) {
     const { series, shades } = paletteOf(isDark)
