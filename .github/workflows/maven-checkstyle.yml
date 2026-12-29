@@ -30,10 +30,12 @@ jobs:
           reviewdog_version: v0.21.3
       - name: Checkstyle with Maven
         run: mvn clean checkstyle:check
+      - name: Checkstyle of the playground
+        run: mvn checkstyle:check --file playground/pom.xml --projects app
       - name: Run reviewdog
         env:
           REVIEWDOG_GITHUB_API_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          for report in */target/checkstyle-result.xml; do
+          for report in */target/checkstyle-result.xml playground/app/target/checkstyle-result.xml; do
             reviewdog -f=checkstyle -name="checkstyle ${report%%/*}" -reporter=github-pr-review < "$report"
           done
