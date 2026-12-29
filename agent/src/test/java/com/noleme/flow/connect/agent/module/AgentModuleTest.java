@@ -110,7 +110,7 @@ class AgentModuleTest
             new Anthropic("a-model", key, true, Optional.of(List.of("example.org")), Optional.empty(), second, 1),
             new OpenAi("a-model", key, Optional.of(URI.create("https://proxy.example.org/v1")), second, 1),
             new Compatible("a-model", URI.create("http://localhost:11434/v1"), Optional.empty(), second, 1),
-            new ClaudeCode(Optional.empty(), second)
+            new ClaudeCode(Optional.empty(), true, second)
         ))
             try (var agent = open(provider)) {
                 assertThrows(IllegalArgumentException.class, () -> FlowAgent.ask(agent, AgentTask.of("Sum it up").withServers("wiki")).transform("a value"));

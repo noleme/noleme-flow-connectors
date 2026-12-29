@@ -4,6 +4,9 @@ import com.noleme.flow.connect.agent.AgentField;
 import com.noleme.flow.connect.agent.AgentField.Type;
 import com.noleme.flow.connect.agent.AgentProperties;
 import com.noleme.flow.connect.agent.AgentProperties.Effort;
+import com.noleme.flow.connect.agent.model.AgentEvent.Call;
+import com.noleme.flow.connect.agent.model.AgentEvent.Called;
+import com.noleme.flow.connect.agent.model.AgentEvent.Text;
 import com.noleme.flow.connect.agent.tool.AgentTool;
 import com.noleme.flow.connect.support.FakeWeb;
 import org.junit.jupiter.api.AfterEach;
@@ -14,6 +17,7 @@ import tools.jackson.databind.json.JsonMapper;
 
 import java.io.IOException;
 import java.time.Duration;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -22,8 +26,10 @@ import java.util.concurrent.ConcurrentLinkedQueue;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.stream.Stream;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTimeoutPreemptively;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -43,6 +49,8 @@ abstract class ModelTest
     protected abstract String says(String text);
     protected abstract String calls(String tool, String input);
     protected abstract String stopsAt(Stop stop);
+    /** The same answer, as it comes when it's asked for in parts. */
+    protected abstract String inParts(JsonNode answer);
     /** What the model was told by the tool that it called. */
     protected abstract String toldByTool(JsonNode request);
 
@@ -53,8 +61,11 @@ abstract class ModelTest
     {
         this.web = new FakeWeb();
         this.web.put(this.path(), exchange -> {
-            exchange.getResponseHeaders().add("Content-Type", "application/json");
             var answer = this.answers.poll();
+            var isInParts = answer != null && this.asked(this.web.requests().size() - 1).path("stream").asBoolean(false);
+            exchange.getResponseHeaders().add("Content-Type", isInParts ? "text/event-stream" : "application/json");
+            if (isInParts)
+                answer = this.inParts(JSON.readTree(answer));
             FakeWeb.page(answer == null ? 401 : 200, answer == null ? "{\"type\":\"error\",\"error\":{\"type\":\"authentication_error\",\"message\":\"wrong key\"}}" : answer).handle(exchange);
         });
         this.model = this.open(Duration.ofSeconds(10));
@@ -82,7 +93,42 @@ abstract class ModelTest
         this.answers.add(this.calls("stock", "{}"));
         this.answers.add(this.says("I can't tell"));
         assertEquals("I can't tell", this.model.answer(asking(AgentProperties.DEFAULT, broken)));
-        assertEquals("This failed: no such shop", this.toldByTool(this.asked(3)));
+        assertEquals("Error: no such shop", this.toldByTool(this.asked(3)));
+    }
+
+    @Test
+    void remembersAConversation() throws Exception
+    {
+        var left = AgentTool.of("stock", "How many are left", List.of(AgentField.of("product", Type.TEXT, "Its name")), asked -> {
+            if (!asked.get("product").equals("mug"))
+                throw new IOException("no such product");
+            return "12";
+        });
+        this.answers.addAll(List.of(this.calls("stock", "{\"product\":\"mug\"}"), this.calls("stock", "{\"product\":\"mag\"}"), this.says("12 are left")));
+        var conversation = this.model.begin();
+        var told = new ArrayList<AgentEvent>();
+        assertEquals("12 are left", conversation.answer(asking(AgentProperties.DEFAULT, left), told::add));
+        assertEquals(List.of(
+            new Call("t-1", "stock", Map.of("product", "mug")),
+            new Called("t-1", false),
+            new Call("t-1", "stock", Map.of("product", "mag")),
+            new Called("t-1", true),
+            new Text("12 are"),
+            new Text(" left")
+        ), told);
+
+        /* What has no answer isn't a part of it */
+        this.answers.add(this.stopsAt(Stop.REFUSAL));
+        assertEquals("The model declined to answer: not this", assertThrows(IOException.class, () -> conversation.answer(asking(AgentProperties.DEFAULT, left), told::add)).getMessage());
+        this.answers.add(this.says("As I said"));
+        assertEquals("As I said", conversation.answer(asking(AgentProperties.DEFAULT, left), told::add));
+        assertEquals(this.asked(3).path("messages"), this.asked(4).path("messages"));
+        assertTrue(this.asked(4).path("messages").toString().contains("12 are left"));
+
+        /* Another one knows nothing of it */
+        this.answers.add(this.says("Hello"));
+        this.model.begin().answer(asking(AgentProperties.DEFAULT), told::add);
+        assertFalse(this.asked(5).path("messages").toString().contains("12 are left"));
     }
 
     @Test
@@ -91,13 +137,13 @@ abstract class ModelTest
         this.answers.add(this.stopsAt(Stop.REFUSAL));
         assertEquals("The model declined to answer: not this", this.failure(AgentProperties.DEFAULT));
         this.answers.add(this.stopsAt(Stop.LENGTH));
-        assertEquals("The answer has more than 100 tokens. Raise longest_answer, or ask for less", this.failure(new AgentProperties(Optional.empty(), 100, 1)));
+        assertEquals("The answer has more than 100 tokens. Raise this limit, or ask for less", this.failure(new AgentProperties(Optional.empty(), 100, 1)));
 
         var runs = new AtomicInteger();
         var tool = new AgentTool("again", "Goes on", Map.of("type", "object"), _ -> "" + runs.incrementAndGet());
         this.answers.addAll(List.of(this.calls("again", "{}"), this.calls("again", "{}"), this.says("Done")));
         var error = assertThrows(IOException.class, () -> this.model.answer(asking(new AgentProperties(Optional.empty(), 100, 2), tool)));
-        assertEquals("The agent still has no answer after 2 turns. Raise turns, or ask for less", error.getMessage());
+        assertEquals("The agent still has no answer after 2 turns. Raise this limit, or ask for less", error.getMessage());
         assertEquals(5 - 1, this.web.requests().size());
         assertTrue(runs.get() <= 2);
 
@@ -177,6 +223,13 @@ abstract class ModelTest
     protected static AgentQuestion askingFor(AgentField... fields)
     {
         return new AgentQuestion(Optional.empty(), "Read it", List.of(), List.of(), Optional.of(AgentField.schemaOf(List.of(fields))), AgentProperties.DEFAULT);
+    }
+
+    /** In two, after a word if there are some. */
+    protected static List<String> pieces(String text)
+    {
+        int middle = Math.max(text.lastIndexOf(' '), text.length() / 2);
+        return Stream.of(text.substring(0, middle), text.substring(middle)).filter(piece -> !piece.isEmpty()).toList();
     }
 
     protected static void sleep(Duration time)

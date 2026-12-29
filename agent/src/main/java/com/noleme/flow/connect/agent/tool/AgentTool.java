@@ -6,6 +6,7 @@ import org.slf4j.LoggerFactory;
 import tools.jackson.core.type.TypeReference;
 import tools.jackson.databind.json.JsonMapper;
 
+import java.io.IOException;
 import java.util.List;
 import java.util.Map;
 import java.util.regex.Pattern;
@@ -47,9 +48,11 @@ public record AgentTool(String name, String description, Map<String, Object> sch
     }
 
     /**
-     * Calls it with an input in JSON. When it fails, the model is told why, and can do something else.
+     * Calls it with an input in JSON.
+     *
+     * @throws IOException if it fails, with the reason: the model is told, and can do something else
      */
-    public String run(String input) throws InterruptedException
+    public String run(String input) throws IOException, InterruptedException
     {
         try {
             return this.call.call(input.isBlank() ? Map.of() : JSON.readValue(input, INPUT));
@@ -61,7 +64,7 @@ public record AgentTool(String name, String description, Map<String, Object> sch
             if (Thread.interrupted())
                 throw new InterruptedException("stopped while " + this.name + " was running");
             logger.warn("The tool {} failed, and the model is told why", this.name, e);
-            return "This failed: " + e.getMessage();
+            throw new IOException(e.getMessage(), e);
         }
     }
 }

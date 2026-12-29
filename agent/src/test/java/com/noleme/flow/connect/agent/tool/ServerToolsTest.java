@@ -47,7 +47,7 @@ class ServerToolsTest
             assertEquals("Finds tickets", search.description());
             assertEquals("{\"type\":\"object\",\"properties\":{\"text\":{\"type\":\"string\"}},\"required\":[\"text\"]}", JSON.writeValueAsString(search.schema()));
             assertEquals("2 tickets\nabout mugs", search.run("{\"text\":\"mugs\"}"));
-            assertEquals("This failed: not allowed", tools.getFirst().run(""));
+            assertEquals("not allowed", assertThrows(IOException.class, () -> tools.getFirst().run("")).getMessage());
         }
         assertTrue(this.web.requests().stream().filter(request -> request.method().equals("POST")).allMatch(request -> request.headers().get("Authorization").equals(List.of("Bearer t0ken"))));
     }
@@ -75,14 +75,14 @@ class ServerToolsTest
     @Test
     void refusesWhatCannotWork()
     {
-        assertThrows(IllegalArgumentException.class, () -> new AgentServer("a:b", URI.create("https://example.org"), Optional.empty(), Optional.empty(), Duration.ofSeconds(1)));
-        assertThrows(IllegalArgumentException.class, () -> new AgentServer("a", URI.create("example.org"), Optional.empty(), Optional.empty(), Duration.ofSeconds(1)));
+        assertThrows(IllegalArgumentException.class, () -> new AgentServer("a:b", URI.create("https://example.org"), Map.of(), Optional.empty(), Duration.ofSeconds(1)));
+        assertThrows(IllegalArgumentException.class, () -> new AgentServer("a", URI.create("example.org"), Map.of(), Optional.empty(), Duration.ofSeconds(1)));
         assertThrows(IllegalArgumentException.class, () -> new AgentTool("a b", "", Map.of(), _ -> ""));
         assertFalse(this.server(Optional.empty()).toString().contains("t0ken"));
     }
 
     private AgentServer server(Optional<List<String>> tools)
     {
-        return new AgentServer("tickets", this.web.uri("/mcp?shop=1"), Optional.of("t0ken"), tools, Duration.ofSeconds(5));
+        return new AgentServer("tickets", this.web.uri("/mcp?shop=1"), Map.of("Authorization", "Bearer t0ken"), tools, Duration.ofSeconds(5));
     }
 }

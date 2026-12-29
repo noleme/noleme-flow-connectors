@@ -2,12 +2,18 @@ package com.noleme.flow.connect.agent.model;
 
 import com.anthropic.client.AnthropicClient;
 import com.anthropic.core.JsonValue;
+import com.anthropic.core.http.StreamResponse;
 import com.anthropic.errors.AnthropicIoException;
+import com.anthropic.helpers.BetaMessageAccumulator;
 import com.anthropic.helpers.BetaRunnableTool;
+import com.anthropic.helpers.BetaToolRunner;
 import com.anthropic.models.beta.AnthropicBeta;
+import com.anthropic.models.beta.messages.BetaCacheControlEphemeral;
 import com.anthropic.models.beta.messages.BetaJsonOutputFormat;
 import com.anthropic.models.beta.messages.BetaMessage;
+import com.anthropic.models.beta.messages.BetaMessageParam;
 import com.anthropic.models.beta.messages.BetaOutputConfig;
+import com.anthropic.models.beta.messages.BetaRawMessageStreamEvent;
 import com.anthropic.models.beta.messages.BetaStopReason;
 import com.anthropic.models.beta.messages.BetaTool;
 import com.anthropic.models.beta.messages.BetaToolResultBlockParam;
@@ -15,16 +21,24 @@ import com.anthropic.models.beta.messages.BetaWebFetchTool20260318;
 import com.anthropic.models.beta.messages.BetaWebSearchTool20260318;
 import com.anthropic.models.beta.messages.MessageCreateParams;
 import com.anthropic.models.beta.messages.ToolRunnerCreateParams;
+import com.fasterxml.jackson.core.type.TypeReference;
 import com.noleme.flow.connect.agent.AgentProperties;
+import com.noleme.flow.connect.agent.model.AgentEvent.Call;
+import com.noleme.flow.connect.agent.model.AgentEvent.Called;
+import com.noleme.flow.connect.agent.model.AgentEvent.Text;
 import com.noleme.flow.connect.agent.tool.AgentTool;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import java.io.IOException;
+import java.io.UncheckedIOException;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Optional;
+import java.util.function.Consumer;
+import java.util.stream.Stream;
 
 /**
  * A Claude model, 4.6 or newer, at Anthropic.
@@ -35,6 +49,7 @@ public final class AnthropicModel implements AgentModel
     private final String model;
     private final Optional<List<String>> web;
 
+    private static final TypeReference<Map<String, Object>> INPUT = new TypeReference<>() {};
     private static final Logger logger = LoggerFactory.getLogger(AnthropicModel.class);
 
     /**
@@ -68,33 +83,16 @@ public final class AnthropicModel implements AgentModel
     @Override
     public String answer(AgentQuestion question) throws IOException
     {
-        var runner = this.client.beta().messages().toolRunner(ToolRunnerCreateParams.builder()
-            .initialMessageParams(this.requestOf(question))
-            .maxIterations(question.properties().turns())
-            /* On a thread, the API can skip the fallback */
-            .thread(false)
-            .build());
-        var turns = new ArrayList<BetaMessage>();
-        try {
-            runner.forEach(turns::add);
-        }
-        catch (AnthropicIoException e) {
-            throw new IOException("Anthropic's API can't be reached, or takes too long to answer: " + Optional.ofNullable(e.getCause()).map(Throwable::getMessage).orElse(e.getMessage()), e);
-        }
-        var last = turns.getLast();
-        logger.info("{} answered in {} turn(s): {} tokens read, {} written",
-            last.model().asString(),
-            turns.size(),
-            turns.stream().map(BetaMessage::usage).mapToLong(usage -> usage.inputTokens() + usage.cacheReadInputTokens().orElse(0L) + usage.cacheCreationInputTokens().orElse(0L)).sum(),
-            turns.stream().mapToLong(turn -> turn.usage().outputTokens()).sum()
-        );
-        this.requireAnswer(last, question.properties());
-        var texts = textsOf(last);
-        /* The JSON is the last one: what comes before was cut */
-        return question.schema().isEmpty() ? String.join("", texts) : texts.isEmpty() ? "" : texts.getLast();
+        return new Conversation(false).answer(question, _ -> {});
     }
 
-    private MessageCreateParams requestOf(AgentQuestion question) throws IOException
+    @Override
+    public AgentConversation begin()
+    {
+        return new Conversation(true);
+    }
+
+    private MessageCreateParams requestOf(AgentQuestion question, List<BetaMessageParam> said) throws IOException
     {
         var output = BetaOutputConfig.builder();
         question.properties().effort().ifPresent(effort -> output.effort(BetaOutputConfig.Effort.of(effort.name().toLowerCase(Locale.ROOT))));
@@ -107,6 +105,7 @@ public final class AnthropicModel implements AgentModel
             .model(this.model)
             .maxTokens(question.properties().longestAnswer())
             .outputConfig(output.build())
+            .messages(said)
             .addUserMessage(question.message())
             /* Another model answers what the safeguards of this one decline */
             .fallbacksDefault()
@@ -123,7 +122,11 @@ public final class AnthropicModel implements AgentModel
             }
             request.addTool(search.build()).addTool(fetch.build());
         });
-        question.allTools().forEach(tool -> request.addTool(runnable(tool)));
+        var tools = question.allTools();
+        tools.forEach(tool -> request.addTool(runnable(tool)));
+        /* Each turn has all of those before it */
+        if (!tools.isEmpty())
+            request.cacheControl(BetaCacheControlEphemeral.builder().build());
         return request.build();
     }
 
@@ -148,6 +151,46 @@ public final class AnthropicModel implements AgentModel
             Thread.currentThread().interrupt();
             return "This was stopped";
         }
+        catch (IOException e) {
+            /* The runner tells the model */
+            throw new UncheckedIOException(e.getMessage(), e);
+        }
+    }
+
+    /** @return the whole turn, once all of it is told */
+    private static BetaMessage follow(StreamResponse<BetaRawMessageStreamEvent> turn, Consumer<AgentEvent> listener)
+    {
+        var whole = BetaMessageAccumulator.create();
+        try (turn) {
+            turn.stream()
+                .peek(whole::accumulate)
+                .flatMap(event -> event.contentBlockDelta().stream())
+                .flatMap(event -> event.delta().text().stream())
+                .forEach(part -> listener.accept(new Text(part.text())));
+        }
+        var message = whole.message();
+        message.content().forEach(part -> {
+            part.toolUse().ifPresent(call -> listener.accept(new Call(call.id(), call.name(), inputOf(call._input()))));
+            /* The API calls these itself, and has what they returned already */
+            part.serverToolUse().ifPresent(call -> {
+                listener.accept(new Call(call.id(), call.name().asString(), inputOf(call._input())));
+                listener.accept(new Called(call.id(), false));
+            });
+        });
+        return message;
+    }
+
+    private static Map<String, Object> inputOf(JsonValue input)
+    {
+        return Optional.ofNullable(input.convert(INPUT)).orElse(Map.of());
+    }
+
+    private static void tellCalled(BetaMessageParam results, Consumer<AgentEvent> listener)
+    {
+        results.content().flatMap(content -> content.contentBlockParams()).stream()
+            .flatMap(List::stream)
+            .flatMap(part -> part.toolResult().stream())
+            .forEach(result -> listener.accept(new Called(result.toolUseId(), result.isError().orElse(false))));
     }
 
     private void requireAnswer(BetaMessage message, AgentProperties properties) throws IOException
@@ -181,5 +224,62 @@ public final class AnthropicModel implements AgentModel
     public void close()
     {
         this.client.close();
+    }
+
+    private final class Conversation implements AgentConversation
+    {
+        /* When no one follows the answer, it comes at once: the API is asked again if it fails in the middle */
+        private final boolean isFollowed;
+        /** With the calls, and what they returned. */
+        private List<BetaMessageParam> said = List.of();
+
+        private Conversation(boolean isFollowed)
+        {
+            this.isFollowed = isFollowed;
+        }
+
+        @Override
+        public String answer(AgentQuestion question, Consumer<AgentEvent> listener) throws IOException
+        {
+            var runner = AnthropicModel.this.client.beta().messages().toolRunner(ToolRunnerCreateParams.builder()
+                .initialMessageParams(AnthropicModel.this.requestOf(question, this.said))
+                .maxIterations(question.properties().turns())
+                /* On a thread, the API can skip the fallback */
+                .thread(false)
+                .build());
+            var turns = this.turnsOf(runner, listener);
+            var last = turns.getLast();
+            logger.info("{} answered in {} turn(s): {} tokens read, {} written",
+                last.model().asString(),
+                turns.size(),
+                turns.stream().map(BetaMessage::usage).mapToLong(usage -> usage.inputTokens() + usage.cacheReadInputTokens().orElse(0L) + usage.cacheCreationInputTokens().orElse(0L)).sum(),
+                turns.stream().mapToLong(turn -> turn.usage().outputTokens()).sum()
+            );
+            AnthropicModel.this.requireAnswer(last, question.properties());
+            this.said = Stream.concat(runner.params().messages().stream(), Stream.of(last.toParam())).toList();
+            var texts = textsOf(last);
+            /* The JSON is the last one: what comes before was cut */
+            return question.schema().isEmpty() ? String.join("", texts) : texts.isEmpty() ? "" : texts.getLast();
+        }
+
+        private List<BetaMessage> turnsOf(BetaToolRunner runner, Consumer<AgentEvent> listener) throws IOException
+        {
+            var turns = new ArrayList<BetaMessage>();
+            try {
+                if (!this.isFollowed)
+                    runner.forEach(turns::add);
+                else
+                    for (var turn : runner.streaming())
+                    {
+                        /* The calls of the former turn are over when the next one starts */
+                        runner.lastToolResponse().ifPresent(results -> tellCalled(results, listener));
+                        turns.add(follow(turn, listener));
+                    }
+                return turns;
+            }
+            catch (AnthropicIoException e) {
+                throw new IOException("Anthropic's API can't be reached, or takes too long to answer: " + Optional.ofNullable(e.getCause()).map(Throwable::getMessage).orElse(e.getMessage()), e);
+            }
+        }
     }
 }

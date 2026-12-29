@@ -7,6 +7,7 @@ import com.noleme.flow.connect.agent.AgentProperties;
 import com.noleme.flow.connect.agent.AgentProperties.Effort;
 import org.junit.jupiter.api.Test;
 import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.node.ObjectNode;
 
 import java.time.Duration;
 import java.util.List;
@@ -96,6 +97,34 @@ class AnthropicModelTest extends ModelTest
             case LENGTH -> message("max_tokens", text("It is"));
             case REFUSAL -> message("refusal").replace("\"stop_sequence\":null", "\"stop_details\":{\"type\":\"refusal\",\"category\":\"cyber\",\"explanation\":\"not this\"},\"stop_sequence\":null");
         };
+    }
+
+    @Override
+    protected String inParts(JsonNode answer)
+    {
+        var start = ((ObjectNode) answer.deepCopy()).putNull("stop_reason");
+        start.putArray("content");
+        var events = new StringBuilder(event("message_start", Map.of("message", start)));
+        int index = 0;
+        for (var part : answer.path("content"))
+        {
+            var text = part.path("text").asString("");
+            var isText = part.path("type").asString().equals("text");
+            events.append(event("content_block_start", Map.of("index", index, "content_block", isText ? text("") : part)));
+            for (var piece : isText ? pieces(text) : List.<String>of())
+                events.append(event("content_block_delta", Map.of("index", index, "delta", Map.of("type", "text_delta", "text", piece))));
+            events.append(event("content_block_stop", Map.of("index", index++)));
+        }
+        var end = JSON.createObjectNode().put("stop_reason", answer.path("stop_reason").asString()).putNull("stop_sequence");
+        if (answer.has("stop_details"))
+            end.set("stop_details", answer.get("stop_details"));
+        return events + event("message_delta", Map.of("delta", end, "usage", Map.of("output_tokens", 2))) + event("message_stop", Map.of());
+    }
+
+    private static String event(String type, Map<String, Object> more)
+    {
+        var event = (ObjectNode) JSON.valueToTree(more);
+        return "event: " + type + "\ndata: " + event.put("type", type) + "\n\n";
     }
 
     @Override

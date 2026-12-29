@@ -32,7 +32,7 @@ public final class ServerTools implements AutoCloseable
     {
         var address = server.address();
         var headers = HttpRequest.newBuilder();
-        server.token().ifPresent(token -> headers.header("Authorization", "Bearer " + token));
+        server.headers().forEach(headers::header);
         this.server = server;
         this.client = McpClient
             .sync(HttpClientStreamableHttpTransport.builder(address.resolve("/").toString())
