@@ -6,11 +6,12 @@ import com.noleme.flow.actor.transformer.Transformer;
 import com.noleme.flow.compiler.RunException;
 import com.noleme.flow.connect.commons.generator.IterableGenerator;
 import com.noleme.flow.connect.commons.slice.Contents;
-import com.noleme.flow.connect.commons.slice.OpenFiles;
-import com.noleme.flow.connect.commons.slice.SaveFiles;
+import com.noleme.flow.connect.commons.slice.FilesOpenAll;
+import com.noleme.flow.connect.commons.slice.FilesSaveAll;
 import com.noleme.flow.connect.s3.FlowS3;
 import com.noleme.flow.connect.s3.S3Entry;
 import com.noleme.flow.connect.s3.S3Location;
+import com.noleme.flow.connect.s3.step.S3CopyObject;
 import com.noleme.flow.connect.support.FakeS3;
 import com.noleme.flow.connect.support.FakeS3.Fault;
 import com.noleme.flow.connect.support.FakeS3.Request;
@@ -83,7 +84,7 @@ class S3SlicesTest
             Files.createDirectories(from.resolve(name).getParent());
             Files.write(from.resolve(name), name.equals("empty") ? new byte[0] : name.equals("large") ? new byte[17_000_000] : name.getBytes());
         }
-        var uploaded = Flow.from(() -> from).pipe(new OpenFiles("**", 4)).pipe(new SaveObjects(this.s3, S3Location.of("s3://backup/2026/"))).accumulate().collect();
+        var uploaded = Flow.from(() -> from).pipe(new FilesOpenAll("**", 4)).pipe(new S3SaveObjects(this.s3, S3Location.of("s3://backup/2026/"))).accumulate().collect();
         assertEquals(names, new TreeSet<>(runner.run(uploaded).get(uploaded).stream().map(at -> at.key().substring(5)).toList()));
         assertEquals(new TreeSet<>(names.stream().map("2026/"::concat).toList()), this.fake.bucket("backup").keySet());
         assertEquals(1, this.fake.requests(request -> request.query().containsKey("uploads")).size());
@@ -91,7 +92,7 @@ class S3SlicesTest
         /* What some tools create for a directory */
         this.fake.bucket("backup").put("2026/many/", new byte[0]);
         var to = this.dir.resolve("to");
-        var saved = Flow.from(() -> S3Location.of("s3://backup/2026/")).pipe(new OpenObjects(this.s3, 4)).pipe(new SaveFiles(to)).accumulate(Collection::size).collect();
+        var saved = Flow.from(() -> S3Location.of("s3://backup/2026/")).pipe(new S3OpenObjects(this.s3, 4)).pipe(new FilesSaveAll(to)).accumulate(Collection::size).collect();
         assertEquals(names.size(), runner.run(saved).get(saved));
         for (var name : names)
             assertArrayEquals(Files.readAllBytes(from.resolve(name)), Files.readAllBytes(to.resolve(name)), name);
@@ -111,7 +112,7 @@ class S3SlicesTest
         );
         for (var prefix : expected.keySet())
         {
-            var names = Flow.from(() -> S3Location.of(prefix)).pipe(new OpenObjects(this.s3, 2)).name().accumulate().collect();
+            var names = Flow.from(() -> S3Location.of(prefix)).pipe(new S3OpenObjects(this.s3, 2)).name().accumulate().collect();
             assertEquals(expected.get(prefix), List.copyOf(runner.run(names).get(names)));
         }
     }
@@ -122,7 +123,7 @@ class S3SlicesTest
         IntStream.range(0, 20).forEach(i -> this.fake.bucket("x").put("" + (10 + i), new byte[1]));
         int expected = runner == Runner.SERIAL ? 1 : 2;
         var open = new Overlap(expected);
-        runner.run(Flow.from(() -> S3Location.of("s3://x")).pipe(new OpenObjects(this.s3, 2)).content().sink(_ -> {
+        runner.run(Flow.from(() -> S3Location.of("s3://x")).pipe(new S3OpenObjects(this.s3, 2)).content().sink(_ -> {
             try (var _ = open.enter()) {
                 Thread.sleep(5);
             }
@@ -133,21 +134,21 @@ class S3SlicesTest
     @ParameterizedTest @EnumSource
     void toAWholeBucket(Runner runner) throws Exception
     {
-        runner.run(new Contents(Flow.from(() -> "a/b"), Flow.open(() -> (InputStream) new ByteArrayInputStream(new byte[1]))).pipe(new SaveObjects(this.s3, S3Location.of("s3://x"))));
+        runner.run(new Contents(Flow.from(() -> "a/b"), Flow.open(() -> (InputStream) new ByteArrayInputStream(new byte[1]))).pipe(new S3SaveObjects(this.s3, S3Location.of("s3://x"))));
         assertEquals(Set.of("a/b"), this.fake.bucket("x").keySet());
     }
 
     @Test
     void aPrefixWithoutItsSlash()
     {
-        assertThrows(IllegalArgumentException.class, () -> new SaveObjects(this.s3, S3Location.of("s3://x/2026")));
+        assertThrows(IllegalArgumentException.class, () -> new S3SaveObjects(this.s3, S3Location.of("s3://x/2026")));
     }
 
     @ParameterizedTest @EnumSource
     void anObjectThatIsCut(Runner runner) throws Exception
     {
         IntStream.range(0, 20).forEach(i -> this.fake.bucket("x").put("" + (10 + i), new byte[100_000]));
-        var saved = Flow.from(() -> S3Location.of("s3://x")).pipe(new OpenObjects(this.s3, 4)).pipe(new SaveFiles(this.dir));
+        var saved = Flow.from(() -> S3Location.of("s3://x")).pipe(new S3OpenObjects(this.s3, 4)).pipe(new FilesSaveAll(this.dir));
         this.fake.fail(Fault.CUT, request -> request.key().equals("15"));
         var failure = assertThrows(RunException.class, () -> runner.run(saved));
         assertTrue(failure.getMessage().contains("(in save files#1"), failure.getMessage());
@@ -245,8 +246,8 @@ class S3SlicesTest
     {
         this.fake.bucket("x").put("new/a", "a".getBytes());
         var incoming = Flow.from(() -> S3Location.of("s3://x/new/")).stream(FlowS3.list(this.s3)).pipe(S3Entry::location);
-        var saved = new Contents(incoming.pipe(S3Location::key), incoming.open(FlowS3.read(this.s3))).pipe(new SaveFiles(this.dir));
-        var archived = incoming.waitFor(saved).pipe(new MoveObjects(this.s3, from -> new S3Location("archive", from.key())));
+        var saved = new Contents(incoming.pipe(S3Location::key), incoming.open(FlowS3.read(this.s3))).pipe(new FilesSaveAll(this.dir));
+        var archived = incoming.waitFor(saved).pipe(new S3MoveObjects(this.s3, from -> new S3Location("archive", from.key())));
 
         this.fake.fail(Fault.CUT, _ -> true);
         assertThrows(RunException.class, () -> runner.run(archived));
@@ -259,18 +260,43 @@ class S3SlicesTest
         assertEquals(Set.of(), this.fake.bucket("x").keySet());
     }
 
+    /* What a file can say, without a function */
+    @ParameterizedTest @EnumSource
+    void copiesGoUnderAPrefix(Runner runner) throws Exception
+    {
+        this.fake.bucket("x").putAll(Map.of("new/a", "a".getBytes(), "new/b", "b".getBytes(), "kept/new/a", "a".getBytes()));
+        var objects = Flow.from(() -> S3Location.of("s3://x/new/")).pipe(new S3ListObjects(this.s3, 2));
+
+        var missing = objects.pipe(new S3MissingCopies(this.s3, "x", "kept/"));
+        var copied = missing.source().join(missing.target(), new S3CopyObject(this.s3)).accumulate().collect();
+        assertEquals(List.of(S3Location.of("s3://x/kept/new/b")), List.copyOf(runner.run(copied).get(copied)));
+
+        runner.run(objects.pipe(new S3MoveObjects(this.s3, "x", "old/")));
+        assertEquals(Set.of("kept/new/a", "kept/new/b", "old/new/a", "old/new/b"), this.fake.bucket("x").keySet());
+    }
+
+    @ParameterizedTest @EnumSource
+    void itemsOfAnyTypeMakeLines(Runner runner) throws Exception
+    {
+        var items = Flow.<Object>stream(() -> new IterableGenerator<>(List.of("a", "b".getBytes(), Map.of("c", 1))));
+        runner.run(new S3WriteItemsToObject(this.s3, true).apply(new S3WriteItemsToObject.Lines(items, Flow.from(() -> S3Location.of("s3://x/all")))));
+        try (var written = new GZIPInputStream(new ByteArrayInputStream(this.fake.bucket("x").get("all")))) {
+            assertEquals("a\nb\n{\"c\":1}\n", new String(written.readAllBytes()));
+        }
+    }
+
     private FlowOut<S3Location> moved(Transformer<S3Location, S3Location> target)
     {
         return Flow.from(() -> S3Location.of("s3://x/new/"))
             .stream(FlowS3.list(this.s3)).setMaxParallelism(4)
             .pipe(S3Entry::location)
-            .pipe(new MoveObjects(this.s3, target))
+            .pipe(new S3MoveObjects(this.s3, target))
         ;
     }
 
     private FlowOut<S3Location> lines(FlowOut<byte[]> lines, Transformer<OutputStream, OutputStream> through)
     {
-        return lines.pipe(new WriteLinesToObject(this.s3, this.dir, Flow.from(() -> S3Location.of("s3://x/all")), through));
+        return lines.pipe(new S3WriteLinesToObject(this.s3, this.dir, Flow.from(() -> S3Location.of("s3://x/all")), through));
     }
 
     private Set<String> names() throws IOException

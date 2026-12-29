@@ -32,6 +32,14 @@
             <version>1.28.0</version>
         </dependency>
 
+        <!-- Its module, for who describes flows in files: the others don't get it -->
+        <dependency>
+            <groupId>com.noleme</groupId>
+            <artifactId>noleme-flow-connect-module</artifactId>
+            <version>${project.version}</version>
+            <optional>true</optional>
+        </dependency>
+
         <dependency>
             <groupId>com.noleme</groupId>
             <artifactId>noleme-flow-connect-test-support</artifactId>

@@ -1,0 +1,3 @@
+com.noleme.flow.connect.commons.module.CommonsModule
+com.noleme.flow.connect.commons.module.FilesModule
+com.noleme.flow.connect.commons.module.HttpModule

@@ -4,15 +4,15 @@ import com.noleme.flow.Flow;
 import com.noleme.flow.compiler.RunException;
 import com.noleme.flow.connect.commons.FlowGzip;
 import com.noleme.flow.connect.commons.generator.IterableGenerator;
+import com.noleme.flow.connect.commons.slice.CommonsSkipDone;
 import com.noleme.flow.connect.commons.slice.Contents;
-import com.noleme.flow.connect.commons.slice.OpenFiles;
-import com.noleme.flow.connect.commons.slice.SaveFiles;
-import com.noleme.flow.connect.commons.slice.SkipDone;
-import com.noleme.flow.connect.commons.slice.WriteLines;
+import com.noleme.flow.connect.commons.slice.FilesOpenAll;
+import com.noleme.flow.connect.commons.slice.FilesSaveAll;
+import com.noleme.flow.connect.commons.slice.FilesWriteLines;
 import com.noleme.flow.connect.s3.S3Location;
-import com.noleme.flow.connect.s3.slice.MoveObjects;
-import com.noleme.flow.connect.s3.slice.OpenObjects;
-import com.noleme.flow.connect.s3.slice.SaveObjects;
+import com.noleme.flow.connect.s3.slice.S3MoveObjects;
+import com.noleme.flow.connect.s3.slice.S3OpenObjects;
+import com.noleme.flow.connect.s3.slice.S3SaveObjects;
 import com.noleme.flow.connect.support.Broker;
 import com.noleme.flow.connect.support.FakeS3;
 import com.noleme.flow.connect.support.FakeWeb;
@@ -31,7 +31,6 @@ import software.amazon.awssdk.auth.credentials.AwsBasicCredentials;
 import software.amazon.awssdk.auth.credentials.StaticCredentialsProvider;
 import software.amazon.awssdk.services.s3.S3Client;
 
-import javax.sql.DataSource;
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
@@ -47,11 +46,12 @@ import java.util.Set;
 import java.util.TreeSet;
 import java.util.concurrent.ConcurrentLinkedQueue;
 import java.util.concurrent.atomic.AtomicInteger;
+import javax.sql.DataSource;
 
-import static com.noleme.flow.connect.samples.Orders.connect;
 import static com.noleme.flow.connect.samples.Orders.A;
 import static com.noleme.flow.connect.samples.Orders.B;
 import static com.noleme.flow.connect.samples.Orders.C;
+import static com.noleme.flow.connect.samples.Orders.connect;
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -111,17 +111,17 @@ class SliceSamplesTest
             this.fake.bucket("x").put(key, key.getBytes());
         for (var expected : Map.of("s3://x", Set.of("2026/1/a", "2026/12/b", "2027/c"), "s3://x/2026/", Set.of("1/a", "12/b"), "s3://x/2026/1", Set.of("1/a", "12/b"), "s3://x/2026/12/", Set.of("b")).entrySet())
         {
-            var names = Flow.from(() -> S3Location.of(expected.getKey())).pipe(new OpenObjects(this.s3, 2)).name().accumulate().collect();
+            var names = Flow.from(() -> S3Location.of(expected.getKey())).pipe(new S3OpenObjects(this.s3, 2)).name().accumulate().collect();
             assertEquals(expected.getValue(), Set.copyOf(runner.run(names).get(names)));
         }
-        assertThrows(IllegalArgumentException.class, () -> new SaveObjects(this.s3, S3Location.of("s3://x/2026")));
+        assertThrows(IllegalArgumentException.class, () -> new S3SaveObjects(this.s3, S3Location.of("s3://x/2026")));
     }
 
     @ParameterizedTest @EnumSource
     void aNameThatLeadsOut(Runner runner) throws Exception
     {
         var in = Files.createDirectory(this.dir.resolve("in"));
-        var out = new Contents(Flow.from(() -> "../out.txt"), Flow.open(() -> (InputStream) new ByteArrayInputStream(new byte[1]))).pipe(new SaveFiles(in));
+        var out = new Contents(Flow.from(() -> "../out.txt"), Flow.open(() -> (InputStream) new ByteArrayInputStream(new byte[1]))).pipe(new FilesSaveAll(in));
         assertThrows(RunException.class, () -> runner.run(out));
         assertEquals(Set.of("in"), this.names(this.dir));
     }
@@ -132,7 +132,7 @@ class SliceSamplesTest
         for (int i = 0; i < 10; i++)
             Files.writeString(this.dir.resolve("" + i), "x");
         var opened = new ConcurrentLinkedQueue<InputStream>();
-        runner.run(Flow.from(() -> this.dir).pipe(new OpenFiles("*", 4)).content().sink(opened::add));
+        runner.run(Flow.from(() -> this.dir).pipe(new FilesOpenAll("*", 4)).content().sink(opened::add));
         assertEquals(10, opened.size());
         for (var file : opened)
             assertThrows(IOException.class, file::read);
@@ -142,7 +142,7 @@ class SliceSamplesTest
     void underAPrefix(Runner runner) throws Exception
     {
         Files.writeString(this.dir.resolve("a"), "x");
-        runner.run(Flow.from(() -> this.dir).pipe(new OpenFiles("*", 4)).pipe(new SaveObjects(this.s3, S3Location.of("s3://x/2026/12/"))));
+        runner.run(Flow.from(() -> this.dir).pipe(new FilesOpenAll("*", 4)).pipe(new S3SaveObjects(this.s3, S3Location.of("s3://x/2026/12/"))));
         assertEquals(Set.of("2026/12/a"), this.fake.bucket("x").keySet());
     }
 
@@ -152,7 +152,7 @@ class SliceSamplesTest
     {
         this.fake.bucket("x").put("a", "a".getBytes());
         var left = Flow.from(() -> S3Location.of("s3://x/a"))
-            .pipe(new MoveObjects(this.s3, _ -> S3Location.of("s3://x/b")))
+            .pipe(new S3MoveObjects(this.s3, _ -> S3Location.of("s3://x/b")))
             .pipe(to -> to.key() + " of " + this.fake.bucket("x").keySet())
             .collect()
         ;
@@ -211,7 +211,7 @@ class SliceSamplesTest
     @ParameterizedTest @EnumSource
     void noLines(Runner runner) throws Exception
     {
-        var file = Flow.stream(() -> new IterableGenerator<>(List.<byte[]>of())).pipe(new WriteLines(Flow.from(() -> this.dir.resolve("none")))).collect();
+        var file = Flow.stream(() -> new IterableGenerator<>(List.<byte[]>of())).pipe(new FilesWriteLines(Flow.from(() -> this.dir.resolve("none")))).collect();
         assertEquals(0, Files.size(runner.run(file).get(file)));
     }
 
@@ -258,7 +258,7 @@ class SliceSamplesTest
     void skipDoneOnFiles(Runner runner) throws Exception
     {
         Files.createFile(this.dir.resolve("a.done"));
-        var todo = Flow.stream(() -> new IterableGenerator<>(List.of("a", "b"))).pipe(new SkipDone<String, Path>(name -> this.dir.resolve(name + ".done"), Files::exists));
+        var todo = Flow.stream(() -> new IterableGenerator<>(List.of("a", "b"))).pipe(new CommonsSkipDone<String, Path>(name -> this.dir.resolve(name + ".done"), Files::exists));
         var left = todo.source().join(todo.target(), (name, target) -> name + " to " + target.getFileName()).accumulate().collect();
         assertEquals(List.of("b to b.done"), List.copyOf(runner.run(left).get(left)));
     }
@@ -278,11 +278,11 @@ class SliceSamplesTest
     void moveFails(Runner runner)
     {
         this.fake.bucket("x").put("a", "a".getBytes());
-        assertThrows(RunException.class, () -> runner.run(Flow.from(() -> S3Location.of("s3://x/a")).pipe(new MoveObjects(this.s3, from -> from))));
+        assertThrows(RunException.class, () -> runner.run(Flow.from(() -> S3Location.of("s3://x/a")).pipe(new S3MoveObjects(this.s3, from -> from))));
         assertEquals("a", this.fake.text("x", "a"));
 
         this.fake.fail(FakeS3.Fault.REFUSED, request -> request.method().equals("PUT"));
-        assertThrows(RunException.class, () -> runner.run(Flow.from(() -> S3Location.of("s3://x/a")).pipe(new MoveObjects(this.s3, _ -> S3Location.of("s3://x/b")))));
+        assertThrows(RunException.class, () -> runner.run(Flow.from(() -> S3Location.of("s3://x/a")).pipe(new S3MoveObjects(this.s3, _ -> S3Location.of("s3://x/b")))));
         assertEquals("a", this.fake.text("x", "a"));
     }
 
@@ -352,7 +352,7 @@ class SliceSamplesTest
                 return 'x';
             }
         };
-        var file = new Contents(Flow.from(() -> "a"), Flow.open(() -> (InputStream) dropped)).pipe(new SaveFiles(this.dir));
+        var file = new Contents(Flow.from(() -> "a"), Flow.open(() -> (InputStream) dropped)).pipe(new FilesSaveAll(this.dir));
         assertThrows(RunException.class, () -> runner.run(file));
         assertEquals(Set.of(), this.names(this.dir));
     }

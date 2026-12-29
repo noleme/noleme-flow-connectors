@@ -40,6 +40,13 @@ class DflibSamplesTest
     }
 
     @ParameterizedTest @EnumSource
+    void largest(Runner runner) throws Exception
+    {
+        var table = DflibSamples.largest(this.write("orders.csv", CSV + "4,eve,5000\n"));
+        assertEquals("customer,total\neve,5000\nada,3500\n", csv(runner.run(table).get(table)));
+    }
+
+    @ParameterizedTest @EnumSource
     void cleaned(Runner runner) throws Exception
     {
         var table = DflibSamples.cleaned(this.write("orders.csv", "id,customer,amount\n1, Ada ,1500\n1,Ada,1500\n2,,200\n3,BOB,\n"));

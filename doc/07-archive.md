@@ -62,7 +62,7 @@ A few things to know about what comes out of an archive:
 * links are left out of a tar, with a warning in the log ; in a zip nothing tells them apart, and they come out as files that contain a path
 * names are given as they are, without the `./` that some tools put in front of them
 
-> 🚨 A name can very well be `../../etc/passwd`. When writing to a disk, use `FlowFile.within(directory)` or the `SaveFiles` slice, both refuse it.
+> 🚨 A name can very well be `../../etc/passwd`. When writing to a disk, use `FlowFile.within(directory)` or the `FilesSaveAll` slice, both refuse it.
 
 There is no support for creating archives, nor for 7z.
 
@@ -70,7 +70,8 @@ There is no support for creating archives, nor for 7z.
 
 | slice | from → to | |
 |---|---|---|
-| `OpenArchive(files, maxParallelism)` | `InputStream → Contents` | the files of an archive, ready for the slices that write or read them |
+| `ArchiveOpenFiles(files, maxParallelism)` | `InputStream → Contents` | the files of an archive, ready for the slices that write or read them |
+| `ArchiveUnzip(maxSize, atOnce)`, `ArchiveUntar(maxSize, atOnce)` | `InputStream → Contents` | the same for one format, as [flow files](13-flow-files.md) have them |
 
 ```java
 static Node unpack(Path archive, S3Client s3)
@@ -78,8 +79,8 @@ static Node unpack(Path archive, S3Client s3)
     return Flow.from(() -> archive)
         .open(Files::newInputStream)
         .open(FlowGzip.decompress())
-        .pipe(new OpenArchive(FlowArchive.untar(100 * 1024 * 1024), 4))
-        .pipe(new SaveObjects(s3, S3Location.of("s3://unpacked")))
+        .pipe(new ArchiveOpenFiles(FlowArchive.untar(100 * 1024 * 1024), 4))
+        .pipe(new S3SaveObjects(s3, S3Location.of("s3://unpacked")))
     ;
 }
 ```

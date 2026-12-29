@@ -117,8 +117,8 @@ Each connector has a `slice` package with a few of these, as [slices](https://gi
 static Recipient<Collection<Path>> download(S3Client s3, Path directory)
 {
     return Flow.from(() -> S3Location.of("s3://backup"))
-        .pipe(new OpenObjects(s3, 4))
-        .pipe(new SaveFiles(directory))
+        .pipe(new S3OpenObjects(s3, 4))
+        .pipe(new FilesSaveAll(directory))
         .accumulate()
         .collect()
     ;
@@ -127,12 +127,55 @@ static Recipient<Collection<Path>> download(S3Client s3, Path directory)
 
 They are only made of public steps, and short: if one doesn't quite fit, copy its `define` method in your own code and change it.
 
+### Steps by Name
+
+The steps of [flow files](13-flow-files.md) are classes too, in the `step` and `slice` packages of each connector. Their name starts with the one of their module, and their constructor takes the settings that a file has:
+
+```java
+static Recipient<DataFrame> largest(Path orders)
+{
+    return Flow.from(() -> orders)
+        .open(Files::newInputStream)
+        .pipe(new DflibReadCsv(Optional.of(List.of(new DflibColumn("amount", DflibColumn.Type.INTEGER))), ','))
+        .pipe(new DflibFilterRows("long(amount) >= 1000")) // where, in a file
+        .pipe(new DflibGroupRows(List.of("customer"), "customer, sum(long(amount)) as total")) // aggregate
+        .pipe(new DflibSortRows("long(total) desc"))
+        .collect()
+    ;
+}
+```
+
+They are made of the functions above, and both go in the same flow: a step by name for what a few words can say, a function for the rest.
+A slice that takes a function has a second constructor that only takes settings, as in `new S3MoveObjects(s3, "archive", "2026/")`.
+
+Those of `files`, `http`, `jdbc`, `kafka` and `s3` also take what a connection opens. A record has its settings, with the names of the secrets rather than their values:
+
+```java
+static Collection<Map<String, Object>> largestOrders(SecretResolver secrets) throws Exception
+{
+    var shop = new JdbcDatabase(
+        "jdbc:postgresql://localhost:5432/shop", // url
+        Optional.of("reader"), // user
+        Optional.of(new Secret("SHOP_PASSWORD")), // password
+        10, // maxConnections
+        Duration.ofSeconds(30), // timeout
+        Optional.empty() // initialSql
+    );
+    try (var database = shop.open(secrets)) {
+        var rows = Flow.from(new JdbcQueryRows(database, "select * from orders order by amount desc limit 10")).accumulate().collect();
+        return Flow.createPipeline(rows).run().get(rows);
+    }
+}
+```
+
+These records (`FilesFolder`, `HttpApi`, `JdbcDatabase`, `KafkaCluster` and `S3Store`), and the steps that take items of any type, such as `CommonsParseJson` or `JdbcWriteItems`, need `noleme-flow-connect-module` as a dependency. It has the steps of `flow` too, such as `FlowReadField` or `FlowEnrichItem`.
+
 ### Contents
 
 `Contents` is what lets slices combine: a record of two nodes, a name and an open content.
 
-* `OpenFiles`, `OpenObjects` and `OpenArchive` give one
-* `SaveFiles`, `SaveObjects`, `OneTable` and `OneDataFrame` take one
+* `FilesOpenAll`, `FilesOpenFolder`, `S3OpenObjects`, `ArchiveOpenFiles`, `ArchiveUnzip` and `ArchiveUntar` give one
+* `FilesSaveAll`, `S3SaveObjects`, `TablesawOneTable` and `DflibOneDataFrame` take one
 
 Any of the first goes with any of the second.
 Here is a directory going into a bucket:
@@ -141,8 +184,8 @@ Here is a directory going into a bucket:
 static Recipient<Collection<S3Location>> upload(Path directory, S3Client s3)
 {
     return Flow.from(() -> directory)
-        .pipe(new OpenFiles("**", 4))
-        .pipe(new SaveObjects(s3, S3Location.of("s3://backup")))
+        .pipe(new FilesOpenAll("**", 4))
+        .pipe(new S3SaveObjects(s3, S3Location.of("s3://backup")))
         .accumulate()
         .collect()
     ;
@@ -161,7 +204,7 @@ static Recipient<Collection<Path>> downloads(HttpClient client, List<URI> uris, 
         each.pipe(uri -> uri.getPath().substring(1)),
         each.open(FlowHttp.get(client)).nonFatal(letter -> System.err.println("skipped: " + letter.cause().getMessage()))
     )
-        .pipe(new SaveFiles(directory))
+        .pipe(new FilesSaveAll(directory))
         .accumulate()
         .collect()
     ;

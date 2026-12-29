@@ -330,16 +330,18 @@ static Recipient<Path> chart(Path orders, Path page)
 
 | slice | from → to | |
 |---|---|---|
-| `OneTable(read, nameColumn)` | `Contents → Table` | makes a single table of many contents, with a column for the name of each |
+| `TablesawOneTable(read, nameColumn)` | `Contents → Table` | makes a single table of many contents, with a column for the name of each |
 
-It works with the files of a directory:
+The steps of [flow files](13-flow-files.md) are in the `step` package: `TablesawReadCsv`, `TablesawSummarizeRows`, `TablesawSortRows`, `TablesawStreamRows` and `TablesawWriteCsv`. See [Steps by Name](01-principles.md#steps-by-name).
+
+`TablesawOneTable` works with the files of a directory:
 
 ```java
 static Recipient<Table> directory(Path directory)
 {
     return Flow.from(() -> directory)
-        .pipe(new OpenFiles("*.csv", 4))
-        .pipe(new OneTable(FlowTablesaw.readCsv(Map.of("amount", LONG)), "shop")) // a column tells which file a row comes from
+        .pipe(new FilesOpenAll("*.csv", 4))
+        .pipe(new TablesawOneTable(FlowTablesaw.readCsv(Map.of("amount", LONG)), "shop")) // a column tells which file a row comes from
         .collect()
     ;
 }
@@ -351,15 +353,15 @@ And just as well with the objects of a bucket:
 static Recipient<Table> oneTable(S3Client s3)
 {
     return Flow.from(() -> S3Location.of("s3://sales/2026/"))
-        .pipe(new OpenObjects(s3, 4))
-        .pipe(new OneTable(FlowTablesaw.readCsv(Map.of("amount", LONG)), "shop"))
+        .pipe(new S3OpenObjects(s3, 4))
+        .pipe(new TablesawOneTable(FlowTablesaw.readCsv(Map.of("amount", LONG)), "shop"))
         .collect()
     ;
 }
 ```
 
 All of them need to have the same columns, in any order.
-Tablesaw's own `append` leaves out the ones that the first table doesn't have, `OneTable` fails instead.
+Tablesaw's own `append` leaves out the ones that the first table doesn't have, `TablesawOneTable` fails instead.
 
 ## What Can Go Wrong
 

@@ -1,5 +1,8 @@
 package com.noleme.flow.connect.jdbc;
 
+import com.noleme.flow.connect.module.item.Items;
+import tools.jackson.databind.JsonNode;
+
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -51,5 +54,16 @@ public record NamedSql(String sql, List<String> names)
                 statement.setObject(i + 1, item.get(name));
             }
         };
+    }
+
+    /** The same with the fields of an item of any type, or {@code :value} for one without fields. */
+    public <I> FlowJdbc.Binding<I> binding()
+    {
+        return this.binding(item -> {
+            var values = Items.values(item);
+            /* A database has no class for what is nested */
+            values.replaceAll((_, value) -> value instanceof JsonNode nested ? nested.toString() : value);
+            return values;
+        });
     }
 }

@@ -21,9 +21,6 @@ import java.util.Map;
  */
 public final class FlowJdbc
 {
-    /* How many rows a driver reads ahead */
-    private static final int FETCH_SIZE = 1000;
-
     private FlowJdbc() {}
 
     /**
@@ -42,12 +39,18 @@ public final class FlowJdbc
      */
     public static Transformer<Connection, ResultSet> query(String sql, Parameters parameters)
     {
+        return query(sql, parameters, JdbcProperties.DEFAULT);
+    }
+
+    /** Same as {@link #query(String, Parameters)}, with properties of your own. */
+    public static Transformer<Connection, ResultSet> query(String sql, Parameters parameters, JdbcProperties properties)
+    {
         return connection -> {
             /* Without a transaction, PostgreSQL's driver loads every row at once */
             connection.setAutoCommit(false);
             var statement = connection.prepareStatement(sql);
             try {
-                statement.setFetchSize(FETCH_SIZE);
+                statement.setFetchSize(properties.fetchSize());
                 statement.closeOnCompletion();
                 parameters.set(statement);
                 return statement.executeQuery();

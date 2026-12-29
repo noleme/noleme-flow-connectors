@@ -2,9 +2,14 @@ package com.noleme.flow.connect.samples;
 
 import com.noleme.flow.Flow;
 import com.noleme.flow.connect.commons.FlowFile;
-import com.noleme.flow.connect.commons.slice.OpenFiles;
+import com.noleme.flow.connect.commons.slice.FilesOpenAll;
 import com.noleme.flow.connect.dflib.FlowDataFrame;
-import com.noleme.flow.connect.dflib.slice.OneDataFrame;
+import com.noleme.flow.connect.dflib.slice.DflibOneDataFrame;
+import com.noleme.flow.connect.dflib.step.DflibColumn;
+import com.noleme.flow.connect.dflib.step.DflibFilterRows;
+import com.noleme.flow.connect.dflib.step.DflibGroupRows;
+import com.noleme.flow.connect.dflib.step.DflibReadCsv;
+import com.noleme.flow.connect.dflib.step.DflibSortRows;
 import com.noleme.flow.connect.jdbc.FlowJdbc;
 import com.noleme.flow.io.output.Recipient;
 import com.noleme.flow.node.Node;
@@ -17,6 +22,8 @@ import org.dflib.csv.Csv;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Collection;
+import java.util.List;
+import java.util.Optional;
 import javax.sql.DataSource;
 
 import static org.dflib.Exp.$col;
@@ -54,8 +61,23 @@ final class DflibSamples
     static Recipient<DataFrame> directory(Path directory)
     {
         return Flow.from(() -> directory)
-            .pipe(new OpenFiles("*.csv", 4))
-            .pipe(new OneDataFrame(FlowDataFrame.readCsv(Csv.loader().longCol("amount")), "shop")) // a column tells which file a row comes from
+            .pipe(new FilesOpenAll("*.csv", 4))
+            .pipe(new DflibOneDataFrame(FlowDataFrame.readCsv(Csv.loader().longCol("amount")), "shop")) // a column tells which file a row comes from
+            .collect()
+        ;
+    }
+
+    /**
+     * The customers with large orders, with the steps that a flow file has.
+     */
+    static Recipient<DataFrame> largest(Path orders)
+    {
+        return Flow.from(() -> orders)
+            .open(Files::newInputStream)
+            .pipe(new DflibReadCsv(Optional.of(List.of(new DflibColumn("amount", DflibColumn.Type.INTEGER))), ','))
+            .pipe(new DflibFilterRows("long(amount) >= 1000")) // where, in a file
+            .pipe(new DflibGroupRows(List.of("customer"), "customer, sum(long(amount)) as total")) // aggregate
+            .pipe(new DflibSortRows("long(total) desc"))
             .collect()
         ;
     }

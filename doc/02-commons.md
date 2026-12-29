@@ -33,6 +33,8 @@ It only depends on [Jackson](https://github.com/FasterXML/jackson), the rest is 
 | `FlowHttp.send(client)` | `HttpRequest → InputStream` | for headers, timeouts, or a `POST` |
 | `FlowHttp.within(base)` | `String → URI` | for paths and links that come from outside: `../admin` and `https://elsewhere/` fail |
 
+The steps of [flow files](13-flow-files.md) are in the `step` package: `CommonsOpenText`, `CommonsGunzip`, `CommonsGzip`, `CommonsSplitLines`, `CommonsParseJson`, `CommonsJsonValues`, `CommonsFromJson` and `CommonsToJson`, then `FilesReadFile` and `FilesWriteFile`, which take a `FilesFolder`, and `HttpGet` and `HttpGetEach`, which take what an `HttpApi` opens. See [Steps by Name](01-principles.md#steps-by-name).
+
 There are three generators, in the `generator` package:
 
 * `IterableGenerator` goes through any `Iterable`
@@ -167,7 +169,7 @@ static Recipient<Path> streamToFile(Path orders, Path large)
 }
 ```
 
-> 💡 The [`WriteLines`](#slices) slice does exactly this, the example is mostly there to show how things work.
+> 💡 The [`FilesWriteLines`](#slices) slice does exactly this, the example is mostly there to show how things work.
 
 With `setMaxParallelism`, lines are written in the order in which their items finish. Leave it at 1 if the order matters.
 
@@ -196,7 +198,7 @@ static Node hourly(Path orders, Path directory)
 }
 ```
 
-The [`WriteWindows`](#slices) slice covers this, for files as well as for objects.
+The [`CommonsWriteWindows`](#slices) slice covers this, for files as well as for objects.
 
 ### Large Files
 
@@ -421,13 +423,16 @@ static Recipient<List<String>> webPages(HttpClient client, List<URI> pages)
 
 | slice | from → to | |
 |---|---|---|
-| `OpenFiles(glob, maxParallelism)` | `Path → Contents` | streams the files of a directory, open ; names are relative to it, with `/` on every system |
-| `SaveFiles(directory)` | `Contents → Path` | saves each content as a file, a name that leads out of the directory fails |
-| `WriteLines(target)`, `WriteLines(target, through)` | `byte[] → Path` | writes a whole stream to a single file, an item per line |
-| `SkipDone(target, done)` | `I → Todo<I, O>` | leaves out what a previous run did |
-| `WriteWindows(duration, encode, target, write)` | `T → L` | writes a file or an object per window of time |
+| `FilesOpenAll(glob, maxParallelism)` | `Path → Contents` | streams the files of a directory, open ; names are relative to it, with `/` on every system |
+| `FilesSaveAll(directory)` | `Contents → Path` | saves each content as a file, a name that leads out of the directory fails |
+| `FilesWriteLines(target)`, `FilesWriteLines(target, through)` | `byte[] → Path` | writes a whole stream to a single file, an item per line |
+| `FilesOpenFolder(folder, glob, atOnce)` | `Void → Contents` | the same as `FilesOpenAll`, for a `FilesFolder` |
+| `FilesWriteItems(folder, gzip)` | `Lines → Path` | the same as `FilesWriteLines`, for items of any type: what isn't a text is written as JSON |
+| `HttpFollowPages(api, path, items, next)` | `Void → JsonNode` | the items of an API that answers page after page, in JSON |
+| `CommonsSkipDone(target, done)` | `I → Todo<I, O>` | leaves out what a previous run did |
+| `CommonsWriteWindows(duration, encode, target, write)` | `T → L` | writes a file or an object per window of time |
 
-With `WriteLines`, filtering a large file into another one becomes:
+With `FilesWriteLines`, filtering a large file into another one becomes:
 
 ```java
 static Recipient<Path> filterLargeFile(Path orders, Path large)
@@ -437,7 +442,7 @@ static Recipient<Path> filterLargeFile(Path orders, Path large)
         .stream(FlowJson.values(Order.class)).setMaxParallelism(8)
         .interruptIf(order -> order.amount() < 1_000)
         .pipe(FlowJson.write())
-        .pipe(new WriteLines(Flow.from(() -> large), GZIPOutputStream::new))
+        .pipe(new FilesWriteLines(Flow.from(() -> large), GZIPOutputStream::new))
         .collect()
     ;
 }
@@ -452,7 +457,7 @@ The other ones are covered in the pages of the connectors they are combined with
 | a missing file, a value that isn't JSON, a text in another charset, a URL that answers 404 | the run fails |
 | a full disk, or a run that fails while a file is written | the previous file stays, the temporary one is deleted ; if the JVM is killed, a `.tmp` file stays, which `FlowFile.list` leaves out |
 | the target of a write is a link, or has permissions of its own | it is replaced with a plain file |
-| two contents of a stream have the same name | `SaveFiles` and `SaveObjects` keep the last one that was written |
+| two contents of a stream have the same name | `FilesSaveAll` and `S3SaveObjects` keep the last one that was written |
 | writing an item to a `PendingFile` fails halfway, and `nonFatal` lets the flow go on | `commit()` fails, as the file has a part of that item in it |
 | an HTTP connection drops | the step that reads fails, and the run with it ; the JDK's message doesn't tell which URL it was |
 | an HTTP response stalls | on JDK 25 it waits forever, even with a timeout on the request ; on JDK 27 the timeout covers it ; a [time limit](/doc/12-resilience.md#time-limits) works on both |

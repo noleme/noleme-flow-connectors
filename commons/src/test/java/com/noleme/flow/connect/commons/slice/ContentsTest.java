@@ -46,7 +46,7 @@ class ContentsTest
         write(from, expected);
 
         var to = this.dir.resolve("to");
-        var saved = Flow.from(() -> from).pipe(new OpenFiles("**", 4)).pipe(new SaveFiles(to)).accumulate().collect();
+        var saved = Flow.from(() -> from).pipe(new FilesOpenAll("**", 4)).pipe(new FilesSaveAll(to)).accumulate().collect();
         assertEquals(expected.keySet().stream().map(to::resolve).sorted().toList(), List.copyOf(runner.run(saved).get(saved)));
         assertEquals(expected, read(to));
     }
@@ -60,7 +60,7 @@ class ContentsTest
         {
             for (var expected : Map.of("*.csv", List.of("a.csv"), "**.csv", List.of("a.csv", "b/c.csv")).entrySet())
             {
-                var names = Flow.from(() -> directory).pipe(new OpenFiles(expected.getKey(), 1)).name().accumulate().collect();
+                var names = Flow.from(() -> directory).pipe(new FilesOpenAll(expected.getKey(), 1)).name().accumulate().collect();
                 assertEquals(expected.getValue(), List.copyOf(runner.run(names).get(names)));
             }
         }
@@ -73,7 +73,7 @@ class ContentsTest
         var files = new ConcurrentLinkedQueue<InputStream>();
         var most = new AtomicInteger();
         var fails = new AtomicBoolean(true);
-        var seen = Flow.from(() -> this.dir).pipe(new OpenFiles("*", 3)).content().sink(in -> {
+        var seen = Flow.from(() -> this.dir).pipe(new FilesOpenAll("*", 3)).content().sink(in -> {
             files.add(in);
             /* So that the others have the time to open theirs */
             Thread.sleep(5);
@@ -96,7 +96,7 @@ class ContentsTest
     @ParameterizedTest @EnumSource
     void aMissingDirectory(Runner runner)
     {
-        var missing = Flow.from(() -> this.dir.resolve("none")).pipe(new OpenFiles("*", 1)).name();
+        var missing = Flow.from(() -> this.dir.resolve("none")).pipe(new FilesOpenAll("*", 1)).name();
         var failure = assertThrows(RunException.class, () -> runner.run(missing));
         assertTrue(failure.getMessage().contains("(in open files#1"), failure.getMessage());
     }
@@ -107,7 +107,7 @@ class ContentsTest
         var in = Files.createDirectory(this.dir.resolve("in"));
         for (var name : List.of("../out", "/out", "a/", ""))
         {
-            var out = new Contents(Flow.from(() -> name), Flow.open(this::content)).pipe(new SaveFiles(in));
+            var out = new Contents(Flow.from(() -> name), Flow.open(this::content)).pipe(new FilesSaveAll(in));
             var failure = assertThrows(RunException.class, () -> runner.run(out));
             assertTrue(failure.getMessage().contains("(in save files#1"), failure.getMessage());
             assertEquals(Set.of(), read(this.dir).keySet());
@@ -126,7 +126,7 @@ class ContentsTest
             ? new SequenceInputStream(new ByteArrayInputStream(new byte[10]), new Broken(100_000))
             : this.content()
         )))
-            .pipe(new SaveFiles(this.dir))
+            .pipe(new FilesSaveAll(this.dir))
         ;
         assertThrows(RunException.class, () -> runner.run(saved));
         assertEquals("previous", read(this.dir).get("b"));

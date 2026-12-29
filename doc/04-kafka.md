@@ -278,9 +278,13 @@ There are a few constraints:
 
 | slice | from → to | |
 |---|---|---|
-| `ReadTopic(records, parse, watermarks, maxParallelism)` | `KafkaReader → T` | the values of a topic with the time of their record, ready for windows |
+| `KafkaReadTopic(records, parse, watermarks, maxParallelism)` | `KafkaReader → T` | the values of a topic with the time of their record, ready for windows, which end even if the topic is quiet |
+| `KafkaStreamAvailable(kafka, topic)` | `Void → byte[]` | the values that a topic holds when the run starts, read as a `KafkaTopic` tells |
+| `KafkaStreamTopic(kafka, topic)` | `Void → byte[]` | the same, until the run is stopped |
 
-Along with [`WriteWindows`](/doc/02-commons.md#slices), it turns an endless topic into an object per hour:
+The other steps of [flow files](13-flow-files.md) are in the `step` package: `KafkaSendItem` and `KafkaSendItems`. All of them take what a `KafkaCluster` opens. See [Steps by Name](01-principles.md#steps-by-name).
+
+Along with [`CommonsWriteWindows`](/doc/02-commons.md#slices), `KafkaReadTopic` turns an endless topic into an object per hour:
 
 ```java
 static Node topicToBucket(Extractor<KafkaReader> kafka, S3Client s3)
@@ -288,8 +292,8 @@ static Node topicToBucket(Extractor<KafkaReader> kafka, S3Client s3)
     var lateness = Watermarks.bounded(Duration.ofMinutes(1)).idleAfter(Duration.ofMinutes(5));
 
     return Flow.open(kafka)
-        .pipe(new ReadTopic<>(FlowKafka.read("orders"), FlowJson.parseBytes(Order.class), lateness, 16))
-        .pipe(new WriteWindows<>(
+        .pipe(new KafkaReadTopic<>(FlowKafka.read("orders"), FlowJson.parseBytes(Order.class), lateness, 16))
+        .pipe(new CommonsWriteWindows<>(
             Duration.ofHours(1),
             orders -> FlowGzip.compress().transform(FlowJson.write().transform(orders)),
             hour -> new S3Location("orders", hour + ".json.gz"),
@@ -307,7 +311,7 @@ static Node topicToBucket(Extractor<KafkaReader> kafka, S3Client s3)
 | a record can't be decoded | the run fails, and so does the next one, unless the record is [put aside](#records-that-cant-be-read) |
 | a later step fails | the run fails, and the next one reads again what wasn't done |
 | the brokers refuse a record, or don't answer | `send` fails after the client's own retries, 2 minutes by default |
-| a broker goes away while reading | the topics that have a partition on it wait for another broker to take over, for up to a minute, then go on without that partition and log it |
+| a broker goes away while reading | the topics that have a partition on it wait for another broker to take over, for up to a minute (`giveUpAfter`), then go on without that partition and log it |
 | a commit fails because a broker is unavailable for a moment | the next commit makes up for it ; with `connect`, the run fails if it was the last one |
 | the process is killed | records that were done but not committed yet are done twice |
 | a topic has nothing new for a week | nothing bad: brokers forget what a group has committed after a while, a week by default, so the reader commits it again every hour |
