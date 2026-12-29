@@ -258,7 +258,97 @@ weather-map:
 * `name` is the label next to each place. It can combine columns, as here.
 * `pictogram` is a name such as `bike`, `pin` or `home`, or an emoji. `"{sky}"` takes it from a column.
 
-*Pictures: electricity data from [éCO2mix](https://odre.opendatasoft.com/explore/dataset/eco2mix-national-tr/) by RTE, weather from [Open-Meteo](https://open-meteo.com), map © [OpenStreetMap](https://www.openstreetmap.org/copyright) contributors.*
+There is a kind of map for each kind of table:
+
+| Your table has | Step | What it draws |
+|---|---|---|
+| places | `chart.map` | a pin for each, with a name |
+| places and an amount | `chart.map-bubbles` | a circle for each, larger for more |
+| many places | `chart.map-density` | hexagons, shaded by how many places they have |
+| countries or French departments | `chart.map-areas` | each of them, shaded by a number |
+| a start and an end | `chart.map-links` | a line between the two |
+| positions, one after the other | `chart.map-path` | the way between them |
+
+#### Bubbles
+
+```yaml
+largest:
+  type: chart.map-bubbles
+  in: cities
+  config: { title: The largest cities, size: population, name: "{name}" }
+```
+
+![The largest cities of Europe, as circles](images/playground/chart-map-bubbles.webp)
+
+The area of a circle follows the number. Rows without a number above 0 are left out.
+
+#### Density
+
+```yaml
+around:
+  type: chart.map-density
+  in: bikes
+  config: { title: Bikes per station, value: bikes, shades: GREEN }
+```
+
+![The shared bikes of Paris, in hexagons](images/playground/chart-map-density.webp)
+
+Without `value`, the shades show how many rows each hexagon has. All the rows count, however many there are. The hexagons keep their size on the map when you zoom in.
+
+#### Countries and Departments
+
+```yaml
+world:
+  type: chart.map-areas
+  in: countries
+  config: { title: "Life expectancy, in years", color: years, shades: GREEN }
+```
+
+![The countries of the world, shaded by life expectancy](images/playground/chart-map-areas.webp)
+
+* The borders are built in: the table only needs a column with the code or the name of each area. For countries, that's `FR`, `FRA` or `France`, in English. For departments, it's `35` or `Ille-et-Vilaine`.
+* For departments, set `borders: FRENCH_DEPARTMENTS`.
+* Use one row per area. If there are several, group them first with `dflib.query`.
+* An area without a row stays gray. If a name isn't recognized, a note under the map says which one.
+* If a few areas have much larger numbers than the others, such as the population of countries, set `scale: LOG`. Otherwise, most areas look the same. `chart.map-density` has it too.
+
+The borders come from [Natural Earth](https://www.naturalearthdata.com), which draws them by who controls the land. Some of them are disputed.
+
+#### Links
+
+```yaml
+lives:
+  type: chart.map-links
+  in: people
+  config:
+    title: Where they were born, and where they died
+    fromLatitude: birth.latitude
+    fromLongitude: birth.longitude
+    toLatitude: death.latitude
+    toLongitude: death.longitude
+```
+
+![Where writers with a Nobel prize were born and died](images/playground/chart-map-links.webp)
+
+* The columns are found by themselves if they are called `from_lat`, `from_lon`, `to_lat` and `to_lon`, or similar.
+* `size` is a number that makes a line wider, such as the passengers of a flight. By default, it's the first number that isn't a location.
+* Only the first 500 rows are drawn.
+
+#### Paths
+
+```yaml
+storms:
+  type: chart.map-path
+  in: positions
+  config: { title: The storms of the year, color: storm }
+```
+
+![The way of each storm in the Pacific](images/playground/chart-map-path.webp)
+
+* The line follows the order of the rows: sort them by time first. It goes from the ring to the dot.
+* `color` draws one line for each value of a column, such as the name of a storm.
+
+*Pictures: electricity data from [éCO2mix](https://odre.opendatasoft.com/explore/dataset/eco2mix-national-tr/) by RTE, weather from [Open-Meteo](https://open-meteo.com), bikes from [Vélib' Métropole](https://www.velib-metropole.fr/donnees-open-data-gbfs-du-service-velib-metropole), cities, countries and people from [Wikidata](https://www.wikidata.org), storms from [IBTrACS](https://www.ncei.noaa.gov/products/international-best-track-archive) by NOAA, maps © [OpenStreetMap](https://www.openstreetmap.org/copyright) contributors.*
 
 ### Networks
 
@@ -296,11 +386,12 @@ Point at a dot to only see its links. When there are many, zoom in to see all th
 * `apart` draws one small chart per column or per color. Use it when the units differ, since a chart only has one scale.
 * `levels` draws reference lines, as in `levels: [{ at: 6000, name: target }]`.
 * `tooltip` is the text shown on hover, in Markdown, as in `"**{shop}**: {sales} €"`.
+* `tooltipImages` shows the images of the tooltip, as in `"![{name}]({photo})"`. `BLOCK` puts each one on a line of its own, and `LEFT` puts it on the left, with the text around it. Each one is loaded from its own site, by the browser of whoever points at the chart. Their addresses must be in `https`.
 * `shades` sets the base color of a chart that has only one: `BLUE`, `ORANGE`, `GREEN`, `PINK`, `VIOLET` or `RED`.
 
 Rows are drawn in the order of the table, except for dates and numbers, which are sorted. Use `dflib.query` to sort names, or to keep the largest ones.
 
-A chart keeps up to 5,000 rows, and 200 bars. It says so when some are left out.
+A chart keeps up to 5,000 rows, and 200 bars. It says so when some are left out. `chart.distribution` and `chart.map-density` use all the rows.
 
 ## Wikidata
 

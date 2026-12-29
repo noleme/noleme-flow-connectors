@@ -167,6 +167,8 @@ dialog::backdrop { background: rgba(0, 0, 0, 0.45); }
 .chart-key li { display: flex; align-items: center; gap: 6px; }
 .chart-key li i { width: 10px; height: 10px; border-radius: 3px; }
 .chart-key span { color: var(--text-muted); font-variant-numeric: tabular-nums; }
+.chart-key .size-circle { border: 1.5px solid var(--text-muted); border-radius: 50%; margin-right: -8px; }
+.chart-key .size-line { width: 26px; background: var(--text-muted); border-radius: 1px; margin-right: -8px; }
 .chart-key .shades { display: flex; margin: 0 -8px; }
 .chart-key .shades b { width: 14px; height: 10px; }
 .chart-key .shades b:first-child { border-radius: 3px 0 0 3px; }
@@ -182,6 +184,14 @@ dialog::backdrop { background: rgba(0, 0, 0, 0.45); }
 :is(.chart-tip, .chart-popup) strong:first-child { font-size: 15px; }
 :is(.chart-tip, .chart-popup) :is(ul, ol) { padding-left: 18px; }
 :is(.chart-tip, .chart-popup) a { color: var(--yaml-key); }
+/* A tooltip that grows could hide what is pointed at: until they are loaded, images have the most room that they can take */
+:is(.chart-tip, .chart-popup) img { display: block; max-width: 240px; max-height: 160px; }
+:is(.chart-tip, .chart-popup) img.is-awaited { width: 240px; height: 160px; }
+:is(.chart-tip, .chart-popup) img.is-left { float: left; max-width: 130px; margin: 4px 14px 4px 0; }
+:is(.chart-tip, .chart-popup) p:has(.is-left) { clear: left; }
+:is(.chart-tip, .chart-popup) p:has(> .is-left:only-child) + p { margin-top: 0; }
+.chart-popup .leaflet-popup-content { display: flow-root; }
+:is(.chart-tip, .chart-popup) p:empty { display: none; }
 :is(.chart-tip, .chart-popup) dl { margin: 0; display: grid; grid-template-columns: auto 1fr; gap: 6px 16px; }
 :is(.chart-tip, .chart-popup) dd { margin: 0; font-weight: 600; text-align: right; font-variant-numeric: tabular-nums; }
 :is(.chart-tip, .chart-popup) dt { color: var(--text-muted); }
@@ -232,7 +242,10 @@ dialog::backdrop { background: rgba(0, 0, 0, 0.45); }
 
 /* A map of Leaflet, in the colours of the page: its own styles come later, with the first chart. Its images are light: they are turned over in the dark */
 .chart-frame.chart-map { height: 440px; z-index: 0; background: var(--surface2); border: 1px solid var(--border); border-radius: var(--radius); font: inherit; }
+/* Paler under shades, which its own colours would mix with */
+.chart-map.is-pale .leaflet-tile-pane { filter: saturate(0.3) brightness(1.05); }
 [data-theme="dark"] .chart-map .leaflet-tile-pane { filter: invert(1) hue-rotate(180deg) brightness(0.95) contrast(0.85) saturate(0.6); }
+[data-theme="dark"] .chart-map.is-pale .leaflet-tile-pane { filter: invert(1) hue-rotate(180deg) brightness(0.9) contrast(0.8) saturate(0.2); }
 .chart-frame.chart-map .leaflet-bar a { color: var(--text); background: var(--surface); border-color: var(--border); }
 .chart-frame.chart-map .leaflet-bar a.leaflet-disabled { color: var(--text-dim); }
 .chart-frame.chart-map .leaflet-control-attribution { color: var(--text-muted); background: color-mix(in srgb, var(--surface) 85%, transparent); }
@@ -243,6 +256,9 @@ dialog::backdrop { background: rgba(0, 0, 0, 0.45); }
 .chart-frame .chart-popup .leaflet-popup-content { margin: 16px 30px 16px 18px; font: 14px/1.55 var(--sans); }
 .place-pin { position: relative; display: grid; place-items: center; width: var(--place-size); height: var(--place-size); border-radius: 50%; background: var(--place); color: var(--place-ink); box-shadow: 0 0 0 2px var(--surface), var(--shadow); }
 /* An emoji has its own colours: that of the place goes around it */
+.place-pin.is-only-a-name { background: none; box-shadow: none; }
+/* It points to the right. The line ends in the middle of it, which hides that end */
+.map-arrow { display: block; width: 100%; height: 100%; background: var(--place); clip-path: polygon(25% 14%, 80% 50%, 25% 86%); }
 .place-pin.is-emoji { background: var(--surface); box-shadow: inset 0 0 0 3px var(--place), var(--shadow); font-size: 17px; line-height: 1; }
 .place-pin .icon { width: 15px; height: 15px; }
 .place:is(:hover, :focus-visible) { z-index: 1000 !important; }

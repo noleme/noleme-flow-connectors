@@ -82,3 +82,14 @@ steps:
     type: flow.sample
     in: map
     config: { name: map, last: 1 }
+
+  # How many bikes a station has on average around there, to see which parts of the city have run out
+  around:
+    type: chart.map-density
+    in: bikes
+    config: { title: Bikes per station, value: bikes, shades: GREEN }
+
+  look-around:
+    type: flow.sample
+    in: around
+    config: { name: around, last: 1 }

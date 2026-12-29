@@ -109,6 +109,17 @@ record Kinds(SequencedMap<String, Column> columns, boolean hasRows)
         ;
     }
 
+    /** Where things are: the column that a flow names, or the one that is called so. */
+    String latitude(Optional<String> named)
+    {
+        return named.orElseGet(() -> this.first("latitude", this.named("lat|latitude"), Stream.empty()));
+    }
+
+    String longitude(Optional<String> named)
+    {
+        return named.orElseGet(() -> this.first("longitude", this.named("lon|lng|long|longitude"), Stream.empty()));
+    }
+
     IllegalArgumentException missing(String setting)
     {
         return new IllegalArgumentException("no column of the table fits " + setting + ": name one. It has " + this.told());

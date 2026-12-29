@@ -1,0 +1,52 @@
+description: >-
+  Draws a line from where each winner of a Nobel prize was born to where they died, from what Wikidata knows
+
+steps:
+  prize:
+    type: flow.input-choice
+    config: { key: prize, choices: [Q37922, Q38104, Q44585, Q80061, Q35637], default: Q37922, description: "Q37922 is literature, Q38104 physics, Q44585 chemistry, Q80061 medicine and Q35637 peace" }
+
+  # P166 is an award, P19 the place of birth, P20 that of death, and P625 where a place is
+  winners:
+    type: wikidata.find
+    connection: wikidata
+    config:
+      is: [Q5]
+      where:
+        - { property: P166, value: "${prize}" }
+      properties:
+        - { name: born, property: P569 }
+        - { name: from, property: P19 }
+        - { name: birth, property: P19/P625 }
+        - { name: to, property: P20 }
+        - { name: death, property: P20/P625 }
+      sort: born desc
+      first: 300
+
+  table:
+    type: dflib.table
+    in: winners
+
+  # Those who are alive have no place of death: they are left out
+  map:
+    type: chart.map-links
+    in: table
+    config:
+      title: Where they were born, and where they died
+      fromLatitude: birth.latitude
+      fromLongitude: birth.longitude
+      toLatitude: death.latitude
+      toLongitude: death.longitude
+      tooltip: |
+        **{name}**
+        Born in {from}, died in {to}
+
+  drawn:
+    type: flow.collect
+    in: map
+    config: { name: map }
+
+  people:
+    type: flow.collect
+    in: table
+    config: { name: winners }

@@ -31,14 +31,14 @@ steps:
     config: { name: cities }
 
   map:
-    type: chart.map
+    type: chart.map-bubbles
     in: table
     config:
       title: The largest cities
       latitude: place.latitude
       longitude: place.longitude
       name: "{name}"
-      color: population
+      size: population
       tooltip: |
         **{name}**, {country}
         {population} people

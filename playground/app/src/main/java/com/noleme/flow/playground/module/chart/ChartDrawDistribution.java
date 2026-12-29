@@ -39,7 +39,7 @@ public record ChartDrawDistribution(
     {
         var kinds = Kinds.of(table);
         var numbers = this.x.orElseGet(() -> kinds.first("x", kinds.numbers(), this.by.stream()));
-        var about = new About(this.title, Optional.empty(), this.unit);
+        var about = new About(this.title, Optional.empty(), Optional.empty(), this.unit);
         var columns = Columns.of(about, this.by.stream()).numbers(List.of(numbers));
         if (this.by.isEmpty())
         {

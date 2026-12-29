@@ -46,7 +46,7 @@ const shape = computed(() => layout.value === 'LEVELS' && height.value ? Math.ma
 const coloring = computed(() => coloringOf({ ...props.chart, color: props.chart.link }, isDark.value))
 const kinds = computed(() => kindsOf(props.chart, coloring.value))
 const pictured = computed(() => networkOf(props.chart).things.some(thing => thing.image))
-const write = computed(() => tipOf(props.chart.about.tooltip))
+const write = computed(() => tipOf(props.chart.about))
 const drawn = (thing: Thing, r: number) => ({ thing, r, place: at(thing, view.value), name: namePlace(r, names.value.get(thing.id) ?? 'right') })
 const dots = computed(() => network.value.things.map(thing => drawn(thing, dotOf(thing, network.value, view.value))))
 /* In its full size, over the others. The one that the pointer is on stays as it is: the pointer would leave it otherwise */

@@ -49,7 +49,7 @@ docker run -d --name flow-playground -p 127.0.0.1:8190:8190 \
   noleme/flow-playground
 ```
 
-`-e PLAYGROUND_DEMO=true` adds [the samples](../14-playground.md#getting-started), but not the services that most of them use. Without these services, start with *Open data*: `velib-now`, `weather-of-the-towns`, `exchange-rates-by-month`, `largest-cities` and `who-influenced-whom` only need an internet connection.
+`-e PLAYGROUND_DEMO=true` adds [the samples](../14-playground.md#getting-started), but not the services that most of them use. Without these services, start with *Open data*: `velib-now`, `weather-of-the-towns`, `exchange-rates-by-month`, `largest-cities`, `life-expectancy`, `born-and-died`, `storms-of-a-year` and `who-influenced-whom` only need an internet connection.
 
 ### Reaching the Server from a Flow
 

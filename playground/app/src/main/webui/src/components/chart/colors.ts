@@ -1,4 +1,4 @@
-import type { Cells, Places, Points, Row, Shades } from '@/domain/chart'
+import type { Places, Row, Scale, Shades } from '@/domain/chart'
 
 /** The shades of each go as light and as dark as those of blue, which can be told from every theme. */
 interface Palette { series: string[]; others: string; shades: Record<Shades, string[]> }
@@ -40,22 +40,25 @@ export const hueOf = (shades: Shades, isDark: boolean): string => paletteOf(isDa
 /** What the colours stand for: names, or the shades of a number. */
 export type Key =
   | { type: 'names'; names: { name: string; color: string }[] }
-  | { type: 'shades'; column: string; from: number; to: number; shades: string[] }
+  | { type: 'shades'; column: string; from: number; to: number; shades: string[]; isLog?: boolean }
 
 export interface Coloring { of: (row: Row) => string; key: Key | null }
 
 /** Of what has a colour by row. The same names have the same colours whatever their order. */
-export function coloringOf({ rows: { shown: rows }, color: column, shades: hue }: Pick<Points | Places | Cells, 'rows' | 'color' | 'shades'>, isDark: boolean): Coloring {
+export function coloringOf({ rows: { shown: rows }, color: column, shades: hue, scale }: Pick<Places, 'rows' | 'color' | 'shades'> & { scale?: Scale }, isDark: boolean): Coloring {
   const { series, others, shades: { [hue]: shades } } = paletteOf(isDark)
   if (!column)
     return { of: () => hueOf(hue, isDark), key: null }
 
   const values = rows.map(row => row[column]).filter(value => value !== undefined && value !== null)
   if (values.length && values.every(value => typeof value === 'number')) {
-    const from = values.reduce((one, other) => Math.min(one, other))
+    /* A logarithm has no 0: it is as pale as the lowest of the others */
+    const isLog = scale === 'LOG' && values.some(value => value > 0)
+    const from = values.reduce((one, other) => isLog && one <= 0 ? other : isLog && other <= 0 ? one : Math.min(one, other))
     const to = values.reduce((one, other) => Math.max(one, other))
-    const shade = (value: number) => shades[Math.round((value - from) / (to - from || 1) * (shades.length - 1))]!
-    return { of: row => typeof row[column] === 'number' ? shade(row[column]) : others, key: { type: 'shades', column, from, to, shades } }
+    const place = (value: number) => isLog ? Math.log(Math.max(value, from)) : value
+    const shade = (value: number) => shades[Math.round((place(value) - place(from)) / (place(to) - place(from) || 1) * (shades.length - 1))]!
+    return { of: row => typeof row[column] === 'number' ? shade(row[column]) : others, key: { type: 'shades', column, from, to, shades, ...isLog ? { isLog } : {} } }
   }
 
   const counts = new Map<string, number>()

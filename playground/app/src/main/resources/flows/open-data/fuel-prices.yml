@@ -38,10 +38,14 @@ steps:
     type: dflib.table-all
     in: stations
 
+  # A postcode starts with the number of its department, but for the two of Corsica: 200 and 201 are in 2A, 202 and 206 in 2B
   prices:
     type: dflib.select
     in: table
-    config: { columns: "substr(postcode, 0, 2) as department, town, address, castAsDecimal(diesel) as diesel, castAsDecimal(e10) as e10" }
+    config:
+      columns: >-
+        if(substr(postcode, 0, 2) = '20', if(substr(postcode, 0, 3) in ('200', '201'), '2A', '2B'), substr(postcode, 0, 2)) as department,
+        town, address, castAsDecimal(diesel) as diesel, castAsDecimal(e10) as e10
 
   # No station of Corsica sells E10: the lowest of no decimal is empty, and that of no double would be 0
   departments:
@@ -58,6 +62,24 @@ steps:
     type: flow.sample
     in: departments
     config: { name: by department, last: 1 }
+
+  map:
+    type: chart.map-areas
+    in: departments
+    config:
+      title: Median price of diesel, in euros
+      borders: FRENCH_DEPARTMENTS
+      color: diesel
+      shades: ORANGE
+      tooltip: |
+        **Department {department}**
+        Diesel {diesel}, from {cheapest_diesel}
+        {stations} stations
+
+  look-at-map:
+    type: flow.sample
+    in: map
+    config: { name: map, last: 1 }
 
   # Whether a department that is expensive for one is so for the other
   prices-together:

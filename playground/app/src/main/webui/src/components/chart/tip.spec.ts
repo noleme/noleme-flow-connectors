@@ -2,7 +2,7 @@ import { expect, it } from 'vitest'
 import { filled, textOf, tipOf } from '@/components/chart/tip'
 import type { Row } from '@/domain/chart'
 
-const over = (tooltip: string, ...rows: Row[]) => tipOf(tooltip)({ rows, values: [] })
+const over = (tooltip: string, ...rows: Row[]) => tipOf({ tooltip })({ rows, values: [] })
 const html = (tooltip: string, row: Row) => over(tooltip, row).innerHTML.trim()
 
 it('writes the values in what the Markdown makes', () => {
@@ -29,8 +29,29 @@ it('leads to the web only, with a value as a part of the address or the whole of
   expect(link('[site]({scheme}:alert(1))', { scheme: 'javascript' })).toBeNull()
 })
 
+it('shows an image if the flow says so, from an address in https only', () => {
+  const imageIn = (tooltip: string, row: Row) => tipOf({ tooltip, tooltipImages: 'BLOCK' })({ rows: [row], values: [] }).querySelector('img')
+  const image = imageIn('![{name}]({photo})', { name: '"Bastille"', photo: 'https://example.org/a b.jpg?width=250' })!
+  expect([image.alt, image.getAttribute('src'), image.referrerPolicy]).toEqual(['"Bastille"', 'https://example.org/a%20b.jpg?width=250', 'no-referrer'])
+  expect(imageIn('![](https://example.org/{name}.png)', { name: '../a' })!.getAttribute('src')).toBe('https://example.org/..%2Fa.png')
+  for (const photo of ['http://example.org/a.jpg', 'data:image/png;base64,AA', '/logout', undefined])
+    expect(imageIn('![{name}]({photo})', { photo })).toBeNull()
+  expect(imageIn('{name}', { name: '![](https://example.org/seen.png)' })).toBeNull()
+})
+
+it('has the images where the flow says', () => {
+  const classesOf = (tooltipImages: 'BLOCK' | 'LEFT') => tipOf({ tooltip: '![a](https://example.org/a.jpg)', tooltipImages })({ rows: [{}], values: [] }).querySelector('img')!.className
+  expect([classesOf('BLOCK'), classesOf('LEFT')]).toEqual(['is-awaited', 'is-awaited is-left'])
+})
+
+it('leaves out an image that can not be loaded', () => {
+  const tip = tipOf({ tooltip: '![a]({photo})\n\n**{name}**', tooltipImages: 'BLOCK' })({ rows: [{ name: 'Bastille', photo: 'https://example.org/none.jpg' }], values: [] })
+  tip.querySelector('img')!.dispatchEvent(new Event('error'))
+  expect(tip.innerHTML.trim()).toBe('<p></p>\n<p><strong>Bastille</strong></p>')
+})
+
 it('has what is drawn without a text', () => {
-  const tip = tipOf(null)({ rows: [], name: '<b>Bastille</b>', values: [{ value: '<i>3</i>', what: '<img src=x>', color: '#257de0' }] })
+  const tip = tipOf()({ rows: [], name: '<b>Bastille</b>', values: [{ value: '<i>3</i>', what: '<img src=x>', color: '#257de0' }] })
   expect(tip.querySelector('strong')!.textContent).toBe('<b>Bastille</b>')
   expect(tip.querySelector('dl')!.textContent).toBe('<i>3</i><img src=x>')
   expect(tip.querySelectorAll('b, img')).toHaveLength(0)

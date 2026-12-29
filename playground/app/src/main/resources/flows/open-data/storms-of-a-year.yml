@@ -1,0 +1,60 @@
+description: >-
+  Draws the way of each tropical storm of a year over one ocean, from the archive that NOAA updates several times a week
+
+connections:
+  noaa:
+    type: http
+    config: { base: "https://www.ncei.noaa.gov/data/international-best-track-archive-for-climate-stewardship-ibtracs/v04r01/access/csv/" }
+
+steps:
+  year:
+    type: flow.input-number
+    config: { key: year, default: 2026, min: 2023, max: 2027, description: "The archive that this flow reads has the last three years" }
+
+  ocean:
+    type: flow.input-choice
+    config: { key: ocean, choices: [WP, EP, NA, NI, SI, SP], default: WP, description: "WP is the west of the Pacific, EP its east and SP its south, NA the north of the Atlantic, NI the north of the Indian ocean and SI its south" }
+
+  # About 12 MB: a row for each storm and each three hours
+  download:
+    type: http.get
+    connection: noaa
+    config: { path: ibtracs.last3years.list.v04r01.csv }
+
+  archive:
+    type: dflib.read-csv
+    in: download
+
+  # The one under the header has the units
+  positions:
+    type: dflib.query
+    in: archive
+    config:
+      where: "SEASON = '${year}' and BASIN = '${ocean}' and NAME != 'UNNAMED'"
+      columns: "NAME as storm, ISO_TIME as at, LAT as latitude, LON as longitude, USA_WIND as wind"
+      sort: "storm, at"
+
+  map:
+    type: chart.map-path
+    in: positions
+    config:
+      title: The storms of the year
+      color: storm
+      tooltip: |
+        **{storm}** {at}
+        Wind: {wind} knots
+
+  drawn:
+    type: flow.collect
+    in: map
+    config: { name: map }
+
+  counted:
+    type: dflib.query
+    in: positions
+    config: { by: [storm], values: "storm, count() as positions, max(decimal(wind)) as strongest_wind", sort: "strongest_wind desc, storm" }
+
+  storms:
+    type: flow.collect
+    in: counted
+    config: { name: storms }
