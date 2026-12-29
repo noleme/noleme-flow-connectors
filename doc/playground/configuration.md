@@ -34,6 +34,7 @@ Git ignores the last two. `application-dev.yaml.dist` is the template for `appli
 | `playground.endpoints.timeout` | how long a call to a flow can take: `30S` by default |
 | `playground.endpoints.max-concurrent-calls` | how many calls run at the same time. The others are told to try again |
 | `playground.endpoints.idle-timeout` | how long a flow stays ready after its last call, with its connections open: `1H` by default |
+| `playground.endpoints.cache-max-bytes` | how much memory [cached answers](schedules-and-apis.md#caching-the-answers) can take: about 100 MB by default. The least used ones go first |
 | `playground.flows.max-parallelism` | how many values a step can process at the same time, at most |
 | `playground.history.max-items`, `max-bytes` | how much is kept of each value that a run collects: items of a list or rows of a table, and bytes |
 | `playground.history.metrics-retention` | how long metrics and timelines are kept |

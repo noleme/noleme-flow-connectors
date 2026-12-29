@@ -46,6 +46,18 @@ The answer is the result itself, without anything around it. If the playground [
 * **A flow that never ends can't be an API**: one that is always active, or that waits for new records with `kafka.read`.
 * The connections of the flow stay open between calls, for an hour after the last one.
 
+### Caching the Answers
+
+By default, each call runs the flow. If the flow is slow, or if its data doesn't change often, choose *Reuse answers* under *Cache*, and for how long: from 1 second to 1 day. During this time, calls with the same inputs get the same answer, and the flow doesn't run again.
+
+* The answer has the header `Age`: how many seconds ago it was made. `X-Run-Id` is still the run that made it.
+* When several identical calls arrive at the same time, the flow runs once for all of them.
+* Failed runs are never cached. The cache is also emptied when you save the flow or its API.
+* Don't use it for a flow that has to do something at each call, such as writing a row or sending a message.
+* The cache is in the memory of the server, so it starts empty after a restart. If you run several servers, each has its own.
+
+### Status Codes
+
 | Answer | What it means |
 |---|---|
 | 200 | the result |

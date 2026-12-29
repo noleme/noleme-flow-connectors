@@ -11,6 +11,8 @@ export interface WantedEndpoint {
   asked: string[]
   /** As someone types them: for the other inputs, and for a call that leaves one out. */
   inputs: Record<string, string>
+  /** How long an answer is sent again to the calls that give the same inputs, up to a day. Null: each call runs the flow. */
+  cacheSeconds: number | null
   isOn: boolean
 }
 

@@ -39,9 +39,9 @@ public class EndpointStore
     public void set(Endpoint endpoint)
     {
         this.database.update("""
-            insert into endpoints (flow, result, format, asked, inputs, is_on, since) values (?, ?, ?, ?, ?, ?, ?)
-            on conflict (flow) do update set result = excluded.result, format = excluded.format, asked = excluded.asked, inputs = excluded.inputs, is_on = excluded.is_on, since = excluded.since
-            """, endpoint.flow(), endpoint.result(), endpoint.format().name(), Formats.JSON.writeValueAsString(endpoint.asked()), Formats.JSON.writeValueAsString(endpoint.inputs()), endpoint.isOn() ? 1L : 0L, endpoint.since().toEpochMilli());
+            insert into endpoints (flow, result, format, asked, inputs, cache_seconds, is_on, since) values (?, ?, ?, ?, ?, ?, ?, ?)
+            on conflict (flow) do update set result = excluded.result, format = excluded.format, asked = excluded.asked, inputs = excluded.inputs, cache_seconds = excluded.cache_seconds, is_on = excluded.is_on, since = excluded.since
+            """, endpoint.flow(), endpoint.result(), endpoint.format().name(), Formats.JSON.writeValueAsString(endpoint.asked()), Formats.JSON.writeValueAsString(endpoint.inputs()), endpoint.cacheSeconds().orElse(null), endpoint.isOn() ? 1L : 0L, endpoint.since().toEpochMilli());
     }
 
     public void remove(String flow)
@@ -57,6 +57,8 @@ public class EndpointStore
             Format.valueOf(row.getString("format")),
             Formats.JSON.readValue(row.getString("asked"), new TypeReference<>() {}),
             Formats.JSON.readValue(row.getString("inputs"), new TypeReference<>() {}),
+            /* A driver gives an Integer, and the other a Long */
+            Optional.ofNullable((Number) row.getObject("cache_seconds")).map(Number::intValue),
             row.getLong("is_on") == 1,
             Instant.ofEpochMilli(row.getLong("since"))
         );

@@ -168,6 +168,8 @@ playground:
     max-concurrent-calls: 64
     # How long a flow stays ready after its last call, with its connections open
     idle-timeout: 1H
+    # How much memory the answers that flows cache can take. Those that are asked for the least go first
+    cache-max-bytes: 100000000
   # What the page of a flow shows
   page:
     # While a run goes on: how often its log and its progress are refreshed, and its results so far, which can be large

@@ -11,4 +11,5 @@ public interface EndpointProperties
     Duration timeout();
     int maxConcurrentCalls();
     Duration idleTimeout();
+    long cacheMaxBytes();
 }

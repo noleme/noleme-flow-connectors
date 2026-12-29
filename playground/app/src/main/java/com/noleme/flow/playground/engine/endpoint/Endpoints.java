@@ -15,6 +15,7 @@ import com.noleme.flow.playground.engine.activation.outcome.Values;
 import com.noleme.flow.playground.engine.activation.value.ValueStore.Room;
 import com.noleme.flow.playground.engine.endpoint.Endpoint.Format;
 import com.noleme.flow.playground.engine.endpoint.FailedCall.Reason;
+import com.noleme.flow.playground.engine.endpoint.KeptAnswers.Asked;
 import com.noleme.flow.playground.engine.endpoint.ReadyFlows.Ready;
 import com.noleme.flow.playground.engine.flow.Flows;
 import com.noleme.flow.playground.engine.flow.SavedFlow;
@@ -27,6 +28,7 @@ import org.slf4j.LoggerFactory;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.node.ObjectNode;
 
+import java.time.Duration;
 import java.time.Instant;
 import java.time.ZonedDateTime;
 import java.time.temporal.ChronoUnit;
@@ -52,6 +54,7 @@ public class Endpoints
     private final Scheduler scheduler;
     private final EndpointProperties properties;
     private final ReadyFlows ready;
+    private final KeptAnswers answers;
     private final Semaphore places;
 
     /* A call is answered with all of its result, whatever the history of the run keeps of it */
@@ -61,8 +64,15 @@ public class Endpoints
     /**
      * @param run the id of its run
      * @param text empty if the run gave no result, as when a step stopped its value
+     * @param age since it was made, if it was for another call
      */
-    public record Answered(String run, Format format, Optional<String> text) {}
+    public record Answered(String run, Format format, Optional<String> text, Optional<Duration> age)
+    {
+        Answered aged(Duration age)
+        {
+            return new Answered(this.run, this.format, this.text, Optional.of(age));
+        }
+    }
 
     Endpoints(EndpointStore store, ScheduleStore schedules, Flows flows, Scheduler scheduler, EndpointProperties properties)
     {
@@ -72,6 +82,7 @@ public class Endpoints
         this.scheduler = scheduler;
         this.properties = properties;
         this.ready = new ReadyFlows(flows, properties.idleTimeout());
+        this.answers = new KeptAnswers(properties.cacheMaxBytes());
         this.places = new Semaphore(properties.maxConcurrentCalls());
     }
 
@@ -94,7 +105,7 @@ public class Endpoints
      * What it would be, without setting it.
      *
      * @throws Conflict if the flow was never saved: there is no version of it to run
-     * @throws InvalidFlow if it is on, and no call could be answered
+     * @throws InvalidFlow if it is on, and no call could be answered, or if it can't keep its answers for that long
      */
     public Endpoint check(
         SavedFlow flow,
@@ -102,12 +113,15 @@ public class Endpoints
         Format format,
         Set<String> asked,
         Map<String, String> inputs,
+        Optional<Integer> cacheSeconds,
         boolean isOn
     )
     {
         if (flow.version() == 0)
             throw new Conflict("Save this flow first: calls run its last saved version");
-        var endpoint = new Endpoint(flow.id(), result, format, asked, inputs, isOn, Instant.now().truncatedTo(ChronoUnit.MILLIS));
+        if (cacheSeconds.filter(seconds -> seconds < 1 || seconds > Endpoint.MAX_CACHE_SECONDS).isPresent())
+            throw new InvalidFlow(List.of(Problem.ofFlow("an answer can be cached from 1 second to 1 day")));
+        var endpoint = new Endpoint(flow.id(), result, format, asked, inputs, cacheSeconds, isOn, Instant.now().truncatedTo(ChronoUnit.MILLIS));
         var problems = isOn ? this.problems(flow, endpoint) : List.<Problem>of();
         if (!problems.isEmpty())
             throw new InvalidFlow(problems);
@@ -121,10 +135,11 @@ public class Endpoints
         Format format,
         Set<String> asked,
         Map<String, String> inputs,
+        Optional<Integer> cacheSeconds,
         boolean isOn
     )
     {
-        var endpoint = this.check(flow, result, format, asked, inputs, isOn);
+        var endpoint = this.check(flow, result, format, asked, inputs, cacheSeconds, isOn);
         this.store.set(endpoint);
         if (!isOn)
             this.ready.forget(flow.id());
@@ -193,7 +208,7 @@ public class Endpoints
     }
 
     /**
-     * Runs a flow, and waits for its result.
+     * Runs a flow, and waits for its result. If its endpoint keeps its answers, the same call gets the same one for a while, without a run.
      *
      * @param given the inputs of the call, by key. {@code null} is the same as leaving one out
      * @throws Absent if the flow has no endpoint that is on
@@ -206,6 +221,14 @@ public class Endpoints
         var endpoint = this.store.find(flow.id()).filter(Endpoint::isOn).orElseThrow(() -> new Absent("This flow has no enabled API"));
         if (this.schedules.isAlwaysActive(flow.id()))
             throw new Conflict("This flow is always active, so it can't be called");
+        return endpoint.cacheSeconds().isEmpty()
+            ? this.answer(flow, endpoint, given)
+            : this.answers.of(new Asked(endpoint, this.flows.stamp(flow), given), () -> this.answer(flow, endpoint, given))
+        ;
+    }
+
+    private Answered answer(SavedFlow flow, Endpoint endpoint, ObjectNode given)
+    {
         if (!this.places.tryAcquire())
             throw new FailedCall(Reason.BUSY, "Too many calls run at once: try again in a moment", Optional.empty());
         var called = this.run(flow, endpoint, given);
@@ -275,11 +298,11 @@ public class Endpoints
             throw new FailedCall(Reason.FAILED, "The flow failed: its run shows why", run);
         var output = called.output().orElseThrow();
         if (!output.has(endpoint.result()))
-            return new Answered(called.id(), endpoint.format(), Optional.empty());
+            return new Answered(called.id(), endpoint.format(), Optional.empty(), Optional.empty());
         Object value = output.get(endpoint.result());
         if (value instanceof AutoCloseable)
             throw new FailedCall(Reason.FAILED, "The result " + endpoint.result() + " is open, and can't be sent: the flow has to read it first", run);
-        return new Answered(called.id(), endpoint.format(), Optional.of(textOf(Values.json(value, WHOLE), endpoint.format())));
+        return new Answered(called.id(), endpoint.format(), Optional.of(textOf(Values.json(value, WHOLE), endpoint.format())), Optional.empty());
     }
 
     private static String textOf(JsonNode value, Format format)

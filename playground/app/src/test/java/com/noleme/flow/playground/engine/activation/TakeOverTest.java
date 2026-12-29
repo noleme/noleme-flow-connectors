@@ -99,7 +99,7 @@ class TakeOverTest
               slow: { type: flow.slow-down, in: one, config: { each: PT1M } }
               said: { type: flow.collect, in: slow, config: { name: said } }
             """);
-        this.endpoints.set(flow, "said", Format.TEXT, Set.of(), Map.of(), true);
+        this.endpoints.set(flow, "said", Format.TEXT, Set.of(), Map.of(), Optional.empty(), true);
         Callable<FailedCall> call = () -> assertThrows(FailedCall.class, () -> this.endpoints.call(flow, Formats.JSON.createObjectNode()));
         try (var callers = Executors.newVirtualThreadPerTaskExecutor()) {
             var waits = callers.submit(call);
