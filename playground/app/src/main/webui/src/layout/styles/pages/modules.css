@@ -1,0 +1,34 @@
+/* ── The modules, and the steps of one ── */
+/* Whatever a module says of itself, its block is as large as the others */
+.modules { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 340px), 1fr)); grid-auto-rows: 164px; gap: 16px; }
+.module { display: flex; flex-direction: column; gap: 8px; padding: 18px 20px 14px; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); color: var(--text); text-decoration: none; }
+:is(.module, button.type):is(:hover, :focus-visible) { border-color: var(--accent); }
+.module h2 { display: flex; align-items: center; gap: 12px; font: 700 15px var(--mono); }
+.module h2 .icon { width: 26px; height: 26px; stroke-width: 1.6; color: var(--accent); }
+.module p { font-size: 13px; line-height: 1.5; color: var(--text-muted); }
+:is(.module p, .type-words) { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; }
+.module-counts { list-style: none; margin: auto 0 0; padding: 0; display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: 13px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.module-counts li { position: relative; display: inline-flex; align-items: center; gap: 5px; }
+.module-counts .icon { width: 17px; height: 17px; color: var(--kind, var(--text-muted)); }
+.module-connection { margin-left: auto; }
+
+.module-title { display: flex; align-items: center; gap: 12px; font-family: var(--mono); }
+.module-title .icon { width: 28px; height: 28px; stroke-width: 1.6; color: var(--accent); }
+.module-part { display: grid; gap: 12px; }
+.module-part > h2 { display: flex; align-items: center; gap: 8px; font: 700 15px var(--title); }
+.module-part > h2 .icon { width: 19px; height: 19px; color: var(--kind, var(--text-muted)); }
+.module-part > h2 small { font: 400 13px var(--sans); color: var(--text-muted); }
+.module-box { max-width: 900px; padding: 14px 18px; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); font-size: 13px; line-height: 1.5; }
+.types { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 420px), 1fr)); grid-auto-rows: 158px; gap: 16px; }
+.types.are-open { grid-auto-rows: 1fr; }
+.types-search { width: 320px; max-width: 100%; }
+.type { min-width: 0; display: flex; flex-direction: column; gap: 6px; padding: 12px 16px; background: var(--surface); border: 1px solid var(--border); border-top: 4px solid var(--kind, var(--border)); border-radius: var(--radius); color: var(--text); font: 13px/1.5 var(--sans); text-align: left; }
+.type :is(b, h3) { display: flex; align-items: center; gap: 8px; font: 600 14px var(--mono); }
+.type b .icon { width: 17px; height: 17px; color: var(--kind); }
+.type-ports { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; color: var(--text-muted); }
+.type-words + .type-ports { margin-top: auto; }
+.type-told { display: grid; gap: 14px; font-size: 13px; line-height: 1.55; }
+.type-told h3 { font: 700 13px var(--title); }
+.setting-list { display: grid; grid-template-columns: auto 1fr; gap: 2px 10px; }
+.setting-list dt { font-weight: 600; }
+.setting-list dd { color: var(--text-muted); overflow-wrap: anywhere; }

@@ -1,0 +1,36 @@
+import { ref, watch } from 'vue'
+import { keep, readKept } from '@/services/tools/kept'
+
+/** What someone can send a request with, from a terminal. */
+export const TOOLS = { curl: 'curl', httpie: 'HTTPie' }
+export type Tool = keyof typeof TOOLS
+export const TOOL_NAMES = Object.keys(TOOLS) as Tool[]
+const KEY = 'playground.tool'
+
+/** The one that the examples are for. It's kept for the next visit. */
+export const tool = ref<Tool>(TOOL_NAMES.find(name => name === readKept(KEY)) ?? 'curl')
+watch(tool, name => keep(KEY, name))
+
+/** For a shell, whose quotes would end at one of the text. */
+const quoted = (text: string) => `'${text.replaceAll("'", String.raw`'\''`)}'`
+const plainOr = (text: string) => /^[\w.,/-]*$/.test(text) ? text : quoted(text)
+
+/** The command that sends a JSON object. */
+export function commandOf(tool: Tool, address: string, headers: Record<string, string>, body: Record<string, unknown>): string {
+  const lines = {
+    curl: () => [
+      `curl ${address}`,
+      ...Object.entries({ ...headers, 'Content-Type': 'application/json' }).map(([name, value]) => `-H "${name}: ${value}"`),
+      `-d ${quoted(JSON.stringify(body))}`,
+    ],
+    httpie: () => [`http POST ${address}`, ...Object.entries(headers).map(([name, value]) => `${name}:${value}`), ...itemsOf(body)],
+  }
+  return lines[tool]().join(' \\\n  ')
+}
+
+/** `key=text`, and `key:=JSON` for the rest. Other signs in a key would mean something to HTTPie, as would the first one of a text. */
+function itemsOf(body: Record<string, unknown>): string[] {
+  if (!Object.keys(body).every(key => /^[\w-]+$/.test(key)))
+    return [`--raw ${quoted(JSON.stringify(body))}`]
+  return Object.entries(body).map(([key, value]) => typeof value === 'string' && !/^[=@]/.test(value) ? `${key}=${plainOr(value)}` : `${key}:=${plainOr(JSON.stringify(value))}`)
+}

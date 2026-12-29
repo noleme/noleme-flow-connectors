@@ -1,0 +1,65 @@
+/* ── App shell: the header, the page frame ── */
+
+/* ── Header ── */
+.header { flex-shrink: 0; background: var(--header); border-bottom: 1px solid var(--header-edge); padding: 0 20px; display: flex; align-items: center; gap: 28px; }
+.header :focus-visible { outline-color: var(--header-text); }
+.header-home { display: flex; align-items: center; gap: 10px; color: var(--header-text); text-decoration: none; }
+.header-logo { height: 30px; }
+.header-name { font: 600 17px var(--title); white-space: nowrap; }
+.header-menu { display: none; }
+.header .dropdown > summary { background: none; border-color: var(--header-edge); color: var(--header-text); max-width: 260px; font-size: 14px; }
+.header .dropdown > summary:hover:not(:disabled) { background: none; border-color: var(--header-muted); }
+.header .dropdown > summary::after { border-color: var(--header-muted); }
+.workspace-switcher { min-width: 0; }
+.workspace-switcher > summary { width: 100%; }
+.workspace-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.workspace-switcher > summary .workspace-badge { background: var(--header-text); color: var(--header); }
+.header-person { align-self: center; margin-left: 6px; }
+.header-person > .dropdown-list { left: auto; right: 0; }
+.header-person-name { max-width: 160px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* Cuts a row in two, which tells that others follow */
+.workspace-switcher > .dropdown-list { max-height: min(336px, 100dvh - 72px); }
+.header .dropdown-item.current { background: var(--accent-soft); }
+.workspace-badge { flex-shrink: 0; display: inline-grid; place-items: center; width: 22px; height: 22px; border-radius: 5px; background: var(--primary); color: var(--primary-text); font: 700 10px/1 var(--sans); }
+.workspace-badge .icon { width: 14px; height: 14px; color: inherit; }
+.dropdown-item .workspace-badge { grid-row: 1 / 3; }
+.header-nav { display: flex; gap: 4px; }
+.header-nav-link { font-size: 15px; font-weight: 500; color: var(--header-muted); text-decoration: none; padding: 19px 14px 16px; border-bottom: 3px solid transparent; margin-bottom: -1px; }
+.header-nav-link:hover { color: var(--header-text); }
+.header-nav-link.current { color: var(--header-text); border-color: var(--header-line); }
+.header-tools { margin-left: auto; display: flex; gap: 4px; }
+.header-tool { background: none; border: none; color: var(--header-muted); width: 42px; height: 42px; border-radius: var(--radius); display: inline-flex; align-items: center; justify-content: center; }
+.header-tool .icon { width: 23px; height: 23px; }
+.header-tool:is(:hover:enabled, [aria-pressed="true"]) { color: var(--header-text); }
+.header-tool:disabled { opacity: 0.5; }
+
+/* ── Page frame ── */
+.main { position: relative; flex: 1; min-height: 0; overflow-y: auto; padding: 28px 32px; display: grid; gap: 24px; align-content: start; }
+.page-top { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 12px; }
+.page-head { display: flex; flex-direction: column; gap: 6px; }
+.page-title { font: 700 20px var(--title); }
+.page-desc { font-size: 13px; color: var(--text-muted); line-height: 1.6; max-width: 720px; }
+
+/* No room for the names: the logo is enough, and the menu of the person says who it is */
+@media (max-width: 1100px) {
+  :is(.header-name, .header-person-name) { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+}
+/* One menu has the pages, and all of the tools but the assistant */
+@media (max-width: 900px) {
+  .header { min-height: 56px; gap: 12px; }
+  .header :is(.header-nav, .in-menu) { display: none; }
+  .header-menu { display: block; }
+  .header .header-menu > summary { padding: 10px; border: none; font-size: 22px; }
+  .header-menu > summary::after { display: none; }
+  .header-menu > .dropdown-list { left: auto; right: 0; min-width: 240px; max-height: calc(100dvh - 72px); }
+  .header-menu .dropdown-item { min-height: 44px; padding: 8px 14px; font-size: 15px; }
+  .header-menu hr { margin: 4px 0; border: none; border-top: 1px solid var(--border); }
+}
+@media (max-width: 640px) {
+  .header { position: relative; padding: 0 12px; }
+  .workspace-name { position: absolute; width: 1px; height: 1px; clip-path: inset(50%); }
+  /* From the side of the window, rather than from its button: it would go out of it */
+  .header .workspace-switcher { position: static; }
+  .workspace-switcher > .dropdown-list { left: 12px; min-width: 0; max-width: calc(100vw - 24px); }
+  .main { padding: 16px; }
+}

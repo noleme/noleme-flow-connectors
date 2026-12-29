@@ -1,0 +1,21 @@
+/* ── The blueprints ── */
+.blueprints { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 20px; }
+.blueprint { display: flex; flex-direction: column; gap: 10px; padding-bottom: 18px; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); }
+.blueprint > :not(.flow-sketch) { margin-inline: 20px; }
+.blueprint h2 { margin-top: 6px; font: 700 15px var(--title); }
+.blueprint > p { font-size: 13px; line-height: 1.5; color: var(--text-muted); }
+.blueprint-end { flex: 1; display: flex; align-items: flex-end; justify-content: space-between; gap: 14px; padding-top: 4px; }
+.blueprint ul { display: flex; flex-wrap: wrap; gap: 6px 14px; margin: 0; padding: 0 0 8px; list-style: none; font: 12px var(--mono); }
+.blueprint li { display: inline-flex; align-items: center; gap: 6px; }
+.blueprint li .icon { width: 16px; height: 16px; color: var(--accent); }
+.flow-sketch { width: 100%; height: 170px; border-bottom: 1px solid var(--border); border-radius: var(--radius) var(--radius) 0 0; background: radial-gradient(var(--border) 1px, transparent 1.5px) 0 0 / 22px 22px var(--bg); }
+.flow-sketch > path { fill: none; stroke: var(--link); stroke-width: 1.5; }
+.flow-sketch rect { fill: var(--surface); stroke: var(--kind); stroke-width: 2; }
+.flow-sketch .icon { width: 22px; height: 22px; stroke-width: 1.7; color: var(--text); }
+
+@media (max-width: 1100px) {
+  .blueprints { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 700px) {
+  .blueprints { grid-template-columns: minmax(0, 1fr); }
+}

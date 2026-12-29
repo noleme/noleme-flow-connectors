@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <!-- The browser fills the page with it until the styles are there: white, in a dark theme, otherwise -->
+    <meta name="color-scheme" content="light" />
+    <script>
+      Object.assign(document.documentElement.dataset, { palette: 'graphite', theme: 'light' })
+      try {
+        document.documentElement.dataset.palette = localStorage.getItem('playground.palette') || 'graphite'
+        document.documentElement.dataset.theme = localStorage.getItem('playground.theme') || 'light'
+        document.querySelector('meta[name="color-scheme"]').content = document.documentElement.dataset.theme
+      } catch { /* The page has the default */ }
+    </script>
+    <title>Flow playground</title>
+  </head>
+  <body>
+    <div id="app"></div>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

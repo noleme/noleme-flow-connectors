@@ -1,0 +1,59 @@
+/* ── The themes: one block for what the two modes share, and the light, then one for the dark. The rest is derived, in theme.css ── */
+
+[data-palette="graphite"] {
+  --bg: #f0f1f3; --surface: #ffffff; --text: #1b1e23; --yaml-key: #1d5aa8;
+  --accent: #c26a04; --primary: #23272e; --primary-text: #ffffff;
+  --header: #1c1f24; --header-text: #f3f4f6; --header-line: #f0a93c;
+}
+[data-palette="graphite"][data-theme="dark"] {
+  --bg: #121417; --surface: #1c1f24; --text: #e7e9ec; --yaml-key: #8cb8f0;
+  --accent: #f0a93c; --primary: #e7e9ec; --primary-text: #16181b;
+  --header: #0b0c0e; --header-text: #f3f4f6; --header-line: #f0a93c;
+}
+
+[data-palette="harbour"] {
+  --bg: #e9eff2; --surface: #ffffff; --text: #12262f; --yaml-key: #0a6671;
+  --accent: #0b7f88; --primary: #0d5f6b; --primary-text: #ffffff;
+  --header: #10303d; --header-text: #e8f3f5; --header-line: #4fd0d4;
+}
+[data-palette="harbour"][data-theme="dark"] {
+  --bg: #0b171c; --surface: #13242b; --text: #dfebee; --yaml-key: #74d4d8;
+  --accent: #3fc4c8; --primary: #5fd0d3; --primary-text: #06201f;
+  --header: #071014; --header-text: #e8f3f5; --header-line: #3fc4c8;
+}
+
+[data-palette="iris"] {
+  --radius: 10px;
+  --bg: #f4f4fb; --surface: #ffffff; --text: #1d1b33; --yaml-key: #5a37c4;
+  --accent: #6a45d8; --primary: #5a37c4; --primary-text: #ffffff;
+  --header: #ffffff; --header-text: #1d1b33; --header-line: #6a45d8;
+}
+[data-palette="iris"][data-theme="dark"] {
+  --bg: #12111f; --surface: #1c1a2e; --text: #e8e6f8; --yaml-key: #b9a5ff;
+  --accent: #a58bff; --primary: #7552e0; --primary-text: #ffffff;
+  --header: #1c1a2e; --header-text: #e8e6f8; --header-line: #a58bff;
+}
+
+[data-palette="blueprint"] {
+  --title: var(--mono); --radius: 0px;
+  --bg: #e1ebf8; --surface: #f7faff; --text: #0c2a52; --yaml-key: #0b55ad;
+  --accent: #0b66d0; --primary: #0d4a94; --primary-text: #ffffff;
+  --header: #0d3a75; --header-text: #eaf3ff; --header-line: #7cc4ff;
+}
+[data-palette="blueprint"][data-theme="dark"] {
+  --bg: #0a1d38; --surface: #0f2747; --text: #dcebff; --yaml-key: #8fd4ff;
+  --accent: #5fd0ff; --primary: #5fd0ff; --primary-text: #06203a;
+  --header: #071529; --header-text: #eaf3ff; --header-line: #5fd0ff;
+}
+
+[data-palette="fjord"] {
+  --radius: 6px;
+  --bg: #e6ebf1; --surface: #f8fafc; --text: #2e3440; --yaml-key: #3f6396;
+  --accent: #4f74a8; --primary: #4c6a94; --primary-text: #ffffff;
+  --header: #dde4ed; --header-text: #2e3440; --header-line: #3f6396;
+}
+[data-palette="fjord"][data-theme="dark"] {
+  --bg: #222731; --surface: #2c323e; --text: #eceff4; --yaml-key: #9fd0df;
+  --accent: #88c0d0; --primary: #88c0d0; --primary-text: #232833;
+  --header: #1c2028; --header-text: #eceff4; --header-line: #88c0d0;
+}

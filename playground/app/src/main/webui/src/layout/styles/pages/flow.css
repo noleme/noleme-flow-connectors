@@ -1,0 +1,387 @@
+.flow-page { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+
+/* ── The bar ── */
+.flow-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; padding: 10px 20px; background: var(--surface); border-bottom: 1px solid var(--border); }
+.flow-bar h1 { min-width: 0; max-width: 100%; font: 700 16px var(--title); }
+.flow-bar h1 label { display: flex; align-items: center; gap: 4px; cursor: text; }
+.flow-bar h1 input { min-width: 40px; max-width: 100%; padding: 3px 6px; margin-left: -7px; field-sizing: content; font: inherit; color: inherit; background: none; border: 1px solid transparent; }
+.flow-bar h1 label:hover input { border-color: var(--border); }
+.flow-bar h1 input:focus { border-color: var(--accent); background: var(--surface); }
+.flow-bar h1 .icon { flex-shrink: 0; font-size: 12px; color: var(--text-muted); }
+.flow-version { font-size: 12px; color: var(--text-muted); }
+.flow-workspace { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; color: var(--text-muted); }
+.flow-workspace select { height: 28px; max-width: 200px; padding-left: 8px; font-size: 12px; }
+.flow-bar .btn-reset + .btn-reset { margin-left: -6px; }
+.share { width: min(900px, 94vw); height: 80vh; }
+.share .dialog-body { display: flex; flex-direction: column; gap: 14px; }
+.share .yaml-editor { flex: 1; min-height: 0; border: 1px solid var(--border); border-radius: var(--radius); }
+.share-problems { flex: 1; min-height: 0; overflow: auto; font-size: 13px; }
+.share-problems ul { margin: 8px 0 0; padding-left: 18px; }
+.share-problems li { margin-bottom: 6px; }
+.share-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.share-bar > span { margin-left: auto; font-size: 12px; color: var(--text-muted); }
+.flow-schedule { display: inline-flex; align-items: center; gap: 7px; padding: 4px 12px 4px 10px; font: 600 13px var(--sans); color: var(--accent); background: none; border: 1px solid var(--border); border-radius: 20px; }
+.flow-schedule .icon { font-size: 16px; }
+.flow-schedule:hover { border-color: var(--accent); }
+.flow-schedule.wrong { color: var(--wrong); }
+/* What runs it by itself stays on the row of what runs it now */
+.flow-go { flex: 1 1 auto; min-width: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.flow-run { position: relative; margin-left: auto; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+/* One button in two parts */
+.btn-go.joined { border-radius: var(--radius) 0 0 var(--radius); }
+.btn-go.run-cog { position: relative; margin-left: -7px; padding: 0 9px; border-radius: 0 var(--radius) var(--radius) 0; }
+/* Some inputs have a value of their own */
+.run-cog.set::after { content: ''; position: absolute; top: 5px; right: 5px; width: 6px; height: 6px; border-radius: 50%; background: #fff; }
+/* It stays where it is when a section folds */
+.run-settings { width: min(760px, 94vw); margin-top: 10vh; max-height: 80vh; }
+.run-settings .dialog-body { display: grid; gap: 14px; }
+.run-section { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); font-size: 13px; }
+.run-section > summary { display: flex; align-items: center; gap: 9px; padding: 12px 16px; font: 700 14px var(--title); }
+.run-section > summary .icon { font-size: 16px; color: var(--accent); }
+.run-section > summary small { font: 400 13px var(--sans); color: var(--text-muted); }
+.run-section > summary::after { content: ''; width: 7px; height: 7px; margin: 0 4px 0 auto; border: solid var(--text-muted); border-width: 0 1.5px 1.5px 0; transform: rotate(-45deg); }
+.run-section[open] > summary::after { transform: rotate(45deg); }
+.run-section > :not(summary) { margin: 0; padding: 4px 16px 16px; }
+.run-inputs { display: grid; gap: 16px; }
+.run-end { display: flex; justify-content: flex-end; }
+.run-inputs :is(input[type="text"], input[type="date"], select) { width: 100%; }
+.flow-message { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; padding: 8px 20px; font-size: 13px; background: var(--wrong-soft); color: var(--wrong); border-bottom: 1px solid var(--border); }
+
+/* ── The graph and the text ── */
+.flow-work { flex: 1; min-height: 0; display: flex; }
+.flow-canvas { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.canvas-stale { flex-shrink: 0; padding: 7px 20px; font-size: 12px; background: var(--wrong-soft); color: var(--wrong); }
+.vue-flow { --xy-background-color: var(--bg); --xy-background-pattern-dots-color: var(--border); --xy-edge-stroke: var(--link); --xy-edge-stroke-width: 1.5; --xy-node-boxshadow-selected: none; background: var(--bg); }
+/* Hidden can still be scrolled, by what takes the focus: the whole canvas would be shifted */
+.flow-canvas .vue-flow { overflow: clip; }
+.vue-flow .vue-flow__panel { margin: 14px; }
+.vue-flow__edge.near { --xy-edge-stroke: var(--accent); }
+.vue-flow__edge.pending { --xy-edge-stroke: var(--accent); }
+.vue-flow__edge.pending path { stroke-dasharray: 5 4; }
+/* An input that is in a setting: nothing goes through it, and it can't be grabbed */
+.vue-flow__edge.for-settings { pointer-events: none; }
+:is(.vue-flow__edge, svg).for-settings path, .step-inside path.for-settings { stroke-width: 2; stroke-linecap: round; stroke-dasharray: 0.1 5; }
+.canvas-legend svg.for-settings { stroke: var(--link); margin-right: 6px; vertical-align: middle; }
+.vue-flow .vue-flow__handle.for-settings { width: 7px; height: 7px; pointer-events: none; }
+/* What goes from a step to the next while a flow runs. One turn is a dash and its gap, which makes it endless, in steps of a pixel: a large graph is drawn again at each */
+.vue-flow.running .vue-flow__edge:not(.pending, .for-settings) .vue-flow__edge-path { stroke-dasharray: 7 5; animation: flowing 0.7s steps(12) infinite; }
+@keyframes flowing { to { stroke-dashoffset: -12; } }
+@media (prefers-reduced-motion: reduce) { .vue-flow.running .vue-flow__edge .vue-flow__edge-path { animation: none; } }
+/* A step without a size has no links */
+.loose-end { width: 1px; height: 1px; }
+.loose-end .vue-flow__handle { border-color: var(--accent); background: var(--accent); }
+.vue-flow__edge.selected { --xy-edge-stroke-selected: var(--accent); --xy-edge-stroke-width: 3; }
+.vue-flow { --xy-connectionline-stroke: var(--accent); --xy-selection-background-color: color-mix(in srgb, var(--accent) 8%, transparent); --xy-selection-border: 1px solid var(--accent); }
+/* The outline of each selected step tells enough, and the steps under it can be clicked */
+.vue-flow__nodesselection { display: none; }
+.vue-flow__handle { width: 9px; height: 9px; min-width: 0; min-height: 0; background: var(--surface); border: 2px solid var(--link); }
+/* Easier to grab than to see */
+.vue-flow__handle::after { content: ''; position: absolute; inset: -8px; }
+.vue-flow__handle.connectingto { border-color: var(--wrong); background: var(--wrong); }
+.vue-flow__handle:is(.valid, .connectingfrom), .vue-flow__handle.connectable:hover { border-color: var(--accent); background: var(--accent); }
+.vue-flow { --xy-controls-button-background-color: var(--surface); --xy-controls-button-background-color-hover: var(--surface2); --xy-controls-button-color: var(--text); --xy-controls-button-color-hover: var(--text); --xy-controls-button-border-color: var(--border); --xy-attribution-background-color: transparent; }
+.vue-flow__attribution a { color: var(--text-muted); }
+.vue-flow__controls { box-shadow: none; border: 1px solid var(--border); border-radius: var(--radius); overflow: hidden; }
+
+.of-input { --kind: var(--kind-input); }
+.of-output { --kind: var(--kind-output); }
+.of-data { --kind: var(--kind-data); }
+.of-open { --kind: var(--kind-open); }
+.of-stream { --kind: var(--kind-stream); }
+.of-join { --kind: var(--kind-join); }
+.of-slice { --kind: var(--kind-slice); }
+.of-function { --kind: var(--kind-function); }
+
+.canvas-legend { display: flex; flex-wrap: wrap; gap: 4px 14px; max-width: calc(100% - 310px); font-size: 11px; color: var(--text-muted); pointer-events: none; }
+.kind-icon { margin-right: 5px; font-size: 13px; color: var(--kind); vertical-align: -3px; }
+
+.canvas-tools { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 6px; }
+
+/* The model counts on these heights to place the steps */
+.step { position: relative; padding-bottom: 6px; background: var(--surface); border: 1px solid var(--border); border-top: 5px solid var(--kind); border-radius: var(--radius); color: var(--text); text-align: left; }
+.step.of-slice { box-shadow: 3px 3px 0 -1px var(--surface), 3px 3px 0 0 var(--link); }
+.step.wrong { border-color: var(--wrong); border-top-color: var(--kind); background: var(--wrong-soft); }
+.step.selected { outline: 2px solid var(--accent); outline-offset: 2px; }
+.vue-flow__node:focus-visible { outline: none; }
+.vue-flow__node:focus-visible .step { outline: 2px solid var(--accent); outline-offset: 2px; }
+/* What is around a step. A link goes through it, so only its first line hides what is under it */
+.frame { position: absolute; border: 1px solid var(--link); border-radius: var(--radius); }
+.frame.loose { border-style: dashed; }
+.frame.wrong { border-color: var(--wrong); }
+.frame > button { width: 100%; height: 18px; padding: 0 6px; display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: left; font: 10.5px/18px var(--sans); color: var(--text-muted); background: var(--surface2); border: none; border-radius: calc(var(--radius) - 1px) calc(var(--radius) - 1px) 0 0; cursor: pointer; }
+.frame b { font: 600 10.5px/18px var(--mono); color: var(--text); }
+.frame .icon { margin-right: 4px; font-size: 11px; vertical-align: -1px; color: var(--accent); }
+.frame > button:hover { color: var(--text); }
+.frame > button:focus { outline: 2px solid var(--accent); outline-offset: 0; }
+.frame-add { position: absolute; bottom: calc(100% + 6px); right: 0; padding: 1px 7px 1px 4px; display: inline-flex; align-items: center; gap: 3px; font: 11px/16px var(--sans); color: var(--text); background: var(--surface); border: 1px dashed var(--accent); border-radius: var(--radius); cursor: pointer; }
+.frame-add:hover { background: var(--surface2); }
+.step-title { position: relative; height: 42px; padding: 4px 12px 4px 30px; line-height: 17px; }
+.step-kind { position: absolute; top: 6px; left: 11px; }
+.step-kind .icon { display: block; margin: 0; font-size: 13px; }
+.step-title :is(b, span:not(.step-kind)) { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.step-title b { font: 600 12px/17px var(--mono); }
+.step-title span:not(.step-kind) { font-size: 11px; color: var(--text-muted); }
+.step-ports { position: relative; height: 22px; padding: 0 12px; display: flex; justify-content: space-between; font-size: 11px; line-height: 22px; color: var(--text-muted); }
+.step-port:not(.out) { min-width: 0; }
+.step-port.out { flex: none; }
+.step-setting { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-style: italic; }
+.step-given { color: var(--text); font-variant-numeric: tabular-nums; }
+
+/* Over the title, which would take the click */
+.step-open { position: relative; z-index: 1; float: right; margin: 6px 6px 0 0; padding: 2px; display: inline-flex; font-size: 13px; color: var(--text-muted); background: none; border: none; border-radius: var(--radius); }
+.step-define { position: relative; z-index: 1; float: right; margin: 6px 6px 0 0; padding: 1px 7px 1px 5px; display: inline-flex; align-items: center; gap: 4px; font: 600 11px/16px var(--sans); color: var(--text); background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); }
+.step-define:hover { border-color: var(--accent); }
+.step-open:hover { color: var(--text); background: var(--surface2); }
+.pace { display: inline-flex; align-items: center; gap: 2px; }
+.pace button { padding: 3px; display: inline-flex; font-size: 12px; color: var(--text); background: var(--surface2); border: 1px solid var(--border); border-radius: var(--radius); }
+.pace button:hover, .pace .held { border-color: var(--accent); color: var(--accent); }
+.pace small { color: var(--text-muted); }
+.step > .pace { position: relative; z-index: 1; float: right; margin: 6px 6px 0 0; }
+.step-panel-head .pace { margin-left: 8px; }
+.flow-paused { color: var(--accent); }
+.step-inside { position: relative; margin: 6px 12px 12px; }
+.step-inside > svg { position: absolute; inset: 0; fill: none; stroke: var(--link); }
+.step-inside > :is(span, button) { position: absolute; padding: 0 8px; font-size: 11px; color: var(--text); white-space: nowrap; }
+.step-inside b { min-width: 0; overflow: hidden; text-overflow: ellipsis; font-weight: 400; }
+.inner { display: flex; align-items: center; line-height: 29px; background: var(--surface2); border: 1px solid var(--border); border-top: 3px solid var(--kind); border-radius: var(--radius); font-family: var(--mono); }
+.inner .kind-icon { flex-shrink: 0; font-size: 11px; }
+.inner > .icon:not(.kind-icon) { flex-shrink: 0; margin-left: 4px; font-size: 12px; color: var(--accent); }
+.inner > .icon:nth-child(3) { margin-left: auto; }
+button.inner { cursor: pointer; }
+button.inner:is(:hover, :focus-visible) { border-color: var(--accent); border-top-color: var(--kind); }
+.inner.changed b { font-weight: 700; }
+.inner.changed::after { content: ''; position: absolute; top: 3px; right: 3px; width: 6px; height: 6px; border-radius: 50%; background: var(--accent); }
+.inner.wrong { border-color: var(--wrong); border-top-color: var(--kind); background: var(--wrong-soft); }
+.inner.selected { outline: 2px solid var(--accent); outline-offset: 1px; }
+.step-inside > .inner-port { line-height: 18px; text-align: center; color: var(--text-muted); border: 1px solid var(--link); border-radius: 10px; background: var(--surface); }
+
+/* ── Beside the graph: a step, or the text ── */
+.flow-side { flex-shrink: 0; min-width: 0; display: flex; flex-direction: column; background: var(--surface); }
+.flow-side .yaml-editor { flex: 1; min-height: 0; }
+.flow-side-body { flex: 1; min-height: 0; overflow: auto; }
+.step-panel { padding: 14px 20px 20px; display: grid; gap: 14px; justify-items: start; font-size: 13px; line-height: 1.5; }
+.step-panel h2 { font: 700 14px/1.5 var(--mono); overflow-wrap: anywhere; }
+.step-panel :is(h3, .step-panel-more > summary) { margin-top: 6px; font-size: 12px; font-weight: 700; color: var(--text-muted); }
+.step-panel-more { justify-self: stretch; }
+.step-panel-more > summary svg { margin-right: 5px; vertical-align: -3px; }
+.step-panel-more > :not(summary) { margin-top: 14px; }
+.step-panel-head { justify-self: stretch; padding-left: 12px; border-left: 5px solid var(--kind); }
+.step-panel-head > span { font-size: 12px; color: var(--text-muted); }
+
+.setting { justify-self: stretch; min-width: 0; display: grid; gap: 4px; }
+.setting label:not(.setting-check) { display: grid; gap: 4px; }
+.setting-title { font-size: 12px; font-weight: 600; }
+.setting-title small { font-weight: 400; color: var(--text-muted); }
+.setting :is(input[type="text"], input[type="date"], select) { width: min(100%, 320px); }
+.setting textarea { width: 100%; resize: vertical; font-family: var(--mono); font-size: 12px; }
+.setting.wrong :is(input, select, textarea)[aria-invalid="true"], .setting.wrong > label > input { border-color: var(--wrong); }
+.setting-check { display: flex; align-items: center; gap: 7px; }
+.setting fieldset { min-width: 0; display: grid; gap: 8px; justify-items: start; padding: 8px 12px 12px; border: 1px solid var(--border); border-radius: var(--radius); }
+.setting legend, .setting-title { font-family: var(--mono); }
+.setting legend { padding: 0 5px; font-size: 12px; font-weight: 600; }
+.setting legend .icon { margin-right: 5px; vertical-align: -2px; color: var(--accent); }
+.setting fieldset.shown { border-color: var(--accent); }
+.setting legend small { font-weight: 400; color: var(--text-muted); }
+.setting-item { justify-self: stretch; display: flex; align-items: flex-start; gap: 8px; }
+.setting-item > .setting { flex: 1; }
+.setting-item > .setting:not(:has(> fieldset)) { max-width: 320px; }
+/* Beside its field, and below a list */
+.setting.offered { grid-template-columns: minmax(0, 320px) auto; justify-content: start; column-gap: 6px; }
+.setting.offered:has(> label > textarea) { grid-template-columns: minmax(0, 1fr) auto; }
+.setting.offered > :is(p, fieldset) { grid-column: 1 / -1; }
+.setting > select.setting-inputs { align-self: end; justify-self: start; width: 68px; padding: 0 22px 0 8px; background-position: right 12px center, right 7px center; font: 12px var(--mono); color: var(--text-muted); }
+.setting-taken { display: flex; align-items: center; gap: 8px; min-height: var(--control); }
+.setting-words { font-size: 12px; line-height: 1.5; color: var(--text-muted); }
+.setting-source { margin-top: -10px; font-size: 12px; line-height: 1.5; color: var(--text-muted); overflow-wrap: anywhere; }
+.setting-wrong { font-size: 12px; line-height: 1.5; color: var(--wrong); }
+
+/* Side by side where there is room for it: beside a graph there isn't */
+.connections { justify-self: stretch; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(320px, 100%), 1fr)); gap: 14px 28px; align-items: start; }
+.connection { min-width: 0; display: grid; gap: 12px; justify-items: start; padding-top: 14px; border-top: 1px solid var(--border); }
+.connection h4 { display: flex; align-items: center; gap: 7px; font: 600 13px var(--mono); }
+.connection h4 small { font: 400 12px var(--sans); color: var(--text-muted); }
+.connection h4 .icon { color: var(--accent); }
+.connection dl { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 2px 12px; font-size: 12px; }
+.connection dt { font-family: var(--mono); color: var(--text-muted); }
+.connection dd { min-width: 0; overflow-wrap: anywhere; }
+.secret .icon { width: 13px; height: 13px; margin-right: 4px; vertical-align: -2px; color: var(--text-muted); }
+
+/* ── The menu that adds a step ── */
+.menu { position: fixed; z-index: 20; width: 330px; max-width: calc(100vw - 16px); height: min(440px, calc(100vh - 16px)); padding: 12px; display: flex; flex-direction: column; gap: 10px; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); box-shadow: var(--shadow); }
+.menu.around { height: auto; max-height: min(440px, calc(100vh - 16px)); }
+.menu h2 { font: 600 13px var(--title); overflow-wrap: anywhere; }
+.menu-types { flex: 1; min-height: 0; overflow: auto; margin: 0 -6px; padding: 0 6px 4px; }
+.menu summary .icon { margin-right: 8px; vertical-align: -3px; color: var(--accent); }
+.menu-type b .icon { margin-right: 5px; vertical-align: -2px; color: var(--text-muted); }
+.menu summary { padding: 7px 4px; font: 600 13px var(--mono); border-radius: var(--radius); }
+.menu summary span { font-weight: 400; color: var(--text-muted); }
+.menu summary:hover { background: var(--surface2); }
+.menu-type { width: 100%; display: grid; grid-template-columns: 6px auto 1fr; gap: 1px 8px; align-items: baseline; padding: 6px 8px 6px 4px; text-align: left; font: 13px/1.4 var(--sans); color: var(--text); background: none; border: none; border-radius: var(--radius); }
+.menu-type:is(:hover, :focus-visible) { background: var(--surface2); }
+.menu-type i { grid-row: 1 / 3; align-self: stretch; border-radius: 2px; background: var(--kind); }
+.menu-type b { font: 600 12px var(--mono); }
+.menu-type span { font-size: 12px; color: var(--text-muted); }
+.menu-type small { grid-column: 2 / 4; font-size: 12px; color: var(--text-muted); }
+
+/* ── The panel ── */
+.flow-panel { flex-shrink: 0; display: flex; flex-direction: column; background: var(--surface); }
+.flow-tabs { flex-shrink: 0; display: flex; align-items: center; gap: 4px; padding: 0 12px; border-bottom: 1px solid var(--border); }
+.flow-tab { background: none; border: none; border-bottom: 2px solid transparent; margin-bottom: -1px; font: 500 13px var(--sans); color: var(--text-muted); padding: 9px 10px 8px; }
+.flow-tab:hover { color: var(--text); }
+.flow-tab[aria-pressed="true"] { border-color: var(--accent); color: var(--text); font-weight: 600; }
+.flow-tab-count { font-size: 11px; font-variant-numeric: tabular-nums; }
+.flow-tab-new { display: inline-block; width: 7px; height: 7px; margin-left: 3px; border-radius: 50%; background: var(--good); vertical-align: 1px; }
+.flow-tab-count.wrong { color: var(--wrong); font-weight: 700; }
+.flow-state { margin-left: auto; display: flex; align-items: center; gap: 10px; font-size: 12px; color: var(--text-muted); font-variant-numeric: tabular-nums; }
+.flow-panel-body { flex: 1; min-height: 0; overflow: auto; padding: 12px 20px; }
+/* The log scrolls by itself, to follow its end */
+.flow-panel-body:has(.log) { padding: 0; overflow: hidden; }
+.panel-empty { font-size: 13px; color: var(--text-muted); }
+.problem { font-size: 13px; line-height: 1.7; }
+.problem code { font: 12px var(--mono); }
+
+.results { display: grid; gap: 16px; }
+.results:has(.result-fold) { gap: 6px; }
+.result-fold { gap: 0; border: 1px solid var(--border); border-radius: var(--radius); scroll-margin: 8px; }
+.result-fold.chosen { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
+.result-fold.chosen h3 { background: var(--accent-soft); }
+.result-fold h3 { display: flex; }
+.result-fold h3 button { display: flex; align-items: center; gap: 8px; padding: 8px 12px; text-align: left; font: inherit; color: inherit; background: none; border: none; }
+.result-fold h3 button:first-child { flex: 1; min-width: 0; }
+.result-fold h3 button:hover { background: var(--surface2); }
+.result-fold h3 .icon { color: var(--text-muted); }
+/* Almost as large as the page, so that a table or a map has room */
+.result-window { width: min(1500px, 94vw); height: 90vh; }
+.result-window .dialog-body :is(.value-table, .value-text) { max-height: calc(90vh - 150px); }
+.result-window .dialog-body .chart { max-width: none; }
+.result-window .dialog-body .chart-frame:not(.as-tall-as-needed) { height: calc(90vh - 160px); }
+.result-window .dialog-body .chart-apart { grid-template-columns: repeat(auto-fill, minmax(min(420px, 100%), 1fr)); }
+.result-window .dialog-body .chart-apart .chart-frame:not(.as-tall-as-needed) { height: 260px; }
+.result-body { min-width: 0; padding: 4px 12px 12px; display: grid; }
+.result { min-width: 0; display: grid; gap: 6px; }
+.result h3 { font: 600 13px var(--mono); }
+.result h3 small { font: 400 12px var(--sans); color: var(--text-muted); }
+
+.log { height: 100%; overflow: auto; padding: 10px 20px; font: 12px/1.6 var(--mono); }
+.log-line { display: grid; grid-template-columns: 60px 52px minmax(0, 1fr); gap: 10px; }
+.log-line > span:last-child { overflow-wrap: anywhere; }
+.log-time { text-align: right; color: var(--text-muted); }
+.log-level { color: var(--text-muted); }
+.log-line.is-warn .log-level { color: var(--yaml-text); }
+.log-line.is-error { color: var(--wrong); }
+.log-line.is-error .log-level { color: var(--wrong); }
+
+.timeline :is(thead th, tbody th, td) { padding: 5px 14px 5px 0; font-size: 12px; text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.timeline thead th { background: none; color: var(--text-muted); }
+.timeline tr > :first-child { width: 1%; text-align: left; }
+.timeline tbody tr { border: none; }
+.timeline tr > :is(.timeline-axis, .timeline-track) { position: relative; padding: 0; }
+.timeline .timeline-track { width: 60%; background: repeating-linear-gradient(to right, var(--border) 0 1px, transparent 1px var(--every)); }
+.timeline tr > .timeline-axis { height: 26px; }
+.timeline-axis span:not(.sr-only) { position: absolute; bottom: 5px; padding-left: 4px; border-left: 1px solid var(--border); font-weight: 400; }
+/* The time of the last tick would go over the next column */
+.timeline-axis span:last-child:not(.sr-only) { transform: translateX(-100%); padding: 0 4px 0 0; border-left: none; }
+.timeline tr > :nth-child(3) { padding-left: 14px; }
+.timeline-track i { position: absolute; top: 50%; height: 10px; min-width: 3px; margin-top: -5px; border-radius: 4px; background: var(--accent); }
+.timeline .failed { color: var(--wrong); }
+.timeline .failed i { background: var(--wrong); }
+
+.metric-bar { width: 220px; min-width: 220px; }
+.metric-bar i { display: block; height: 10px; min-width: 2px; border-radius: 0 4px 4px 0; background: var(--accent); }
+
+.metrics-of { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 12px; font-size: 13px; color: var(--text-muted); }
+.metrics-of [aria-pressed="true"] { border-color: var(--accent); color: var(--text); }
+
+.versions { display: grid; gap: 12px; align-content: start; }
+.versions-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; font-size: 13px; }
+.versions-bar label { display: flex; align-items: center; gap: 8px; }
+.diff { font: 12px/1.6 var(--mono); border: 1px solid var(--border); border-radius: var(--radius); overflow: auto; }
+.diff div { padding: 0 12px; white-space: pre; min-height: 1.6em; width: fit-content; min-width: 100%; }
+.diff .is-added { background: var(--good-soft); }
+.diff .is-removed { background: var(--wrong-soft); }
+.diff .is-far { color: var(--text-muted); background: var(--surface2); }
+
+/* When a flow runs by itself, and how programs call it */
+.schedule { display: grid; gap: 18px; justify-items: start; }
+.schedule h3 { font: 700 13px var(--title); }
+.schedule .run-inputs { width: 100%; padding-top: 16px; border-top: 1px solid var(--border); }
+.schedule-when { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; min-height: var(--control); }
+.schedule-when .setting-words { flex-basis: 100%; }
+.schedule-many { width: 72px; }
+.schedule-cron { width: 200px; font-family: var(--mono); }
+.schedule-zone { width: 240px; }
+.schedule-next { display: grid; gap: 6px; }
+.schedule-next ol { list-style: none; display: flex; flex-wrap: wrap; gap: 6px 22px; margin: 0; padding: 0; font-variant-numeric: tabular-nums; }
+.endpoint-part { display: grid; gap: 10px; justify-items: start; width: 100%; padding-top: 16px; border-top: 1px solid var(--border); }
+.endpoint-input { width: 100%; min-width: 0; display: grid; grid-template-columns: 1fr auto; gap: 8px 16px; align-items: start; padding: 6px 14px 14px; border: 1px solid var(--border); border-radius: var(--radius); }
+.endpoint-input > legend { padding: 0 6px; font: 600 13px var(--mono); }
+.endpoint-input > legend small { font: 400 12px var(--sans); color: var(--text-muted); }
+.endpoint-input > p { grid-column: 1 / -1; }
+.endpoint-input > .btn-small { grid-column: 2; margin-top: 22px; }
+.endpoint-example { display: grid; gap: 8px; width: 100%; }
+.schedule-buttons { display: flex; flex-wrap: wrap; gap: 8px; }
+
+/* ── A panel that is closed: its tabs are still there, on their side beside the graph ── */
+.flow-fold { flex-shrink: 0; display: inline-grid; place-items: center; width: 28px; height: 28px; margin-left: auto; background: none; border: none; border-radius: var(--radius); color: var(--text-muted); }
+.flow-state + .flow-fold { margin-left: 4px; }
+.flow-fold:hover { color: var(--text); background: var(--surface2); }
+.closed > :not(.flow-tabs) { display: none; }
+.closed > .flow-tabs { border-bottom: none; }
+/* Without the border that it covers, it would go out of the window */
+.closed .flow-tab { margin-bottom: 0; }
+.flow-panel.closed { border-top: 1px solid var(--border); }
+.flow-side.closed { border-left: 1px solid var(--border); }
+
+/* Beside the graph */
+@media (min-width: 701px), (min-width: 501px) and (max-height: 500px) {
+  .flow-side.closed > .flow-tabs { flex-direction: column; padding: 6px 4px; }
+  .flow-side.closed .flow-tab { writing-mode: vertical-rl; margin: 0; padding: 10px 6px; border: none; }
+  .flow-side.closed .flow-fold { order: -1; margin: 0; }
+}
+/* The graph alone, and one panel at most. The same sizes as in usePanels */
+@media (max-width: 700px), (max-height: 500px) {
+  .canvas-legend { display: none; }
+  .flow-bar { position: relative; padding: 8px 12px; gap: 6px; }
+  .flow-bar h1 label { min-width: 0; padding-left: 7px; }
+  .flow-bar h1 input { min-width: 0; text-overflow: ellipsis; }
+  /* The header tells the workspace, and the panel the versions */
+  .flow-bar :is(.flow-workspace, .flow-version) { display: none; }
+  .flow-bar-word { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .flow-bar .btn-reset { padding: 0 10px; }
+  .flow-bar .btn-reset + .btn-reset { margin-left: 0; }
+  .flow-tabs { padding-right: 0; overflow: auto hidden; scrollbar-width: none; }
+  .flow-tab { flex-shrink: 0; }
+  .flow-state { flex-shrink: 0; white-space: nowrap; }
+  /* The tabs go under it */
+  .flow-fold { position: sticky; right: 0; width: 40px; height: 40px; background: var(--surface); }
+  .timeline .timeline-track { min-width: 340px; }
+}
+/* A phone that is held upright: the panel is over the bottom of the window */
+@media (max-width: 500px), (max-width: 700px) and (min-height: 501px) {
+  /* Save and Share are on its line, however long it is */
+  .flow-bar h1 { max-width: calc(100% - 86px); }
+  .flow-work { flex-direction: column; }
+  .flow-canvas { min-height: 0; }
+  :is(.flow-side, .flow-panel) { border-top: 1px solid var(--border); }
+  .flow-side.closed { border-left: none; }
+  :is(.flow-side, .flow-panel):not(.closed) { height: 45dvh; }
+  .flow-tab { padding: 12px 10px 11px; }
+  .flow-side .flow-fold .icon { transform: rotate(90deg); }
+}
+/* On its side, there is no height to share: either panel is beside the graph */
+@media (min-width: 501px) and (max-height: 500px) {
+  .flow-page { display: grid; grid-template: auto auto minmax(0, 1fr) auto / minmax(0, 1fr) auto; }
+  .flow-page > * { grid-column: 1 / -1; }
+  .flow-page > .flow-bar { padding: 5px 12px; }
+  /* On one line, where the name has what the rest leaves */
+  .flow-page > .flow-bar { flex-wrap: nowrap; }
+  .flow-bar > :not(h1) { flex-shrink: 0; }
+  .flow-side.closed > .flow-tabs { flex-shrink: 1; min-height: 0; padding: 2px 4px; gap: 0; overflow: hidden auto; }
+  .flow-side.closed .flow-tab { padding: 7px 6px; }
+  .flow-work { grid-row: 3; }
+  .flow-page > .flow-panel { grid-row: 4; }
+  .flow-side:not(.closed) { width: 45vw; border-left: 1px solid var(--border); }
+  .flow-work:has(~ .flow-panel:not(.closed)) { grid-column: 1; }
+  .flow-page > .flow-panel:not(.closed) { grid-area: 3 / 2; width: 45vw; min-height: 0; border-left: 1px solid var(--border); }
+  .flow-panel:not(.closed) .flow-fold .icon { transform: rotate(-90deg); }
+}

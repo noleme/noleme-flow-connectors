@@ -1,0 +1,47 @@
+/* ── The assistant, beside any page ── */
+.app-body { flex: 1; min-height: 0; display: flex; }
+.app-page { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.chat { flex-shrink: 0; min-width: 0; display: flex; flex-direction: column; background: var(--surface); font-size: 13px; line-height: 1.55; }
+.chat-head { display: flex; align-items: center; gap: 8px; padding: 8px 10px 8px 16px; border-bottom: 1px solid var(--border); }
+.chat-head h2 { margin-right: auto; font: 700 14px var(--title); }
+.chat-close { display: inline-grid; place-items: center; width: 28px; height: 28px; background: none; border: none; border-radius: var(--radius); color: var(--text-muted); }
+.chat-close:hover { color: var(--text); background: var(--surface2); }
+/* What only a screen reader is told is placed in it, and not in the window */
+.chat-body { position: relative; flex: 1; min-height: 0; overflow-y: auto; padding: 16px; display: flex; flex-direction: column; gap: 12px; }
+.chat-body > * { flex-shrink: 0; }
+.chat-start { display: grid; gap: 8px; color: var(--text-muted); }
+.chat-start button { padding: 8px 12px; text-align: left; font: inherit; color: var(--text); background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); }
+.chat-start button:hover { background: var(--surface2); }
+.chat-mine { align-self: flex-end; max-width: 85%; padding: 8px 12px; background: var(--accent-soft); border-radius: 10px 10px 2px 10px; white-space: pre-wrap; overflow-wrap: anywhere; }
+
+/* What it does */
+.chat-call { color: var(--text-muted); font-size: 12px; }
+.chat-call summary { list-style: none; display: flex; align-items: center; gap: 6px; }
+.chat-call summary::before { content: ''; flex-shrink: 0; width: 7px; height: 7px; border-radius: 50%; background: var(--good); }
+.chat-call.is-refused summary::before { background: var(--wrong); }
+.chat-call.is-going summary::before { background: var(--accent); animation: chat-wait 1.2s ease-in-out infinite; }
+.chat-call b { flex-shrink: 0; font-weight: 600; color: var(--text); }
+.chat-call summary > span:not(.sr-only) { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-family: var(--mono); font-size: 11px; }
+.chat :is(.chat-call, .chat-ask) pre { max-height: 260px; overflow: auto; font: 11px/1.5 var(--mono); white-space: pre-wrap; overflow-wrap: anywhere; }
+.chat-call pre { margin-top: 6px; padding: 8px 10px; background: var(--surface2); border-radius: var(--radius); }
+.chat-ask { display: grid; gap: 10px; padding: 12px 14px; border: 1px solid var(--accent); border-radius: var(--radius); background: var(--accent-soft); }
+.chat-ask h3 { font: 400 13px var(--sans); }
+.chat-ask dl { display: grid; gap: 2px; }
+.chat-ask dt { font-size: 11px; font-weight: 600; color: var(--text-muted); }
+.chat-ask dd { min-width: 0; margin-bottom: 4px; }
+.chat-ask a { color: var(--yaml-key); font-weight: 600; }
+.chat-replies { display: flex; flex-wrap: wrap; gap: 8px; }
+.chat-busy { color: var(--text-muted); animation: chat-wait 1.2s ease-in-out infinite; }
+@keyframes chat-wait { 50% { opacity: 0.35; } }
+
+.chat-form { display: flex; flex-direction: column; gap: 8px; padding: 12px 16px; border-top: 1px solid var(--border); }
+.chat-form textarea { width: 100%; resize: vertical; min-height: 60px; font: inherit; }
+.chat-form button { align-self: flex-end; }
+
+@media (max-width: 800px) {
+  .app-body > .resize-handle { display: none; }
+  .chat { position: fixed; inset: 0; z-index: 20; width: auto !important; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .chat-call.is-going summary::before, .chat-busy { animation: none; }
+}

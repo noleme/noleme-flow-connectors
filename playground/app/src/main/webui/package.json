@@ -1,0 +1,46 @@
+{
+  "name": "playground-webui",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "start": "vite",
+    "build": "vue-tsc --noEmit && vite build",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@codemirror/commands": "^6.0.0",
+    "@codemirror/lang-java": "6.0.3",
+    "@codemirror/lang-yaml": "6.1.4",
+    "@codemirror/language": "^6.0.0",
+    "@codemirror/lint": "^6.0.0",
+    "@codemirror/state": "^6.0.0",
+    "@dagrejs/dagre": "3.1.5",
+    "@lezer/highlight": "^1.0.0",
+    "@observablehq/plot": "0.6.19",
+    "@xyflow/vue": "2.1.0",
+    "codemirror": "6.0.2",
+    "d3-force": "3.0.1",
+    "d3-selection": "3.0.1",
+    "d3-zoom": "3.0.1",
+    "leaflet": "1.9.4",
+    "markdown-it": "15.2.1",
+    "vue": "3.5.48",
+    "vue-router": "5.7.7",
+    "yaml": "2.9.1"
+  },
+  "devDependencies": {
+    "@types/d3-force": "3.0.10",
+    "@types/d3-selection": "3.0.14",
+    "@types/d3-zoom": "3.0.9",
+    "@types/leaflet": "1.9.23",
+    "@vitejs/plugin-vue": "6.1.1",
+    "@vue/test-utils": "2.6.0",
+    "jsdom": "31.0.1",
+    "typescript": "5.9.3",
+    "vite": "8.4.6",
+    "vitest": "5.1.2",
+    "vue-tsc": "3.4.5"
+  }
+}
