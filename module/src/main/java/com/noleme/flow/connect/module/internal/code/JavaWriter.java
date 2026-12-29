@@ -1,0 +1,233 @@
+package com.noleme.flow.connect.module.internal.code;
+
+import com.noleme.flow.Concurrency;
+import com.noleme.flow.Flow;
+import com.noleme.flow.connect.module.FlowModule;
+import com.noleme.flow.connect.module.code.JavaCode;
+import com.noleme.flow.connect.module.definition.FlowDefinition;
+import com.noleme.flow.connect.module.definition.InvalidFlow;
+import com.noleme.flow.connect.module.definition.InvalidFlow.Problem;
+import com.noleme.flow.connect.module.internal.check.Catalogue;
+import com.noleme.flow.connect.module.internal.check.CheckedFlow;
+import com.noleme.flow.connect.module.internal.check.CheckedFlow.Shared;
+import com.noleme.flow.connect.module.internal.code.Method.Kept;
+import com.noleme.flow.connect.module.internal.core.FlowInput;
+import com.noleme.flow.connect.module.internal.settings.Settings;
+import com.noleme.flow.connect.module.internal.step.StepClass;
+import com.noleme.flow.connect.module.secret.EnvironmentSecretResolver;
+import com.noleme.flow.connect.module.secret.SecretResolver;
+
+import java.lang.reflect.Type;
+import java.lang.reflect.TypeVariable;
+import java.math.BigDecimal;
+import java.time.LocalDate;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.Set;
+import java.util.stream.Collectors;
+import java.util.stream.Stream;
+
+/**
+ * Writes a flow as the Java class that a person would write for it: a method that makes its nodes, one for each flow that is a step, and a
+ * {@code main} that opens its connections and runs it once. {@link MethodWriter} writes the methods.
+ */
+public final class JavaWriter
+{
+    private final Catalogue catalogue;
+    private final JavaTypes types;
+    /* For what isn't a setting of a step */
+    private final JavaValues values;
+    private final Names names = new Names(Stream.concat(Names.OF_OBJECTS.stream(), Stream.of(OF, "main")).toList());
+    private final Map<Use, Method> methods = new LinkedHashMap<>();
+
+    private static final String OF = "of";
+    private static final String YET = ", which can't be written in Java yet";
+
+    /**
+     * Steps that use a flow in the same way call the same method.
+     *
+     * @param linked the inputs that are nodes, by key
+     */
+    private record Use(FlowDefinition flow, Set<String> linked) {}
+
+    private JavaWriter(Catalogue catalogue, String className)
+    {
+        this.catalogue = catalogue;
+        this.types = new JavaTypes(className);
+        this.values = new JavaValues(this.types, new NamedInputs(Map.of(), Map.of(), new Conversions(this.types)));
+    }
+
+    /** @param name that of the flow, which the class is named after */
+    public static JavaCode write(CheckedFlow flow, Catalogue catalogue, String name)
+    {
+        if (!flow.problems().isEmpty())
+            return new JavaCode.Refused(flow.problems());
+        if (flow.steps().isEmpty() && flow.awaited().isEmpty())
+            return new JavaCode.Refused(List.of(Problem.ofFlow("has no step")));
+        /* Its type isn't known without one */
+        if (!flow.awaited().isEmpty())
+            return new JavaCode.Refused(flow.awaited().stream().map(problem -> new Problem(problem.step(), problem.setting(), problem.message() + ". To write it in Java, give that input a default or an example")).toList());
+        var className = Names.ofClass(name);
+        return new JavaWriter(catalogue, className).write(flow, className);
+    }
+
+    private JavaCode write(CheckedFlow flow, String className)
+    {
+        var of = new MethodWriter(this, flow, Set.of(), false).write(OF, JavaTypes.RESULTS);
+        if (!of.problems().isEmpty())
+            return new JavaCode.Refused(of.problems());
+        if (of.kept().isEmpty())
+            return new JavaCode.Refused(List.of(Problem.ofFlow("only asks for its inputs: there is nothing to run")));
+        try {
+            var parts = Stream.of(
+                Stream.of(this.record("public", of)),
+                this.methods.values().stream().filter(method -> method.record().isPresent()).map(method -> this.record("private", method)),
+                Stream.of(of.text(), this.main(flow, of)),
+                this.methods.values().stream().map(Method::text)
+            ).flatMap(some -> some).collect(Collectors.joining("\n"));
+            var body = comment(flow.definition().description()) + "public final class " + className + "\n{\n" + JavaValues.indented(parts.stripTrailing()) + "\n}\n";
+            /* Blank lines have no spaces */
+            var text = body.replaceAll("(?m)^ +$", "");
+            return new JavaCode.Written(className, this.types.importsOf(text) + "\n" + text);
+        }
+        catch (IllegalArgumentException e) {
+            return new JavaCode.Refused(List.of(Problem.ofFlow(InvalidFlow.firstLine(e))));
+        }
+    }
+
+    JavaTypes types()
+    {
+        return this.types;
+    }
+
+    /**
+     * The method that makes the nodes of a flow that is a step.
+     *
+     * @param type such as {@code flows.orders-of-the-day}
+     * @param linked the inputs that are nodes, by key
+     */
+    Method methodOf(String type, CheckedFlow flow, Set<String> linked)
+    {
+        var use = new Use(flow.definition(), linked);
+        if (!this.methods.containsKey(use))
+        {
+            var name = type.substring(FlowDefinition.FLOWS.length() + 1);
+            this.methods.put(use, new MethodWriter(this, flow, linked, true).write(this.names.of(name, "Flow"), Names.ofClass(name)));
+        }
+        return this.methods.get(use);
+    }
+
+    /** @param description that of a flow */
+    static String comment(Optional<String> description)
+    {
+        if (description.isEmpty())
+            return "";
+        /* Java reads an escape in a comment too */
+        var words = description.get().replace("*/", "*&#47;").replace("\\u", "&#92;u").strip().split("\\s+");
+        var lines = new ArrayList<>(List.of(new StringBuilder(" *")));
+        for (var word : words)
+        {
+            if (lines.getLast().length() + word.length() > JavaStyle.DEFAULT.width())
+                lines.add(new StringBuilder(" *"));
+            lines.getLast().append(' ').append(word);
+        }
+        return "/**\n" + String.join("\n", lines) + "\n */\n";
+    }
+
+    private String record(String access, Method method)
+    {
+        return access + " record " + method.record().orElseThrow() + "(" + method.kept().stream().map(one -> one.type() + " " + one.component()).collect(Collectors.joining(", ")) + ") {}\n";
+    }
+
+    /** Runs it once, with its connections and the defaults of its inputs. */
+    private String main(CheckedFlow flow, Method of)
+    {
+        var given = new ArrayList<>(of.connections().values());
+        flow.inputs().values().forEach(asked -> given.add(this.valueOf(asked.input())));
+        var run = new StringBuilder("var results = of(" + String.join(", ", given) + ");\n");
+        run.append("var output = ").append(this.types.name(Flow.class)).append(".createParallel(").append(this.types.name(Concurrency.class)).append(".of(4), ")
+            .append(of.kept().stream().map(one -> "results." + one.component() + "()").collect(Collectors.joining(", "))).append(").run();");
+        of.kept().stream().filter(one -> one.end().isEmpty()).map(Kept::component)
+            .forEach(result -> run.append("\nSystem.out.println(\"").append(result).append(": \" + output.get(results.").append(result).append("()));"));
+
+        var body = of.connections().isEmpty() ? run.toString() : this.opened(of.connections(), run.toString());
+        return "public static void main(String[] args) throws Exception\n{\n" + JavaValues.indented(body) + "\n}\n";
+    }
+
+    /** With its connections, some of which have to be closed. */
+    private String opened(Map<Shared, String> connections, String run)
+    {
+        var kept = new StringBuilder();
+        var closed = new ArrayList<String>();
+        connections.forEach((shared, variable) -> {
+            var opened = "var " + variable + " = " + this.open(shared);
+            if (this.isA(AutoCloseable.class, shared))
+                closed.add(opened);
+            else
+                kept.append(opened).append(";\n");
+        });
+        if (connections.keySet().stream().anyMatch(shared -> !this.isItsSettings(shared)))
+            kept.insert(0, "var secrets = new " + this.types.name(EnvironmentSecretResolver.class) + "(\"FLOW_SECRET_\");\n");
+        if (closed.isEmpty())
+            return kept.append(run).toString();
+        var all = closed.size() == 1 ? closed.getFirst() : "\n" + JavaValues.indented(String.join(";\n", closed)) + "\n";
+        return kept.append("try (").append(all).append(") {\n").append(JavaValues.indented(run)).append("\n}").toString();
+    }
+
+    /** Whether what the steps need is only what the file tells, such as a folder. */
+    private boolean isItsSettings(Shared connection)
+    {
+        var module = this.moduleOf(connection);
+        return module.connection().orElseThrow().settings() == module.needs();
+    }
+
+    /** Whether what its settings open is one. It may be several things, as in {@code <P extends DataSource & AutoCloseable> P open(…)}. */
+    private boolean isA(Class<?> type, Shared connection)
+    {
+        var settings = this.moduleOf(connection).connection().orElseThrow().settings();
+        if (this.isItsSettings(connection))
+            return type.isAssignableFrom(settings);
+        try {
+            var opened = settings.getMethod("open", SecretResolver.class).getGenericReturnType();
+            var all = opened instanceof TypeVariable<?> several ? several.getBounds() : new Type[] {opened};
+            return Arrays.stream(all).map(StepClass::raw).anyMatch(type::isAssignableFrom);
+        }
+        catch (NoSuchMethodException _) {
+            return false;
+        }
+    }
+
+    /** The settings of a connection are a record, which opens it, or is it. */
+    private String open(Shared connection)
+    {
+        var module = this.moduleOf(connection);
+        if (!this.isA(module.needs(), connection))
+            throw new IllegalArgumentException("the connection " + connection.name() + " is of the type " + connection.connection().type() + YET);
+        if (!(Settings.read(module.connection().orElseThrow().settings(), connection.connection().config()) instanceof Settings.Read<?>(var settings)))
+            throw new IllegalStateException(connection.name() + " was checked, and its settings can't be read");
+        return this.values.of(settings) + (this.isItsSettings(connection) ? "" : ".open(secrets)");
+    }
+
+    FlowModule<?> moduleOf(Shared connection)
+    {
+        return this.catalogue.modules().get(connection.connection().type());
+    }
+
+    /** By default, or else its example. Without any, it's an empty value to fill in. */
+    private String valueOf(FlowInput input)
+    {
+        var value = input.byDefault().isPresent() ? input.byDefault() : input.example();
+        return value.isPresent() ? this.values.ofAny(value.get(), Conversions.settingOf(input), "") : switch (input) {
+            case FlowInput.Line _, FlowInput.Text _ -> "\"\"";
+            case FlowInput.Choice(_, var choices, _, _) -> this.values.of(choices.getFirst());
+            case FlowInput.Number _ -> this.types.name(BigDecimal.class) + ".ZERO";
+            case FlowInput.Date _ -> this.types.name(LocalDate.class) + ".now()";
+            case FlowInput.Many _ -> this.types.name(List.class) + ".of()";
+            case FlowInput.Json _ -> this.types.name(Map.class) + ".of()";
+        };
+    }
+}

@@ -19,6 +19,7 @@
         <module>jdbc</module>
         <module>kafka</module>
         <module>micrometer</module>
+        <module>module</module>
         <module>resilience4j</module>
         <module>s3</module>
         <module>samples</module>
@@ -71,8 +72,11 @@
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
         <maven.compiler.release>25</maven.compiler.release>
         <noleme-flow.version>0.20</noleme-flow.version>
+        <agroal.version>3.2.1</agroal.version>
         <aws.version>2.61.6</aws.version>
         <jackson.version>2.23.1</jackson.version>
+        <jackson3.version>3.1.9</jackson3.version>
+        <jsoup.version>1.24.1</jsoup.version>
         <kafka.version>4.4.0</kafka.version>
         <resilience4j.version>2.4.0</resilience4j.version>
         <slf4j.version>2.0.20</slf4j.version>
@@ -125,6 +129,10 @@
                 <groupId>org.apache.maven.plugins</groupId>
                 <artifactId>maven-compiler-plugin</artifactId>
                 <version>${maven-compiler.version}</version>
+                <configuration>
+                    <!-- The settings of a step are what its constructor takes: their names -->
+                    <parameters>true</parameters>
+                </configuration>
             </plugin>
             <plugin>
                 <groupId>org.apache.maven.plugins</groupId>
