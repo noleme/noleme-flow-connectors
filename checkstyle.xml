@@ -9,7 +9,10 @@
         </module>
         <module name="UnusedImports"/>
         <module name="RedundantImport"/>
-        <module name="RedundantModifier"/>
+        <!-- Not the constructors: steps are made by reflection, with the public ones only -->
+        <module name="RedundantModifier">
+            <property name="tokens" value="METHOD_DEF, VARIABLE_DEF, ANNOTATION_FIELD_DEF, INTERFACE_DEF, CLASS_DEF, ENUM_DEF, RECORD_DEF, RESOURCE"/>
+        </module>
         <module name="ModifierOrder"/>
         <module name="MissingOverride"/>
         <module name="EqualsHashCode"/>
