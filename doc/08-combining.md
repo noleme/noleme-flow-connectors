@@ -151,6 +151,35 @@ static Node hourlyTables(Extractor<KafkaReader> kafka, S3Client s3)
 }
 ```
 
+## A Website Read by an Agent
+
+When the pages of a site all look the same, [CSS selectors](17-crawl.md#steps) are all it takes to read them. When they don't, an [agent](19-agent.md) can find the same fields in each:
+
+```java
+static Recipient<Path> jobs(URI site, Agent agent, Path target)
+{
+    var task = AgentTask.of("This is a page of a company's website. Find the job that it offers.");
+    var fields = List.of(
+        AgentField.of("title", Type.TEXT, "The name of the job, if the page is about a single one"),
+        AgentField.of("city", Type.TEXT, "Where the job is"),
+        AgentField.of("salary", Type.INTEGER, "The yearly salary, in euros")
+    );
+    return Flow.from(() -> site)
+        .stream(FlowCrawl.follow(CrawlProperties.of("job-watch/1.0"), CrawlLimits.DEFAULT, link -> link.getPath().startsWith("/jobs/"))).setMaxParallelism(4)
+        .pipe(page -> page.document().text())
+        .pipe(FlowAgent.extract(agent, task, fields)).nonFatal() // a page that the agent can't read is left out
+        .interruptIf(job -> job.get("title") == null)
+        .accumulate(found -> FlowDataFrame.ofMaps().transform(found))
+        .pipe(FlowDataFrame.writeCsv())
+        .join(Flow.from(() -> target), FlowFile.write())
+        .collect()
+    ;
+}
+```
+
+`crawl` still reads the pages, so the agent only gets their text, and each page is a single request to the model.
+Restrict the links that are followed, as here with `/jobs/`: most providers bill each page.
+
 ## Testing a Flow
 
 The part of a flow that matters most is usually the one in the middle, and it has no reason to know where its content comes from.

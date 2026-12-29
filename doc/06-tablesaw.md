@@ -332,8 +332,6 @@ static Recipient<Path> chart(Path orders, Path page)
 |---|---|---|
 | `TablesawOneTable(read, nameColumn)` | `Contents → Table` | makes a single table of many contents, with a column for the name of each |
 
-The steps of [flow files](13-flow-files.md) are in the `step` package: `TablesawReadCsv`, `TablesawSummarizeRows`, `TablesawSortRows`, `TablesawStreamRows` and `TablesawWriteCsv`. See [Steps by Name](01-principles.md#steps-by-name).
-
 `TablesawOneTable` works with the files of a directory:
 
 ```java
@@ -362,6 +360,29 @@ static Recipient<Table> oneTable(S3Client s3)
 
 All of them need to have the same columns, in any order.
 Tablesaw's own `append` leaves out the ones that the first table doesn't have, `TablesawOneTable` fails instead.
+
+## In a File
+
+The module of [flow files](13-flow-files.md) is [`tablesaw`](16-all-steps.md#tablesaw). This is the report of the [first example](#reading-and-writing-a-csv), for all the files of a folder:
+
+```yaml
+connections:
+  sales: { type: files, config: { path: /data/sales } }
+
+steps:
+  files:  { type: files.open, config: { glob: "*.csv" } }
+  orders:
+    type: tablesaw.one-table
+    in: [files.name, files.content]
+    config: { nameColumn: shop, csv: { separator: ";", columns: [{ name: customer }, { name: amount, header: Montant, type: INTEGER }] } }
+  totals: { type: tablesaw.summarize, in: orders, config: { by: [customer], of: [amount], functions: [SUM, COUNT] } }
+  sorted: { type: tablesaw.sort, in: totals, config: { by: ["-Sum [amount]"] } }
+  result: { type: flow.collect, in: sorted, config: { name: totals } }
+```
+
+These steps read, add up and sort. For filters, computed columns and joins, use the ones of [`dflib`](10-dflib.md#in-a-file).
+
+From Java, each step is a class, such as `TablesawSummarizeRows`: see [Steps by Name](01-principles.md#steps-by-name).
 
 ## What Can Go Wrong
 

@@ -150,12 +150,36 @@ static Recipient<Order[]> withBackup(HttpClient client, URI orders, Path backup,
 
 `andThen` makes a single wrapper out of several, in the same order as successive calls to `with`.
 
-## With Settings Only
+## In a File
 
-`ResilienceLimit`, `ResilienceBreaker` and `ResilienceRetry` are what [flow files](13-flow-files.md) have as `resilience.limit`, `resilience.breaker` and `resilience.retry`.
-They take a few settings instead of a configuration of resilience4j, and log what they do: `.with(new ResilienceRetry(3, Duration.ofMillis(500), 2))` makes three attempts, and waits about half a second, then a second.
+[Flow files](13-flow-files.md) have three wrappers, [`resilience.limit`, `resilience.breaker` and `resilience.retry`](16-all-steps.md#resilience). A step names those that it wants in `with`:
 
-Each has a count of its own: give the same one to several steps for a breaker to count the calls of all of them.
+```yaml
+connections:
+  shop: { type: http, config: { base: "https://shop.example.com/api/" } }
+
+steps:
+  ids:    { type: flow.list, config: { items: [1042, 1043, 1051] } }
+  id:     { type: flow.each, in: ids, maxParallelism: 4 }
+  answer:
+    type: http.get-each
+    in: id
+    config: { path: "orders/{}" }
+    with:
+      resilience.limit: { after: PT10S }
+      resilience.breaker: {}
+      resilience.retry: { attempts: 5, pause: PT1S }
+  order:  { type: commons.parse-json, in: answer }
+  result: { type: flow.collect-all, in: order, config: { name: orders } }
+```
+
+* They go around the step in the order [described above](#wrappers), whatever their order in the file.
+* Each step has a breaker of its own.
+* `http.get-each` only opens the answer: a connection that drops while `commons.parse-json` reads it isn't tried again.
+
+From Java, they are the classes `ResilienceLimit`, `ResilienceBreaker` and `ResilienceRetry`, which take a few settings instead of a configuration of resilience4j, and log what they do: `.with(new ResilienceRetry(3, Duration.ofMillis(500), 2))` makes three attempts, and waits about half a second, then a second.
+
+In Java, you can give the same `ResilienceBreaker` to several steps, so that it counts the calls of all of them.
 
 ## Trying Again on a Result
 

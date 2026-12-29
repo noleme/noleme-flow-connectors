@@ -14,7 +14,7 @@ It is for flows that change without a build, or that a user makes in an interfac
 ```
 
 The steps come from modules, which the connectors declare.
-A module is there as soon as its connector is a dependency next to this one: `noleme-flow-connect-s3` brings `s3.list` or `s3.save`, and so on. Here are [all of them](16-all-steps.md).
+A module is available as soon as its connector is a dependency too: `noleme-flow-connect-s3` brings `s3.list` or `s3.save`, and so on. Here are [all of them](16-all-steps.md).
 
 > 💡 The other way around, a connector doesn't bring this library: you only have it if you ask for it.
 
@@ -44,6 +44,7 @@ steps:
 | `maxParallelism` | for a step that starts a stream |
 | `nonFatal` | `true` for leaving out a value that it fails on |
 | `with` | what it is called through, such as `resilience.retry` |
+| `inside` | for a step that is [another flow](#several-flows), what to change in the steps of that one |
 
 Running it takes a few lines:
 
@@ -66,7 +67,104 @@ The output has `totals`, as the file says.
 
 `forRun` reads what the run is given, puts it in the settings that name an input, as `${day}`, and checks them again.
 
-What fails in a step that says `nonFatal: true` is logged as a warning. To be told instead, give a `Watcher`: `flow.build(connections.and(FlowTypes.FLOW.with(watcher)))`.
+A file can also be in JSON, with the same names. `FlowDefinition.ofYaml(text)` reads either from a text, for flows that are kept elsewhere than in files.
+
+### Links Between Steps
+
+* A step follows the ones that it names in `in`, whatever their order in the file.
+* One that starts a stream, such as `s3.list` or `flow.each`, has the steps after it run for each item. `flow.all`, `flow.collect-all` or `dflib.table-all` go back to a single value.
+* `maxParallelism`, on the step that starts a stream, is how many items are handled at once.
+* `flow.collect` keeps a value as a result of the run, under a name of your choice.
+
+### When a Step Fails
+
+By default, the run fails. A step can also be tried again, and leave out the values that it fails on:
+
+```yaml
+connections:
+  partner: { type: http, config: { base: "https://partner.example.com/" } }
+
+steps:
+  skus:   { type: flow.list, config: { items: [MUG-1, POT-7] } }
+  sku:    { type: flow.each, in: skus, maxParallelism: 4 }
+  answer:
+    type: http.get-each
+    in: sku
+    config: { path: "products/{}" }
+    with: { resilience.retry: { attempts: 3 } }
+    nonFatal: true
+  found:  { type: commons.parse-json, in: answer }
+  result: { type: flow.collect-all, in: found, config: { name: products } }
+```
+
+What is in `with` comes from [`resilience`](12-resilience.md#in-a-file). What `nonFatal` leaves out is logged as a warning, or [told to your application](#following-a-run).
+
+## Several Flows
+
+A flow can be a step of another. Its type is then `flows.` followed by its name. It has the inputs of that flow, and its outputs are the results:
+
+```java
+static Output runOne(String name, Map<String, FlowDefinition> flows, Map<String, Connection> shared, SecretResolver secrets) throws Exception
+{
+    var all = new HashMap<String, FlowDefinition>();
+    flows.forEach((other, flow) -> all.put(other, flow.within(shared))); // each hides those of the same name with its own
+
+    var flow = TYPES.with(all).check(all.get(name)).forRun(Map.of());
+    try (var connections = flow.connect(secrets)) {
+        return Flow.createPipeline(flow.build(connections.and())).run(flow.input());
+    }
+}
+```
+
+With a flow named `orders-of-the-day`, another one can have `{ type: flows.orders-of-the-day, in: day }`, and use the result `right` as `orders.right` if that step is named `orders`.
+
+`within` gives a flow the connections that several share. Those that a flow has itself come first.
+
+## Following a Run
+
+A `Watcher` is told what happens in a run, and can hold its streams back:
+
+```java
+record Followed(Consumer<String> log, AtomicBoolean isOver) implements Watcher
+{
+    @Override
+    public void failed(String step, DeadLetter<?> letter)
+    {
+        this.log.accept(step + " left out " + letter.value() + ": " + letter.cause().getMessage());
+    }
+
+    /* What a flow.sample was given */
+    @Override
+    public void saw(String step, String name, int last, Object value)
+    {
+        this.log.accept(name + ": " + value);
+    }
+
+    @Override
+    public Pace paceOf(String step)
+    {
+        return this.isOver.get() ? Pace.STOP : Pace.GO_ON;
+    }
+}
+```
+
+```java
+static Output follow(Path file, Watcher watcher, SecretResolver secrets) throws Exception
+{
+    var flow = TYPES.check(FlowDefinition.read(file)).forRun(Map.of());
+
+    try (var connections = flow.connect(secrets)) {
+        return Flow.createPipeline(flow.build(connections.and(FlowTypes.FLOW.with(watcher)))).run(flow.input());
+    }
+}
+```
+
+* `failed` has what a `nonFatal` step left out.
+* `saw` has what goes through each `flow.sample`, such as the last values of a stream that never ends.
+* `paceOf` is asked before each item of a stream. `WAIT` holds it back until it's asked again. `STOP` ends it there, and what follows completes with what it gave.
+* `flow.streams()` tells which steps can be held back, and `flow.endless()` which ones only stop with the run, such as `kafka.read`.
+
+[Metrics](11-micrometer.md) work as for any other flow, since the runtime is yours.
 
 ## Checking
 
@@ -80,7 +178,18 @@ static List<Problem> check(Path file)
 }
 ```
 
-`describe()` gives all the types there are, with a JSON schema for the settings of each, for an interface to be made of.
+A `Problem` has the `step`, the `setting` and the `message`. Nothing is connected to, so a wrong password or a missing table is only known by a run.
+
+To make an interface for these files:
+
+| | |
+|---|---|
+| `TYPES.describe()` | the modules, with their steps and their connections. Each has a description in Markdown, and a JSON schema for its settings |
+| `TYPES.check(flow).inputs()` | what a run is given, with a JSON schema for each |
+| `TYPES.check(flow).results()` | the results of a run, with the step that gives each |
+| `TYPES.check(flow).inside(step)` | what a slice, or a flow that is a step, is made of |
+
+[The playground](14-playground.md) is made with these.
 
 ## A Flow in Java
 
@@ -111,26 +220,35 @@ public static Results of(S3Client store, LocalDate day)
 Its `main` opens the connections, with their secrets from the environment, and runs the flow once with the defaults of its inputs.
 [OrdersOfTheDay](../samples/src/main/java/com/noleme/flow/connect/samples/OrdersOfTheDay.java) is the whole class.
 
-It takes the steps of every connector, and [your own](#your-own-steps):
+It supports the steps of every connector, and [your own](#your-own-steps):
 
 * a flow that is a step is a method of its own, such as `ordersOfTheDay(store, day).right()`
-* `${key}` in a setting is the argument that has its value, as in `"reports/" + name + ".csv"` or `pages.intValueExact()`
+* `${key}` in a setting is the argument that has its value, as in `"reports/" + name + ".csv"` or `pages.intValueExact()`. In SQL, `${key}` stays in the text, and the value is passed separately: `Map.of("day", day)`
 * `flow.sample` logs the first values
 
-The minimum and the maximum of an input aren't checked there: they are for who fills in a form.
-For what it can't write, it gives a `JavaCode.Refused` that tells where. One such case is `${key}` in what a step changes `inside` the flow that it is.
+If some steps only exist in your application, say which ones: `toJava("orders-of-the-day", type -> type.getPackageName().startsWith("com.example.app"))` writes them as comments, along with the steps that depend on them.
+
+The class doesn't check the minimum and the maximum of an input: they are meant for forms.
+If a flow can't be written in Java, you get a `JavaCode.Refused` that says where the problem is. This happens, for example, when a step that is another flow has a `${key}` in its `inside`.
 
 ## Secrets
 
 A connection has the names of its secrets rather than their values, as in `accessKey: { secret: STORE_KEY }`.
-Values come from a `SecretResolver`: `EnvironmentSecretResolver`, `DirectorySecretResolver`, both with a `CompositeSecretResolver`, or your own.
+Values come from a `SecretResolver`:
+
+| | where `STORE_KEY` is |
+|---|---|
+| `new EnvironmentSecretResolver("FLOW_SECRET_")` | in the environment variable `FLOW_SECRET_STORE_KEY`. The prefix keeps the other variables of the process out of reach |
+| `new DirectorySecretResolver(Path.of("secrets"))` | in the file `secrets/STORE_KEY`, such as one that Kubernetes mounts |
+| `new CompositeSecretResolver(List.of(first, second))` | in the first one that has it |
+| your own | wherever `find(key)` looks for it: a vault, for example |
 
 > 🚨 Whoever can write a file can reach whatever its connections reach, and name any secret that the resolver finds.
 
 ## Your Own Steps
 
 A step is a public class: an actor of noleme-flow, such as an `Extractor` or a `Transformer`, or a `Slice`.
-What its constructor takes is its settings, which its schema and its checks are made from. A module gives it a name and a description:
+The parameters of its constructor are its settings: the schema and the checks are made from them. A module gives the step a name and a description:
 
 ```java
 public record CallsModule() implements FlowModule<None>
@@ -187,14 +305,27 @@ And its step can then be used in a file:
 hello: { type: com.acme.calls.greeting, config: { name: ada, times: 2 } }
 ```
 
-`FlowModule.all()` finds the modules of the class path, and `FlowModule.in(classLoader)` those of a class loader of yours. The playground loads the ones that you [put in a folder](14-playground.md#your-own-modules).
+`FlowModule.all()` finds the modules of the class path, and `FlowModule.in(classLoader)` those of your own class loader. The playground loads the ones that you [put in a folder](playground/modules.md#your-own-modules).
 
-The name of a module starts with a namespace, such as your domain, for two libraries not to have the same one.
-It should never change, as files depend on it. The modules of the connectors are the only ones that go without theirs in a file.
+The name of a module starts with a namespace, such as your domain, so that two libraries can't have the same one.
+It should never change, as files depend on it. Only the modules of the connectors are written without their namespace in a file.
 
 A setting can be left out if it is an `Optional`, or if it has a `defaultValue`.
 Settings that go together are better in a record, which can hold all of its defaults in a public constant named `DEFAULT`, for Java code to use them too.
 `CrawlProperties` is an example: the steps that take it mark it `@JsonUnwrapped`, and its settings are then among theirs in a file.
+
+These tell more about a setting:
+
+| | |
+|---|---|
+| `@JsonPropertyDescription("How many times")` | what it is, in Markdown |
+| `@Limits(min = 1, max = 100)` | what a number can be |
+| `@Multiline` | a text with several lines, such as a query |
+| the type `Secret` | the name of a secret. The module asks the `SecretResolver` for its value when it opens a connection |
+
+`${key}` is replaced with its value before the step receives the text. If this text is code, such as a query, an input could change what it does.
+The step can receive the inputs separately instead, with one more parameter: `@InputsOf("sql") Map<String, Object> inputs`. The text then keeps its `${key}`, and the step decides what to do with each value.
+Such a class also has the same constructor without this parameter. `JdbcQueryRows` is an example.
 
 A setting can also be one of several records. Its type is then an interface, with Jackson's `@JsonTypeInfo(use = Id.NAME, property = "provider")` and `@JsonSubTypes`:
 the setting `provider` tells which record it is, and the page shows the settings of that one. `Provider`, for [agents](19-agent.md#in-a-file), is an example.
@@ -203,11 +334,13 @@ The class says the rest: what goes in and out, and what kind of step it is.
 
 * a `Transformer` that gives something `AutoCloseable` is opened, and one that gives a `Generator` starts a stream
 * a `BiTransformer` joins two values, whose names follow its class: `NodeType.of("write", "Writes bytes as an object", S3WriteObject.class, "bytes", "to")`
-* a slice can't be a record: compile it with `-parameters`, for the names of its settings to be known
+* a slice can't be a record: compile it with `-parameters`, so that the names of its settings are known
 * if a class has several constructors, `@JsonCreator` tells which one takes the settings
+* a slice that starts a stream is declared with `NodeType.ofStream`, so that a run can hold it back, or with `NodeType.ofEndlessStream` if it only stops with the run
+* for a step that takes anything, `Items` reads what the others give: `Items.fields(item)` has the fields of an item, and `Items.each(value)` the items of a list or the rows of a table
 
 The same class goes in a flow that is written in Java: `Flow.from(new Greeting("ada", 2))`.
 
-What a step is called `with` is a class as well, which implements `Wrapper`. A module gives them in `wrappers()`, with `WrapperType.of("retry", "Calls a step again after a failure", ResilienceRetry.class)`.
+A wrapper, which steps name in `with`, is also a class: it implements `Wrapper`. A module lists its wrappers in `wrappers()`, with `WrapperType.of("retry", "Calls a step again after a failure", ResilienceRetry.class)`.
 
-A module whose steps need a client says how to make it from a connection, in `connection()`. A step then takes the client in its constructor, next to its settings. The one of [`s3`](/s3/src/main/java/com/noleme/flow/connect/s3/module/S3Module.java) is a good example.
+A module whose steps need a client says how to make it from a connection, in `connection()`: `new ConnectionType<>("A store of objects", S3Store.class, S3Store::open)` has a record of settings, and the function that opens it with the secrets. A step then takes the client in its constructor, next to its settings. The one of [`s3`](/s3/src/main/java/com/noleme/flow/connect/s3/module/S3Module.java) is a good example.

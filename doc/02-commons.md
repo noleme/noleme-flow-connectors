@@ -33,15 +33,13 @@ It only depends on [Jackson](https://github.com/FasterXML/jackson), the rest is 
 | `FlowHttp.send(client)` | `HttpRequest → InputStream` | for headers, timeouts, or a `POST` |
 | `FlowHttp.within(base)` | `String → URI` | for paths and links that come from outside: `../admin` and `https://elsewhere/` fail |
 
-The steps of [flow files](13-flow-files.md) are in the `step` package: `CommonsOpenText`, `CommonsGunzip`, `CommonsGzip`, `CommonsSplitLines`, `CommonsParseJson`, `CommonsJsonValues`, `CommonsFromJson` and `CommonsToJson`, then `FilesReadFile` and `FilesWriteFile`, which take a `FilesFolder`, and `HttpGet` and `HttpGetEach`, which take what an `HttpApi` opens. See [Steps by Name](01-principles.md#steps-by-name).
-
 There are three generators, in the `generator` package:
 
 * `IterableGenerator` goes through any `Iterable`
 * `BatchGenerator` groups the items of another generator
 * `PageGenerator` goes from page to page, for paginated APIs
 
-And a class for what doesn't fit in a single step: `PendingFile` is a file that a whole stream writes to, it only appears once you call `commit()` and is deleted if you don't.
+And a class for what doesn't fit in a single step: `PendingFile` is a file that a whole stream writes to, with `append(bytes)` or `appendLine(bytes)`. It only appears once you call `commit()`, and is deleted if you don't.
 
 ## Files
 
@@ -317,6 +315,8 @@ static Recipient<Map<String, Long>> refusedLines(Path orders, Path refused)
 
 `FlowHttp` relies on the JDK's own `HttpClient`, which you create once and share.
 
+`get` and `getBytes` wait 2 minutes for an answer, then fail. From Java 26 on, this is the time for the whole response, so large downloads may need more: `FlowHttp.get(client, new HttpProperties(Duration.ofHours(1), 500))`. With `send`, each request has its own `timeout`, and waits forever without one.
+
 Downloading a list of files, and skipping the ones that are missing:
 
 ```java
@@ -403,14 +403,14 @@ static Recipient<Collection<Order>> goneOnly(HttpClient client, List<URI> orders
 }
 ```
 
-There is no connector for HTML, as [jsoup](https://jsoup.org) is a single call away:
+For the text of a few pages, [jsoup](https://jsoup.org) is a single call away. To follow the links of a site, or to take the same fields from many pages, there is [`crawl`](17-crawl.md).
 
 ```java
 static Recipient<List<String>> webPages(HttpClient client, List<URI> pages)
 {
     return Flow.stream(() -> new IterableGenerator<>(pages)).setMaxParallelism(4)
         .open(FlowHttp.get(client))
-        .pipe(html -> Jsoup.parse(html, null, "")) // jsoup itself: there is no module for it
+        .pipe(html -> Jsoup.parse(html, null, "")) // jsoup itself
         .stream(page -> new IterableGenerator<>(page.select("h1, h2").eachText()))
         .accumulate()
         .accumulate(titles -> titles.stream().flatMap(Collection::stream).toList())
@@ -431,6 +431,7 @@ static Recipient<List<String>> webPages(HttpClient client, List<URI> pages)
 | `HttpFollowPages(api, path, items, next)` | `Void → JsonNode` | the items of an API that answers page after page, in JSON |
 | `CommonsSkipDone(target, done)` | `I → Todo<I, O>` | leaves out what a previous run did |
 | `CommonsWriteWindows(duration, encode, target, write)` | `T → L` | writes a file or an object per window of time |
+| `CommonsJsonLines()` | `C → byte[]` | writes a list as JSON, an item per line ; an empty list gives nothing, rather than an empty file |
 
 With `FilesWriteLines`, filtering a large file into another one becomes:
 
@@ -449,6 +450,43 @@ static Recipient<Path> filterLargeFile(Path orders, Path large)
 ```
 
 The other ones are covered in the pages of the connectors they are combined with, and in the [last page](/doc/08-combining.md).
+
+## In a File
+
+[Flow files](13-flow-files.md) have these steps in three modules: [`commons`](16-all-steps.md#commons), [`files`](16-all-steps.md#files) and [`http`](16-all-steps.md#http). This flow reads an API page after page, and saves what it gives to a compressed file:
+
+```yaml
+connections:
+  api:     { type: http, config: { base: "https://api.example.com/v2/", token: { secret: API_TOKEN } } }
+  exports: { type: files, config: { path: /data/exports } }
+
+steps:
+  orders: { type: http.pages, config: { path: "orders?size=100", items: orders, next: next } }
+  name:   { type: flow.text, config: { text: orders.jsonl.gz } }
+  file:   { type: files.write-lines, in: [orders, name], config: { gzip: true } }
+  result: { type: flow.collect, in: file, config: { name: file } }
+```
+
+An [`http` connection](16-all-steps.md#connections-of-http) works in one of two ways:
+
+* with a `base`, steps have paths under that address, and can't reach any other. It can sign in with a `token`, a `login`, or a `key` in a header of its own. Redirections aren't followed, as they could lead anywhere
+* without a `base`, steps have whole addresses, and nothing is sent to sign in
+
+Its `timeout` is for a whole response, 2 minutes by default: raise it for large downloads.
+
+The steps of a [`files` connection](16-all-steps.md#connections-of-files) read and write in its folder, and can't leave it.
+
+From Java, these connections are the records `HttpApi` and `FilesFolder`, and each step is a class, such as `FilesReadFile`: see [Steps by Name](01-principles.md#steps-by-name).
+
+## Settings
+
+Some of the steps have a version that takes settings, as in `FlowText.chunks(new TextProperties(8 * 1024 * 1024))`:
+
+| | default | |
+|---|---|---|
+| `TextProperties.chunkSize` | 1 MiB | how many bytes a chunk of `FlowText.chunks` and `chunksWithHeader` has, or a little less since it ends with a whole line |
+| `HttpProperties.timeout` | 2 min | how long `FlowHttp.get` and `getBytes` wait for an answer |
+| `HttpProperties.longestReason` | 500 | how many bytes of a refusal `FlowHttp.get`, `getBytes` and `send` put in the message of their failure |
 
 ## What Can Go Wrong
 

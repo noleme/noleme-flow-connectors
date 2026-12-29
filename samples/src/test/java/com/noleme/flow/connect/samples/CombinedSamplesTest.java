@@ -1,5 +1,9 @@
 package com.noleme.flow.connect.samples;
 
+import com.noleme.flow.connect.agent.Agent;
+import com.noleme.flow.connect.agent.model.AgentConversation;
+import com.noleme.flow.connect.agent.model.AgentModel;
+import com.noleme.flow.connect.agent.model.AgentQuestion;
 import com.noleme.flow.connect.support.Broker;
 import com.noleme.flow.connect.support.FakeS3;
 import com.noleme.flow.connect.support.FakeWeb;
@@ -25,11 +29,11 @@ import java.util.zip.GZIPOutputStream;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipOutputStream;
 
-import static com.noleme.flow.connect.samples.Orders.connect;
 import static com.noleme.flow.connect.samples.Orders.A;
 import static com.noleme.flow.connect.samples.Orders.B;
 import static com.noleme.flow.connect.samples.Orders.C;
 import static com.noleme.flow.connect.samples.Orders.TOTALS;
+import static com.noleme.flow.connect.samples.Orders.connect;
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
@@ -172,5 +176,35 @@ class CombinedSamplesTest
             Thread.sleep(5);
         run.interrupt();
         run.join();
+    }
+
+    @ParameterizedTest @EnumSource
+    void jobs(Runner runner) throws Exception
+    {
+        this.web.put("/", "<a href='/jobs/1'>One</a><a href='/jobs/2'>Two</a><a href='/about'>About</a>");
+        this.web.put("/jobs/1", "<h1>Potter</h1><p>In Lyon, 31 k€ a year");
+        this.web.put("/jobs/2", "<p>This job was filled");
+        var agent = new Agent((Answering) question -> question.message().contains("Potter")
+            ? "{\"title\":\"Potter\",\"city\":\"Lyon\",\"salary\":31000}"
+            : "{\"title\":null,\"city\":null,\"salary\":null}"
+        );
+        var written = CombinedSamples.jobs(this.web.uri("/"), agent, this.dir.resolve("jobs.csv"));
+        assertEquals("title,city,salary\nPotter,Lyon,31000\n", Files.readString(runner.run(written).get(written)).replace("\r\n", "\n"));
+    }
+
+    /** Stands for a provider: what it answers is told by the test. */
+    private interface Answering extends AgentModel
+    {
+        @Override
+        String answer(AgentQuestion question);
+
+        @Override
+        default AgentConversation begin()
+        {
+            throw new UnsupportedOperationException("a flow has no conversations");
+        }
+
+        @Override
+        default void close() {}
     }
 }
