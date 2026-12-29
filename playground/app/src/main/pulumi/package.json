@@ -1,0 +1,52 @@
+{
+  "name": "@noleme/flow-playground-pulumi",
+  "version": "0.0.0",
+  "description": "Pulumi component resource for deploying the Noleme Flow playground to Kubernetes",
+  "main": "bin/index.js",
+  "types": "bin/index.d.ts",
+  "files": [
+    "bin",
+    "README.md"
+  ],
+  "publishConfig": {
+    "access": "public"
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "check": "tsc --noEmit",
+    "test": "vitest run",
+    "prepare": "npm run build"
+  },
+  "author": "Pierre Lecerf",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/noleme/noleme-flow-connectors.git",
+    "directory": "playground/app/src/main/pulumi"
+  },
+  "homepage": "https://github.com/noleme/noleme-flow-connectors/blob/master/doc/kubernetes/README.md",
+  "bugs": {
+    "url": "https://github.com/noleme/noleme-flow-connectors/issues"
+  },
+  "license": "MIT",
+  "keywords": [
+    "noleme",
+    "flow",
+    "etl",
+    "pulumi",
+    "kubernetes",
+    "iac"
+  ],
+  "dependencies": {
+    "yaml": "^2.9.1"
+  },
+  "peerDependencies": {
+    "@pulumi/kubernetes": "^4.8.1",
+    "@pulumi/pulumi": "^3.0.0"
+  },
+  "devDependencies": {
+    "@pulumi/kubernetes": "4.35.2",
+    "@pulumi/pulumi": "3.283.0",
+    "typescript": "5.9.3",
+    "vitest": "5.1.2"
+  }
+}
