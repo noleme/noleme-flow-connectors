@@ -4,6 +4,7 @@ import com.fasterxml.jackson.annotation.JsonProperty;
 import com.fasterxml.jackson.annotation.JsonPropertyDescription;
 import com.fasterxml.jackson.annotation.JsonUnwrapped;
 import com.noleme.flow.connect.module.definition.Formats;
+import com.noleme.flow.connect.module.settings.InputsOf;
 import com.noleme.flow.connect.module.settings.Limits;
 import com.noleme.flow.connect.module.settings.Multiline;
 import tools.jackson.core.JacksonException;
@@ -126,6 +127,12 @@ public record Setting(String name, Type type, List<AnnotatedElement> from, Optio
     Optional<Limits> limits()
     {
         return this.told(Limits.class);
+    }
+
+    /** The one whose inputs it has, for a parameter that isn't a setting itself. */
+    public Optional<String> inputsOf()
+    {
+        return this.told(InputsOf.class).map(InputsOf::value);
     }
 
     boolean isMultiline()

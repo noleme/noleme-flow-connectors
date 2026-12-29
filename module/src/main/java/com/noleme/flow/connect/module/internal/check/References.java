@@ -5,7 +5,9 @@ import com.noleme.flow.connect.module.definition.FlowDefinition.Change;
 import com.noleme.flow.connect.module.definition.FlowDefinition.Step;
 import com.noleme.flow.connect.module.definition.Formats;
 import com.noleme.flow.connect.module.definition.InvalidFlow.Problem;
+import com.noleme.flow.connect.module.internal.step.MadeClass;
 import com.noleme.flow.connect.module.item.Items;
+import com.noleme.flow.connect.module.settings.InputsOf;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.node.ArrayNode;
 import tools.jackson.databind.node.ObjectNode;
@@ -18,6 +20,7 @@ import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import java.util.function.BiFunction;
@@ -32,9 +35,12 @@ import java.util.stream.Stream;
  * <p>
  * A setting that is only {@code ${most}} is the value itself, such as a number or a list. {@code $${most}} is that text, without a
  * dollar.
+ * <p>
+ * A text whose step takes its inputs apart stays as it is written: see {@link InputsOf}.
  */
 final class References
 {
+    private final Catalogue catalogue;
     private final Map<String, Argument> arguments;
     private final List<Problem> problems = new ArrayList<>();
     private final List<Problem> awaited = new ArrayList<>();
@@ -48,14 +54,18 @@ final class References
     /** What an input of the flow stands for in its settings. */
     sealed interface Argument
     {
-        record Known(JsonNode value) implements Argument
+        /**
+         * @param value as a setting has it
+         * @param given what it is, for a step that takes it apart
+         */
+        record Known(JsonNode value, Object given) implements Argument
         {
             /** A whole number stays one, however it was typed: a setting that counts doesn't take 12.0. */
             static Known of(Object value)
             {
                 return new Known(value instanceof BigDecimal number && number.stripTrailingZeros().scale() <= 0
                     ? Formats.JSON.getNodeFactory().numberNode(number.toBigIntegerExact())
-                    : Items.json(value));
+                    : Items.json(value), value);
             }
         }
 
@@ -85,15 +95,16 @@ final class References
         }
     }
 
-    private References(Map<String, Argument> arguments)
+    private References(Catalogue catalogue, Map<String, Argument> arguments)
     {
+        this.catalogue = catalogue;
         this.arguments = arguments;
     }
 
     /** @param arguments what each input stands for, by key */
     static Filled fill(FlowDefinition flow, Catalogue catalogue, Map<String, Argument> arguments)
     {
-        var references = new References(arguments);
+        var references = new References(catalogue, arguments);
         Map<String, Step> steps = new LinkedHashMap<>();
         Map<String, Set<CheckedFlow.Taken>> taken = new HashMap<>();
         flow.steps().forEach((name, step) -> {
@@ -107,12 +118,18 @@ final class References
         return new Filled(new FlowDefinition(flow.description(), flow.connections(), steps), references.problems.stream().distinct().toList(), references.awaited.stream().distinct().toList(), taken);
     }
 
-    /** What the settings of a step that name an input are made of, by where they are. Those of the steps that it changes are left out. */
-    static Map<String, List<Piece>> named(Step step)
+    /**
+     * What the settings of a step that name an input are made of, by where they are. Those of the steps that it changes are left out.
+     *
+     * @param apart those whose inputs come apart. Each input is there on its own, as in {@code sql.day}
+     */
+    static Map<String, List<Piece>> named(Step step, Set<String> apart)
     {
         Map<String, List<Piece>> named = new LinkedHashMap<>();
         BiFunction<String, String, JsonNode> reader = (text, path) -> {
-            if (isOpen(text))
+            if (apart.contains(path))
+                keys(text).forEach(key -> named.put(path + "." + key, List.of(new Piece.Key(key))));
+            else if (isOpen(text))
                 named.put(path, pieces(text));
             return StringNode.valueOf(text);
         };
@@ -148,7 +165,12 @@ final class References
     /** Whether a setting that is filled still has a reference. */
     static boolean isOpen(String text)
     {
-        return REFERENCE.matcher(text).results().anyMatch(found -> found.group(1) != null);
+        return !keys(text).isEmpty();
+    }
+
+    private static List<String> keys(String text)
+    {
+        return REFERENCE.matcher(text).results().map(found -> found.group(1)).filter(Objects::nonNull).map(String::strip).distinct().toList();
     }
 
     /** The settings of a step as they are read, once they are filled. What it changes inside is for the flow that it is. */
@@ -165,14 +187,19 @@ final class References
 
     private Step fill(Step step)
     {
-        return with(step, this.fill(step.config(), ""), this.fillAll(step.with(), "with."), this.fillInside(step.inside(), "inside."));
+        return with(step, this.fill(step.config(), "", this.apartIn(step)), this.fillAll(step.with(), "with."), this.fillInside(step.inside(), "inside.", this.catalogue.flow(step)));
+    }
+
+    private Set<String> apartIn(Step step)
+    {
+        return this.catalogue.declared(step).flatMap(declared -> declared.type().step()).map(type -> type.made().apart()).orElse(Set.of());
     }
 
     /** The inputs are what the references are to. */
     private Step refuse(Step step)
     {
         each(step.config(), "", (text, path) -> {
-            REFERENCE.matcher(text).results().filter(found -> found.group(1) != null).forEach(found -> this.tell(path, "has ${" + found.group(1) + "}, and an input can't take the value of another"));
+            keys(text).forEach(key -> this.tell(path, "has ${" + key + "}, and an input can't take the value of another"));
             return StringNode.valueOf(text);
         });
         return step;
@@ -180,31 +207,54 @@ final class References
 
     private Map<String, ObjectNode> fillAll(Map<String, ObjectNode> with, String path)
     {
-        return mapped(with, (name, config) -> this.fill(config, path + name));
+        return mapped(with, (name, config) -> this.fill(config, path + name, Set.of()));
     }
 
-    private Map<String, Change> fillInside(Map<String, Change> inside, String path)
+    /** @param flow the one that is changed. Empty if there is none, which is told elsewhere */
+    private Map<String, Change> fillInside(Map<String, Change> inside, String path, Optional<FlowDefinition> flow)
     {
-        return mapped(inside, (name, change) -> new Change(
-            change.connection(),
-            this.fill(change.config(), path + name),
-            change.maxParallelism(),
-            change.nonFatal(),
-            change.with().map(with -> this.fillAll(with, path + name + ".with.")),
-            this.fillInside(change.inside(), path + name + ".inside.")
-        ));
+        return mapped(inside, (name, change) -> {
+            var changed = flow.map(FlowDefinition::steps).map(steps -> steps.get(name));
+            return new Change(
+                change.connection(),
+                this.fill(change.config(), path + name, changed.map(this::apartIn).orElse(Set.of())),
+                change.maxParallelism(),
+                change.nonFatal(),
+                change.with().map(with -> this.fillAll(with, path + name + ".with.")),
+                this.fillInside(change.inside(), path + name + ".inside.", changed.flatMap(this.catalogue::flow))
+            );
+        });
     }
 
-    private ObjectNode fill(ObjectNode config, String path)
+    /** @param apart the names of those whose inputs come apart */
+    private ObjectNode fill(ObjectNode config, String path, Set<String> apart)
     {
-        return each(config, path, this::fill);
+        var prefix = path.isEmpty() ? "" : path + ".";
+        var filled = each(config, path, (text, at) -> apart.stream().map(prefix::concat).anyMatch(at::equals) ? StringNode.valueOf(text) : this.fill(text, at));
+        for (var name : apart)
+        {
+            var where = MadeClass.inputsOf(name);
+            /* Those of a step that is changed from outside can have been given there */
+            if (filled == null || !(filled.get(name) instanceof StringNode text) || filled.has(where))
+                continue;
+            var arguments = new LinkedHashMap<String, Argument>();
+            keys(text.asString()).forEach(key -> arguments.put(key, this.valueOf(key, prefix + name)));
+            Map<String, Object> given = new LinkedHashMap<>();
+            arguments.forEach((key, argument) -> {
+                if (argument instanceof Argument.Known known)
+                    given.put(key, known.given());
+            });
+            if (given.size() == arguments.size())
+                filled.set(name, escaped(text)).set(where, Formats.JSON.getNodeFactory().pojoNode(given));
+        }
+        return filled;
     }
 
     private JsonNode fill(String text, String path)
     {
         var whole = REFERENCE.matcher(text);
         if (whole.matches())
-            return this.valueOf(whole.group(1), path) instanceof Argument.Known(var value) ? escaped(value) : StringNode.valueOf(text);
+            return this.valueOf(whole.group(1), path) instanceof Argument.Known(var value, _) ? escaped(value) : StringNode.valueOf(text);
 
         var filled = new StringBuilder();
         var found = REFERENCE.matcher(text);
@@ -223,7 +273,7 @@ final class References
 
     private Optional<String> textOf(String key, String path)
     {
-        if (!(this.valueOf(key, path) instanceof Argument.Known(var value)))
+        if (!(this.valueOf(key, path) instanceof Argument.Known(var value, _)))
             return Optional.empty();
         if (value.isValueNode())
             return Optional.of(value.asString());

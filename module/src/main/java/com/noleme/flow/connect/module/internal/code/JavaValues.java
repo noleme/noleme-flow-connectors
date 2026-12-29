@@ -30,6 +30,9 @@ final class JavaValues
     private final JavaTypes types;
     private final NamedInputs named;
 
+    /* What Map.of takes */
+    private static final int MOST_IN_A_MAP = 10;
+
     /** @param name what the constructor calls it */
     record Argument(String name, String value) {}
 
@@ -120,12 +123,27 @@ final class JavaValues
     String make(MadeClass made, Arguments settings, String prefix, Supplier<String> client)
     {
         return make(this.types, made.constructor().getDeclaringClass(), IntStream.range(0, settings.values().size())
+            /* The class has the same constructor without the inputs */
+            .filter(i -> made.parameters().get(i).inputsOf().isEmpty() || !Optional.of(Map.of()).equals(settings.values().get(i)))
             .mapToObj(i -> {
                 var setting = made.parameters().get(i);
+                if (setting.inputsOf().isPresent())
+                    return new Argument(setting.name(), this.inputs(prefix + setting.inputsOf().get(), (Map<?, ?>) settings.values().get(i).orElseThrow()));
                 return settings.values().get(i).map(value -> this.argument(setting, value, prefix)).orElseGet(() -> new Argument(setting.name(), client.get()));
             })
             .toList())
         ;
+    }
+
+    /** @param path where the setting that names them is */
+    private String inputs(String path, Map<?, ?> inputs)
+    {
+        if (inputs.size() > MOST_IN_A_MAP)
+            throw new IllegalArgumentException("names more than " + MOST_IN_A_MAP + " inputs in " + path + ", which can't be written in Java yet");
+        return this.types.name(Map.class) + inputs.keySet().stream()
+            .map(String::valueOf)
+            .map(key -> text(key) + ", " + this.named.apart(path + "." + key, key))
+            .collect(Collectors.joining(", ", ".of(", ")"));
     }
 
     /**

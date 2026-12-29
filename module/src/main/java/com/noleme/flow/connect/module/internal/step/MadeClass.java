@@ -5,8 +5,10 @@ import com.noleme.flow.connect.module.definition.Formats;
 import com.noleme.flow.connect.module.internal.settings.Schemas;
 import com.noleme.flow.connect.module.internal.settings.Setting;
 import com.noleme.flow.connect.module.internal.settings.Settings;
+import com.noleme.flow.connect.module.settings.InputsOf;
 import tools.jackson.core.JacksonException;
 import tools.jackson.databind.node.ObjectNode;
+import tools.jackson.databind.node.POJONode;
 
 import java.lang.reflect.Constructor;
 import java.lang.reflect.InvocationTargetException;
@@ -15,8 +17,12 @@ import java.lang.reflect.Parameter;
 import java.lang.reflect.RecordComponent;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
+import java.util.stream.Collectors;
 
 /**
  * A public class that is made from settings, for a step or what goes around it. They are what its constructor takes, apart from what its
@@ -32,7 +38,14 @@ public record MadeClass(Constructor<?> constructor, List<Setting> parameters)
         if (!Modifier.isPublic(type.getModifiers()))
             throw refused(type, "isn't public, and flows that are written in Java use it too");
         var constructor = constructorOf(type);
-        return new MadeClass(constructor, isCanonical(constructor) ? Setting.of(type) : Arrays.stream(constructor.getParameters()).map(parameter -> named(type, parameter)).toList());
+        var made = new MadeClass(constructor, isCanonical(constructor) ? Setting.of(type) : Arrays.stream(constructor.getParameters()).map(parameter -> named(type, parameter)).toList());
+        /* A wrong name would put the inputs in the text */
+        for (var name : made.apart())
+        {
+            if (made.parameters.stream().noneMatch(parameter -> parameter.inputsOf().isEmpty() && parameter.inFiles().equals(name) && parameter.type() == String.class))
+                throw refused(type, "takes the inputs of " + name + ", which isn't one of its texts");
+        }
+        return made;
     }
 
     /** The one that says so, that of the components of a record, or the only one. */
@@ -70,6 +83,18 @@ public record MadeClass(Constructor<?> constructor, List<Setting> parameters)
         return this.parameters.stream().anyMatch(parameter -> parameter.type() == needs);
     }
 
+    /** The settings whose inputs come apart: see {@link InputsOf}. */
+    public Set<String> apart()
+    {
+        return this.parameters.stream().flatMap(parameter -> parameter.inputsOf().stream()).collect(Collectors.toUnmodifiableSet());
+    }
+
+    /** Where the inputs of a setting are, next to it. They are values rather than JSON, which no file can have. */
+    public static String inputsOf(String setting)
+    {
+        return "inputs of " + setting;
+    }
+
     /**
      * @throws IllegalArgumentException if one isn't data, nor what its module needs
      */
@@ -85,19 +110,31 @@ public record MadeClass(Constructor<?> constructor, List<Setting> parameters)
      */
     public Settings<Arguments> read(Class<?> needs, ObjectNode config)
     {
-        return Settings.read(this.settings(needs), config, settings -> {
+        var written = config == null ? Formats.JSON.createObjectNode() : config.deepCopy();
+        Map<String, Object> inputs = new HashMap<>();
+        for (var name : this.apart())
+            inputs.put(name, takeInputsOf(name, written));
+        return Settings.read(this.settings(needs), written, settings -> {
             var values = new ArrayList<Optional<Object>>();
             for (var parameter : this.parameters)
-                values.add(parameter.type() == needs ? Optional.empty() : Optional.of(valueOf(parameter, settings)));
+                values.add(parameter.type() == needs ? Optional.empty() : Optional.of(parameter.inputsOf().map(inputs::get).orElseGet(() -> valueOf(parameter, settings))));
             var arguments = new Arguments(List.copyOf(values));
             this.make(null, arguments);
             return arguments;
         });
     }
 
+    private static Object takeInputsOf(String setting, ObjectNode written)
+    {
+        if (!(written.get(inputsOf(setting)) instanceof POJONode given))
+            return Map.of();
+        written.remove(inputsOf(setting));
+        return given.getPojo();
+    }
+
     private List<Setting> settings(Class<?> needs)
     {
-        return this.parameters.stream().filter(parameter -> parameter.type() != needs).flatMap(parameter -> parameter.unwrapped().stream()).toList();
+        return this.parameters.stream().filter(parameter -> parameter.type() != needs && parameter.inputsOf().isEmpty()).flatMap(parameter -> parameter.unwrapped().stream()).toList();
     }
 
     private static Object valueOf(Setting setting, ObjectNode settings)

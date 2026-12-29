@@ -40,6 +40,13 @@ final class NamedInputs
         return Optional.ofNullable(this.left.remove(path)).map(pieces -> this.conversions.of(this.expressionOf(pieces), type));
     }
 
+    /** What has the value of an input that a step takes apart from the setting which names it: the value itself, whatever its type. */
+    String apart(String path, String key)
+    {
+        this.left.remove(path);
+        return this.inputs.get(key).text();
+    }
+
     /** Whether a setting, or one that is in it, names an input. */
     boolean isUnder(String path)
     {

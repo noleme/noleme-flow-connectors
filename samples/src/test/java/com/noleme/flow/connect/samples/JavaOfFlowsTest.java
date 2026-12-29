@@ -387,6 +387,28 @@ class JavaOfFlowsTest
         this.compile(List.of(code));
     }
 
+    /* It stays out of the SQL there too */
+    @Test
+    void anInputOfTheSqlIsGivenApart() throws Exception
+    {
+        var code = written("queries", CONNECTIONS + """
+            steps:
+              day:   { type: flow.input-date, config: { key: day, default: 2026-12-25 } }
+              most:  { type: flow.input-number, config: { key: most, default: 2 } }
+              read:  { type: jdbc.query, config: { sql: "select * from orders where day = ${day} and at < '${ day } 12:00' limit ${most}" } }
+              each:  { type: jdbc.query-each, in: read, config: { sql: "select * from lines where of = :id and n < ${most}" } }
+              plain: { type: jdbc.query-each, in: each, config: { sql: "select '$${day}' where 1 = :n" } }
+              kept:  { type: flow.collect-all, in: plain, config: { name: lines } }
+            """);
+        for (var call : List.of(
+            "new JdbcQueryRows(shop, \"select * from orders where day = ${day} and at < '${ day } 12:00' limit ${most}\", Map.of(\"day\", day, \"most\", most))",
+            "new JdbcQueryItems<>(shop, \"select * from lines where of = :id and n < ${most}\", Map.of(\"most\", most))",
+            "new JdbcQueryItems<>(shop, \"select '$${day}' where 1 = :n\")"
+        ))
+            assertTrue(code.text().contains(call), code.text());
+        this.compile(List.of(code));
+    }
+
     @Test
     void aStepCanBeCalledThroughAnother() throws Exception
     {
