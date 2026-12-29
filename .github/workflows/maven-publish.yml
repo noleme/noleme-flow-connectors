@@ -6,6 +6,8 @@ on:
     types: [created]
 jobs:
   publish:
+    # Those are to try the playground: Maven Central never forgets a version
+    if: ${{ !github.event.release.prerelease }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7

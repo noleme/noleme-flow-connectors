@@ -11,3 +11,17 @@ updates:
     directory: "/"
     schedule:
       interval: "weekly"
+  - package-ecosystem: "npm"
+    directories:
+      - "/playground/app/src/main/webui"
+      - "/playground/app/src/main/pulumi"
+    schedule:
+      interval: "weekly"
+    groups:
+      playground:
+        patterns: ["*"]
+        update-types: ["minor", "patch"]
+  - package-ecosystem: "docker"
+    directory: "/playground/app/src/main/docker"
+    schedule:
+      interval: "weekly"

@@ -1,0 +1,132 @@
+name: Publish the playground
+
+# Its image goes to Docker Hub, then its Pulumi package goes to npm, with the same version. npm trusts this file by its name: see doc/kubernetes/RELEASING.md
+on:
+  release:
+    types: [ published ]
+
+permissions:
+  contents: read
+
+jobs:
+  checks:
+    uses: ./.github/workflows/playground-pulumi.yml
+
+  tests:
+    uses: ./.github/workflows/maven-build-playground.yml
+
+  version:
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+      minor: ${{ steps.version.outputs.minor }}
+    steps:
+      # npm only takes three numbers: v0.11 is 0.11.0
+      - id: version
+        env:
+          TAG: ${{ github.ref_name }}
+        run: |
+          version=${TAG#v}
+          [[ $version =~ ^[0-9]+\.[0-9]+$ ]] && version=$version.0
+          [[ $version =~ ^([0-9]+\.[0-9]+)\.[0-9]+(-[0-9A-Za-z.-]+)?$ ]] || { echo "$TAG isn't a version such as v1.2.3 or v1.2.3-rc.1"; exit 1; }
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "minor=${BASH_REMATCH[1]}" >> "$GITHUB_OUTPUT"
+
+  image:
+    needs: [ checks, tests, version ]
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    env:
+      IMAGE: noleme/flow-playground
+      VERSION: ${{ needs.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 27
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 26
+          package-manager-cache: false
+      - name: Package the application
+        run: mvn -B package -DskipTests -Dquarkus.application.version="$VERSION" --file playground/pom.xml -pl app -am
+      - uses: docker/setup-qemu-action@v4.4.0
+      - uses: docker/setup-buildx-action@v4.4.1
+      - name: Build the image, to look at it first
+        uses: docker/build-push-action@v7.4.0
+        with:
+          context: playground/app
+          file: playground/app/src/main/docker/Dockerfile.jvm
+          load: true
+          tags: flow-playground:scanned
+      - name: Refuse a critical vulnerability that has a fix
+        uses: aquasecurity/trivy-action@v0.36.0
+        with:
+          image-ref: flow-playground:scanned
+          severity: CRITICAL
+          ignore-unfixed: true
+          exit-code: 1
+      - id: meta
+        uses: docker/metadata-action@v6.2.0
+        with:
+          images: ${{ env.IMAGE }}
+          flavor: latest=false
+          tags: |
+            type=raw,value=${{ env.VERSION }}
+            type=raw,value=${{ needs.version.outputs.minor }},enable=${{ !github.event.release.prerelease }}
+            type=raw,value=latest,enable=${{ !github.event.release.prerelease }}
+          labels: |
+            org.opencontainers.image.title=Flow playground
+            org.opencontainers.image.version=${{ env.VERSION }}
+      - uses: docker/login-action@v4.8.0
+        with:
+          username: ${{ secrets.DOCKERHUB_USERNAME }}
+          password: ${{ secrets.DOCKERHUB_TOKEN }}
+      - name: Publish it for both processors
+        uses: docker/build-push-action@v7.4.0
+        with:
+          context: playground/app
+          file: playground/app/src/main/docker/Dockerfile.jvm
+          platforms: linux/amd64,linux/arm64
+          push: true
+          sbom: true
+          provenance: mode=max
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
+      - name: Update the page on Docker Hub
+        if: ${{ !github.event.release.prerelease }}
+        uses: peter-evans/dockerhub-description@v5.0.0
+        with:
+          username: ${{ secrets.DOCKERHUB_USERNAME }}
+          password: ${{ secrets.DOCKERHUB_TOKEN }}
+          repository: ${{ env.IMAGE }}
+          short-description: A small web application to build, run and schedule data flows
+          readme-filepath: playground/app/src/main/docker/README.md
+
+  package:
+    # The package runs the image of its version: that one has to be there
+    needs: [ image, version ]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      # npm trusts this workflow: there is no token
+      id-token: write
+    defaults:
+      run:
+        working-directory: playground/app/src/main/pulumi
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 26
+          registry-url: https://registry.npmjs.org
+          package-manager-cache: false
+      - run: npm ci --ignore-scripts
+      - run: npm version "$VERSION" --no-git-tag-version
+        env:
+          VERSION: ${{ needs.version.outputs.version }}
+      - run: npm publish --tag "$NPM_TAG"
+        env:
+          NPM_TAG: ${{ github.event.release.prerelease && 'next' || 'latest' }}

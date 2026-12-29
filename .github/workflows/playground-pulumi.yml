@@ -1,0 +1,35 @@
+name: Playground Pulumi Package
+
+on:
+  push:
+    branches: [ '*' ]
+    paths: &paths
+      - '.github/workflows/playground-pulumi.yml'
+      - 'playground/app/src/main/pulumi/**'
+  pull_request:
+    branches: [ '*' ]
+    paths: *paths
+  # The checks of a release, before anything is published
+  workflow_call:
+
+permissions:
+  contents: read
+
+jobs:
+  package:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: playground/app/src/main/pulumi
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 26
+          cache: npm
+          cache-dependency-path: playground/app/src/main/pulumi/package-lock.json
+      - run: npm ci
+      - run: npm run check
+      - run: npm test
+      - run: npm pack --dry-run
