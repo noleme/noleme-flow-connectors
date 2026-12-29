@@ -67,6 +67,7 @@ class JavaOfFlowsTest
     private static final String CONNECTIONS = STORE + """
           data:  { type: files, config: { path: data } }
           shop:  { type: jdbc, config: { url: "jdbc:sqlite::memory:", user: me, password: { secret: SHOP } } }
+          facts: { type: wikidata, config: { language: fr } }
           events: { type: kafka, config: { servers: "localhost:9092", login: { user: me, password: { secret: EVENTS }, mechanism: SCRAM_SHA_512 }, compression: ZSTD } }
           rates: { type: http, config: { base: "https://rates.example/", token: { secret: TOKEN }, key: { header: X-Shop, value: { secret: KEY } } } }
         """;
@@ -144,7 +145,10 @@ class JavaOfFlowsTest
         Map.entry("tablesaw.read-csv", "{ columns: [{ name: amount, type: INTEGER, header: Amount }], separator: ';' }"),
         Map.entry("tablesaw.one-table", "{ nameColumn: shop, csv: { charset: ISO-8859-1 } }"),
         Map.entry("tablesaw.summarize", "{ by: [customer], of: [amount], functions: [SUM, MAX] }"),
-        Map.entry("tablesaw.sort", "{ by: [-amount] }")
+        Map.entry("tablesaw.sort", "{ by: [-amount] }"),
+        Map.entry("wikidata.find", "{ is: [Q515], where: [{ property: P17, value: Q38 }], properties: [{ name: population, property: P1082 }], sort: population desc }"),
+        Map.entry("wikidata.links", "{ properties: [P737], depth: 2 }"),
+        Map.entry("wikidata.query", "{ sparql: SELECT }")
     );
 
     private static final String ORDERS = """
@@ -207,7 +211,7 @@ class JavaOfFlowsTest
                     .collect(Collectors.joining(", ", "[", "]"));
                 all.add(written(name, CONNECTIONS + "steps:\n" + SOURCE_STEPS.indent(2) + "    tried: { type: " + name + ", in: " + in + ", config: " + SETTINGS.getOrDefault(name, "{}") + " }\n"));
             }
-        assertTrue(all.size() >= 79, all.size() + " steps");
+        assertTrue(all.size() >= 84, all.size() + " steps");
         this.compile(all);
     }
 
