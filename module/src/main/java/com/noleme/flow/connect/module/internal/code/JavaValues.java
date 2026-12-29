@@ -127,22 +127,22 @@ final class JavaValues
             .filter(i -> made.parameters().get(i).inputsOf().isEmpty() || !Optional.of(Map.of()).equals(settings.values().get(i)))
             .mapToObj(i -> {
                 var setting = made.parameters().get(i);
-                if (setting.inputsOf().isPresent())
-                    return new Argument(setting.name(), this.inputs(prefix + setting.inputsOf().get(), (Map<?, ?>) settings.values().get(i).orElseThrow()));
+                if (!setting.inputsOf().isEmpty())
+                    return new Argument(setting.name(), this.inputs(setting.inputsOf().stream().map(prefix::concat).toList(), (Map<?, ?>) settings.values().get(i).orElseThrow()));
                 return settings.values().get(i).map(value -> this.argument(setting, value, prefix)).orElseGet(() -> new Argument(setting.name(), client.get()));
             })
             .toList())
         ;
     }
 
-    /** @param path where the setting that names them is */
-    private String inputs(String path, Map<?, ?> inputs)
+    /** @param paths where the settings that name them are */
+    private String inputs(List<String> paths, Map<?, ?> inputs)
     {
         if (inputs.size() > MOST_IN_A_MAP)
-            throw new IllegalArgumentException("names more than " + MOST_IN_A_MAP + " inputs in " + path + ", which can't be written in Java yet");
+            throw new IllegalArgumentException("names more than " + MOST_IN_A_MAP + " inputs in " + String.join(", ", paths) + ", which can't be written in Java yet");
         return this.types.name(Map.class) + inputs.keySet().stream()
             .map(String::valueOf)
-            .map(key -> text(key) + ", " + this.named.apart(path + "." + key, key))
+            .map(key -> text(key) + ", " + this.named.apart(paths.stream().map(path -> path + "." + key).toList(), key))
             .collect(Collectors.joining(", ", ".of(", ")"));
     }
 

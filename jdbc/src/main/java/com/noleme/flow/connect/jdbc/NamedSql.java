@@ -1,6 +1,7 @@
 package com.noleme.flow.connect.jdbc;
 
 import com.noleme.flow.connect.module.item.Items;
+import com.noleme.flow.connect.module.settings.Inputs;
 import tools.jackson.databind.JsonNode;
 
 import java.math.BigDecimal;
@@ -88,7 +89,7 @@ public record NamedSql(String sql, List<Parameter> parameters)
         if (named.isEmpty() || part.group("text") == null)
             return part.group().replace("$${", "${");
 
-        parameters.add(new Parameter.Input(filled(part.group("text").replace("''", "'"), inputs)));
+        parameters.add(new Parameter.Input(Inputs.fill(part.group("text").replace("''", "'"), inputs, Inputs::text)));
         /* In date '2026-12-25', the type is a part of the text, and not in date ? */
         return part.group("type") == null ? "?" : "cast(? as " + part.group("type") + ")";
     }
@@ -102,13 +103,6 @@ public record NamedSql(String sql, List<Parameter> parameters)
         return values.stream().map(_ -> "?").collect(Collectors.joining(", "));
     }
 
-    private static String filled(String text, Map<String, Object> inputs)
-    {
-        return INPUT.matcher(text).replaceAll(found -> Matcher.quoteReplacement(found.group(1) == null ? "${"
-            : inputs.containsKey(found.group(1).strip()) ? asText(inputs.get(found.group(1).strip()))
-            : found.group()));
-    }
-
     /** A whole number is one, as when it's written in the SQL. A database has no class for what is nested. */
     private static Object bound(Object value)
     {
@@ -118,11 +112,6 @@ public record NamedSql(String sql, List<Parameter> parameters)
             case Map<?, ?> _, Collection<?> _ -> Items.json(value).toString();
             case null, default -> value;
         };
-    }
-
-    private static String asText(Object value)
-    {
-        return bound(value) instanceof BigDecimal number ? number.toPlainString() : String.valueOf(bound(value));
     }
 
     /**
