@@ -1,0 +1,86 @@
+description: >-
+  Combines the sales files of the shops, looks up product prices in the database and totals what each customer spent. Sales of unknown
+  products are listed separately
+
+steps:
+  which:
+    type: flow.input-string
+    config: { key: files, default: "sales/*.csv", description: "The files to read from the folder" }
+
+  files:
+    type: files.open
+    connection: folder
+    config: { glob: "${files}" }
+
+  sales:
+    type: dflib.one-table
+    in: [files.name, files.content]
+    config: { nameColumn: shop }
+
+  checked:
+    type: dflib.require-columns
+    in: sales
+    config: { columns: [day, customer, sku, quantity] }
+
+  products:
+    type: jdbc.query
+    connection: shop
+    config: { sql: "select sku, name, price from products" }
+
+  prices:
+    type: dflib.table-all
+    in: products
+
+  # LEFT keeps the sales without a price
+  priced:
+    type: dflib.join
+    in: [checked, prices]
+    config: { on: [sku], how: LEFT }
+
+  without-price:
+    type: dflib.query
+    in: priced
+    config: { where: price = null, columns: "shop, day, customer, sku, quantity" }
+
+  by-customer:
+    type: dflib.query
+    in: priced
+    config:
+      where: price != null
+      columns: "customer, castAsInt(quantity) as quantity, castAsInt(quantity) * long(price) as cents"
+      by: [customer]
+      values: "customer, count() as sales, sum(int(quantity)) as items, scale(castAsDecimal(sum(long(cents))) / 100, 2) as spent"
+      sort: decimal(spent) desc
+
+  rows:
+    type: dflib.list
+    in: by-customer
+
+  report:
+    type: flows.write-report
+    in: rows
+    config: { name: customers }
+
+  bars:
+    type: chart.bar
+    in: by-customer
+    config:
+      title: What each customer spent
+      x: customer
+      y: [spent]
+      unit: €
+      tooltip: "**{customer}** {spent} €, {items} items in {sales} sales"
+
+  look:
+    type: flow.sample
+    in: bars
+    config: { name: chart, last: 1 }
+
+  customers:
+    type: flow.collect
+    in: by-customer
+    config: { name: customers }
+  unknown:
+    type: flow.collect
+    in: without-price
+    config: { name: unknown }

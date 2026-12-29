@@ -1,0 +1,38 @@
+# The settings of one server only, such as a developer's own computer. The dev mode of Quarkus reads them in application-dev.yaml, a copy of this file:
+#   cp application-dev.yaml.dist application-dev.yaml
+# git ignores the copy, but Maven packages it. Keep passwords in the folder secrets, or in variables
+playground:
+  # The workspaces of the samples
+  demo: true
+  secrets:
+    # Those of the services of compose.yaml, which only the server itself reaches
+    local: { LOCAL_USER: playground, LOCAL_PASSWORD: playground }
+  # Where the services of compose.yaml are
+  services:
+    store: http://localhost:8334
+    postgresql: localhost:5433
+    kafka: localhost:9092
+  # What the samples read and write there
+  connections:
+    store:
+      type: s3
+      config: { endpoint: "${playground.services.store}", accessKey: { secret: LOCAL_USER }, secretKey: { secret: LOCAL_PASSWORD } }
+    backup:
+      type: s3
+      config: { endpoint: "${playground.services.store}", accessKey: { secret: LOCAL_USER }, secretKey: { secret: LOCAL_PASSWORD } }
+    shop:
+      type: jdbc
+      # unspecified: PostgreSQL then reads a text as what its column holds, such as the date of a JSON file
+      config: { url: "jdbc:postgresql://${playground.services.postgresql}/shop?stringtype=unspecified", user: playground, password: { secret: LOCAL_PASSWORD } }
+    events:
+      type: kafka
+      config: { servers: "${playground.services.kafka}", timeout: PT15S }
+
+quarkus:
+  datasource:
+    # For the application itself, with PLAYGROUND_DATABASE=postgresql
+    postgresql:
+      jdbc:
+        url: jdbc:postgresql://${playground.services.postgresql}/playground
+      username: playground
+      password: playground

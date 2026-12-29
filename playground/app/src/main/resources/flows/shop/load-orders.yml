@@ -1,0 +1,58 @@
+description: >-
+  Loads one day of orders into the database and writes the invalid ones to a report for someone to check. You can load the same day again
+  safely
+
+steps:
+  day:
+    type: flow.input-date
+    config: { key: day, default: 2026-12-25, description: The day to load }
+
+  orders:
+    type: flows.orders-of-the-day
+    in: day
+
+  rows:
+    type: dflib.rows
+    in: orders.right
+
+  # In one transaction: the day is loaded, or it isn't
+  saved:
+    type: jdbc.write
+    connection: shop
+    in: rows
+    config:
+      sql: >-
+        insert into orders (id, customer, amount, currency, at) values (:id, :customer, :amount, :currency, :at)
+        on conflict (id) do update set customer = excluded.customer, amount = excluded.amount, currency = excluded.currency, at = excluded.at
+
+  wrong:
+    type: dflib.list
+    in: orders.wrong
+
+  set-aside:
+    type: flows.write-report
+    in: wrong
+    config: { name: "wrong-orders-${day}" }
+
+  # What the database has for that day, once it is loaded
+  loaded:
+    type: flow.wait-for
+    in: [day, saved]
+
+  of-the-day:
+    type: jdbc.lookup
+    connection: shop
+    in: loaded
+    config:
+      sql: >-
+        select currency, count(*) as orders, sum(amount) / 100.0 as total from orders
+        where cast(at at time zone 'UTC' as date) = cast(:value as date) group by currency order by orders desc
+
+  totals:
+    type: flow.collect
+    in: of-the-day
+    config: { name: totals }
+  aside:
+    type: flow.collect
+    in: wrong
+    config: { name: aside }

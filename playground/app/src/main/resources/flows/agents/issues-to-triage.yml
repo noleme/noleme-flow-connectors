@@ -1,0 +1,115 @@
+description: >-
+  Sorts the latest open issues of a GitHub project: what each one is, how urgent it is, and what information is missing. Then it drafts a question
+  for those that can't be worked on yet. It needs a connection named model, and an internet connection. Each issue takes one or two requests to
+  the model
+
+connections:
+  github:
+    type: http
+    config: { base: "https://api.github.com/" }
+
+steps:
+  repository:
+    type: flow.input-string
+    config: { key: repository, default: dflib/dflib, description: "A public project, as in owner/name" }
+
+  latest:
+    type: flow.input-number
+    config: { key: latest, default: 10, min: 1, max: 50, description: How many issues to read }
+
+  # GitHub also lists pull requests as issues: a search tells them apart
+  answer:
+    type: http.get
+    connection: github
+    config: { path: "search/issues?q=repo:${repository}+is:issue+is:open&sort=created&per_page=${latest}" }
+
+  found:
+    type: dflib.read-json
+    in: answer
+    config: { at: items }
+
+  # The model only gets what it needs, and the start of the long ones
+  issues:
+    type: dflib.select
+    in: found
+    config: { columns: "number, title, substr(body, 0, 4000) as body, html_url as link" }
+
+  issue:
+    type: dflib.rows
+    in: issues
+    maxParallelism: 4
+
+  verdict:
+    type: agent.extract
+    connection: model
+    in: issue
+    nonFatal: true
+    config:
+      prompt: This is an issue of the project ${repository} on GitHub. Tell what it is, for the team to know where to start.
+      fields:
+        - { name: kind, choices: [bug, feature, question, documentation] }
+        - { name: urgency, choices: [high, medium, low], description: "High if something is broken for many, or loses data" }
+        - { name: summary, description: "What it asks for, in one short sentence" }
+        - { name: missing, description: "What the team has to ask before it can start, such as a version or an example. Empty if nothing is missing" }
+
+  sorted:
+    type: flow.merge
+    in: [issue, verdict]
+
+  table:
+    type: dflib.table-all
+    in: sorted
+
+  triage:
+    type: dflib.select
+    in: table
+    config: { columns: "number, kind, urgency, summary, missing, link" }
+
+  result:
+    type: flow.collect
+    in: triage
+    config: { name: triage }
+
+  by-kind:
+    type: dflib.query
+    in: table
+    config: { by: [kind, urgency], values: "kind, urgency, count() as issues", sort: kind }
+
+  chart:
+    type: chart.bar
+    in: by-kind
+    config: { x: kind, y: [issues], color: urgency, stacked: true, title: "Open issues of ${repository}" }
+
+  drawn:
+    type: flow.collect
+    in: chart
+    config: { name: chart }
+
+  unclear:
+    type: dflib.where
+    in: table
+    config: { condition: "missing != null and missing != ''" }
+
+  to-ask:
+    type: dflib.rows
+    in: unclear
+    maxParallelism: 4
+
+  question:
+    type: agent.ask
+    connection: model
+    in: to-ask
+    nonFatal: true
+    config:
+      prompt: Write a comment that asks the author of this issue for what is missing.
+      instructions: You help the team of an open source project. Thank the author, ask for one thing at a time, and write three sentences at most.
+
+  comment:
+    type: flow.pair
+    in: [to-ask, question]
+    config: { value: issue, other: comment }
+
+  comments:
+    type: flow.collect-all
+    in: comment
+    config: { name: comments-to-send }

@@ -1,0 +1,48 @@
+description: >-
+  Looks up each row of a file in an API and adds the answer to the row. It makes four calls at a time and retries those that fail
+
+connections:
+  partner:
+    type: http
+    config: { base: "http://localhost:8190/partner/" }
+
+steps:
+  name:
+    type: flow.text
+    config: { text: sales/shop1.csv }
+
+  file:
+    type: files.read
+    connection: folder
+    in: name
+
+  table:
+    type: dflib.read-csv
+    in: file
+
+  sales:
+    type: dflib.rows
+    in: table
+    maxParallelism: 4
+
+  answer:
+    type: http.get-each
+    connection: partner
+    in: sales
+    # This API is busy, and refuses the first call for each product
+    config: { path: "busy/products/{sku}" }
+    with:
+      resilience.retry: { attempts: 3, pause: PT0.2S }
+
+  product:
+    type: commons.parse-json
+    in: answer
+
+  sale:
+    type: flow.merge
+    in: [sales, product]
+
+  result:
+    type: flow.collect-all
+    in: sale
+    config: { name: sales }

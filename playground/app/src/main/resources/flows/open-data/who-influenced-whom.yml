@@ -1,0 +1,47 @@
+description: >-
+  Draws who influenced a thinker or an artist, then who influenced those, from what Wikidata knows. Type another name to start from
+  someone else
+
+steps:
+  person:
+    type: flow.input-string
+    config: { key: person, default: Aristotle, description: "The name of a philosopher, a writer or an artist" }
+
+  # The best match only. Raise first to see the others in the results
+  found:
+    type: wikidata.search
+    connection: wikidata
+    in: person
+    config: { first: 1 }
+
+  # P737 is the property "influenced by", and P1066 "student of". Two links away: those who influenced the person, then those who influenced them
+  influences:
+    type: wikidata.links
+    connection: wikidata
+    in: found
+    config: { properties: [P737, P1066], depth: 2, most: 200, images: true }
+
+  table:
+    type: dflib.table
+    in: influences
+
+  network:
+    type: chart.network
+    in: table
+    config: { title: Who influenced whom, layout: LEVELS }
+
+  drawn:
+    type: flow.collect
+    in: network
+    config: { name: network }
+
+  # The names that come back the most often
+  counted:
+    type: dflib.query
+    in: table
+    config: { by: [to_name], values: "to_name as name, count() as influenced", sort: "influenced desc, name", first: 10 }
+
+  most:
+    type: flow.collect
+    in: counted
+    config: { name: most-influential }

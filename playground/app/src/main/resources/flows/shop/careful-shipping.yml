@@ -1,0 +1,58 @@
+description: Sends the large orders by courier and the others by post, and continues when one can't be sent
+
+steps:
+  how-many:
+    type: flow.input-number
+    config: { key: orders, default: 40, min: 1, max: 100000 }
+
+  orders:
+    type: shop.make-orders
+    in: how-many
+    config: { seed: 5 }
+
+  is-large:
+    type: shop.is-over
+    in: orders
+    config: { amount: 12000 }
+
+  # Two ways: each one stops what goes the other way
+  large:
+    type: flow.interrupt-if
+    in: [orders, is-large]
+    config: { when: false }
+
+  small:
+    type: flow.interrupt-if
+    in: [orders, is-large]
+
+  # No courier goes to farid: the run goes on without these orders, and tells which
+  by-courier:
+    type: shop.ship
+    in: large
+    config: { by: COURIER }
+    nonFatal: true
+
+  by-post:
+    type: shop.ship
+    in: small
+    config: { by: POST }
+
+  # Back together
+  shipped:
+    type: flow.or
+    in: [by-courier, by-post]
+
+  # What neither took
+  answer:
+    type: flow.or-else
+    in: shipped
+    config: { value: to be collected at the shop }
+
+  answers:
+    type: flow.all
+    in: answer
+
+  report:
+    type: flow.collect
+    in: answers
+    config: { name: answers }

@@ -1,0 +1,30 @@
+# The playground, as Maven packages it. From the folder playground/:
+#   mvn package -DskipTests -pl app -am
+#   docker build -f app/src/main/docker/Dockerfile.jvm -t flow-playground app
+# How to run it: doc/docker/README.md
+FROM eclipse-temurin:27_35-jre-alpine
+
+ENV LANGUAGE='en_US:en'
+
+WORKDIR /deployments
+
+# From what changes the least to what changes the most, so that a new build only sends its last layers
+COPY --chown=185:0 target/quarkus-app/lib/ /deployments/lib/
+COPY --chown=185:0 target/quarkus-app/*.jar /deployments/
+COPY --chown=185:0 target/quarkus-app/quarkus/ /deployments/quarkus/
+COPY --chown=185:0 target/quarkus-app/app/ /deployments/app/
+
+# What it writes: its database, and the folder that flows share. Any user of the group 0 can, as with --user "$(id -u):0"
+RUN mkdir db data && chown 185:0 db data && chmod 775 db data
+
+# Inside the container, it has to listen to more than the container itself. Who can reach it is up to -p. The port 9190 has the health and the metrics
+ENV QUARKUS_HTTP_HOST=0.0.0.0 \
+    QUARKUS_MANAGEMENT_HOST=0.0.0.0 \
+    PLAYGROUND_DATABASE_FILE=/deployments/db/playground.db \
+    PLAYGROUND_CHAT_MODEL=anthropic
+
+EXPOSE 8190 9190
+USER 185
+
+# SQLite's driver is a native library
+ENTRYPOINT [ "sh", "-c", "exec java --enable-native-access=ALL-UNNAMED $JAVA_OPTS -jar /deployments/quarkus-run.jar" ]

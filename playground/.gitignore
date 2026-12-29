@@ -1,0 +1,18 @@
+target/
+node_modules/
+dist/
+.quinoa/
+*.db
+*.db-shm
+*.db-wal
+secrets/
+# The folder that flows share. Only the sales files that the samples read are kept
+data/*
+!data/sales/
+# The modules that someone adds
+custom-modules/
+# Settings of whoever runs it, from here or from the application's folder
+/config/
+/app/config/
+app/src/main/resources/application-dev.yaml
+.env

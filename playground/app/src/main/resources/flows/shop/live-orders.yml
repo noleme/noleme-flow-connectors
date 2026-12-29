@@ -1,0 +1,29 @@
+description: >-
+  Sends a made-up order to a Kafka topic every second, for `live-orders-to-s3` to read. Set its schedule to *Always active*
+
+steps:
+  how-many:
+    type: flow.number
+    config: { number: 100000 }
+
+  orders:
+    type: shop.make-orders
+    in: how-many
+    config: { seed: 7 }
+
+  slowly:
+    type: flow.slow-down
+    in: orders
+    config: { each: PT1S }
+
+  # The first one creates the topic
+  sent:
+    type: kafka.send
+    connection: events
+    in: slowly
+    config: { topic: live-orders }
+
+  look:
+    type: flow.sample
+    in: slowly
+    config: { name: latest orders }

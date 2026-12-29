@@ -1,0 +1,111 @@
+description: >-
+  Loads the earthquakes of the last 30 days into a database, then lists the strongest ones and where they happened. Known earthquakes are
+  updated rather than added again, so you can run it every day
+
+connections:
+  usgs:
+    type: http
+    config: { base: "https://earthquake.usgs.gov/fdsnws/event/1/" }
+
+steps:
+  magnitude:
+    type: flow.input-number
+    config: { key: magnitude, default: 4.5, min: 3, max: 10, description: The smallest magnitude to load }
+
+  answer:
+    type: http.get-each
+    connection: usgs
+    in: magnitude
+    config: { path: "query?format=csv&orderby=time&limit=2000&minmagnitude={}" }
+    with:
+      resilience.retry: { attempts: 3, pause: PT2S }
+
+  # The other columns are left out
+  table:
+    type: tablesaw.read-csv
+    in: answer
+    config:
+      columns:
+        - { name: id }
+        - { name: at, header: time }
+        - { name: place }
+        - { name: magnitude, type: NUMBER, header: mag }
+        - { name: depth, type: NUMBER }
+        - { name: latitude, type: NUMBER }
+        - { name: longitude, type: NUMBER }
+
+  rows:
+    type: tablesaw.rows
+    in: table
+
+  saved:
+    type: jdbc.write
+    connection: shop
+    in: rows
+    config:
+      sql: >-
+        insert into earthquakes (id, at, place, magnitude, depth, latitude, longitude)
+        values (:id, :at, :place, :magnitude, :depth, :latitude, :longitude)
+        on conflict (id) do update set at = excluded.at, place = excluded.place, magnitude = excluded.magnitude, depth = excluded.depth
+
+  count:
+    type: flow.collect
+    in: saved
+    config: { name: saved }
+
+  # They follow the writing: the database has everything by then
+  strongest:
+    type: jdbc.lookup
+    connection: shop
+    in: saved
+    config: { sql: "select at, place, magnitude, depth from earthquakes order by magnitude desc, at desc limit 10" }
+
+  # What comes after the last comma, as in "92 km W of Adak, Aleutian Islands, Alaska". "Japan region" is Japan too
+  regions:
+    type: jdbc.lookup
+    connection: shop
+    in: saved
+    config:
+      sql: >-
+        select replace(trim(substring(place from '[^,]*$')), ' region', '') as region,
+        count(*) as earthquakes, max(magnitude) as strongest
+        from earthquakes group by region order by earthquakes desc limit 15
+
+  places:
+    type: jdbc.lookup
+    connection: shop
+    in: saved
+    config: { sql: "select at, place, magnitude, depth, latitude, longitude from earthquakes order by magnitude desc limit 2000" }
+
+  places-table:
+    type: dflib.table
+    in: places
+
+  map:
+    type: chart.map
+    in: places-table
+    config:
+      title: Earthquakes by magnitude
+      latitude: latitude
+      longitude: longitude
+      pictogram: pulse
+      color: magnitude
+      shades: RED
+      tooltip: |
+        **{magnitude}** {place}
+        {depth} km deep, {at}
+
+  look:
+    type: flow.sample
+    in: map
+    config: { name: map, last: 1 }
+
+  strongest-ones:
+    type: flow.collect
+    in: strongest
+    config: { name: strongest }
+
+  most-shaken:
+    type: flow.collect
+    in: regions
+    config: { name: regions }

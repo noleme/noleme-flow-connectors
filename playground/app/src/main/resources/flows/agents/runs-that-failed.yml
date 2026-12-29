@@ -1,0 +1,30 @@
+description: >-
+  Looks into the runs of a workspace that failed, and suggests how to fix each flow. The agent decides by itself what to read next, with the
+  tools of this playground. The connection named model also needs the playground as one of its servers: the text of this flow shows how
+
+# In the settings of the workspace, next to the model of the connection:
+#   servers:
+#     - { name: playground, address: "http://localhost:8190/mcp", tools: [activations, activation, flow, module] }
+
+steps:
+  workspace:
+    type: flow.input-string
+    config: { key: workspace, default: demo, description: "The id of the workspace, as in its address" }
+
+  # These four tools only read: the agent can't change a flow or run it
+  report:
+    type: agent.ask
+    connection: model
+    in: workspace
+    config:
+      prompt: This is the id of a workspace. Look at its latest runs, and find the flows whose last run failed. For each of them, tell what went wrong and what to change.
+      instructions: >-
+        Look before you answer: read the run, then the text of its flow, and the module of a step that failed if you need its settings. Answer
+        in Markdown, with a title for each flow, the cause in one sentence, and the lines of YAML to change. If nothing failed, only say so.
+      servers: [playground]
+      turns: 30
+
+  result:
+    type: flow.collect
+    in: report
+    config: { name: report }

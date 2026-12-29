@@ -1,0 +1,18 @@
+description: Sends the rows of a query to a Kafka topic. Rows for the same product go to the same partition, so they stay in order
+
+steps:
+  rows:
+    type: jdbc.query
+    connection: shop
+    config: { sql: "select id, event, sku, price, at from outbox order by id" }
+
+  sent:
+    type: kafka.send-all
+    connection: events
+    in: rows
+    config: { topic: products, key: sku }
+
+  result:
+    type: flow.collect
+    in: sent
+    config: { name: sent }

@@ -1,0 +1,73 @@
+package com.noleme.flow.playground.api;
+
+import com.noleme.flow.connect.module.definition.InvalidFlow;
+import com.noleme.flow.connect.module.definition.InvalidFlow.Problem;
+import com.noleme.flow.connect.module.item.Items;
+import com.noleme.flow.playground.api.access.Access;
+import com.noleme.flow.playground.engine.access.Role;
+import com.noleme.flow.playground.engine.endpoint.Endpoints;
+import com.noleme.flow.playground.engine.endpoint.FailedCall;
+import io.smallrye.common.annotation.RunOnVirtualThread;
+import jakarta.ws.rs.POST;
+import jakarta.ws.rs.Path;
+import jakarta.ws.rs.core.MediaType;
+import jakarta.ws.rs.core.Response;
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.node.JsonNodeFactory;
+import tools.jackson.databind.node.ObjectNode;
+
+import java.util.List;
+
+/**
+ * Where programs call the flows that are APIs. The answer is the result itself, as the endpoint of the flow says.
+ */
+@Path("api/flows/run/{id}")
+@RunOnVirtualThread
+public class CallResource
+{
+    private final Endpoints endpoints;
+    private final Access access;
+
+    /** What comes before the id of a flow. */
+    static final String PATH = "/api/flows/run/";
+    /** The id of the run that made the answer. */
+    private static final String RUN = "X-Run-Id";
+
+    CallResource(Endpoints endpoints, Access access)
+    {
+        this.endpoints = endpoints;
+        this.access = access;
+    }
+
+    /**
+     * @param body an object in JSON, with the inputs by key, whatever its type is said to be. Nothing is the same as an empty one
+     * @throws FailedCall if the run gave no answer
+     */
+    @POST
+    public Response call(String id, String body)
+    {
+        var answered = this.endpoints.call(this.access.flow(Role.CALLER, id), inputs(body));
+        var response = answered.text()
+            .map(text -> Response.ok(text, switch (answered.format()) {
+                case JSON -> MediaType.APPLICATION_JSON_TYPE;
+                case TEXT -> MediaType.TEXT_PLAIN_TYPE.withCharset("UTF-8");
+            }))
+            .orElseGet(Response::noContent)
+        ;
+        return response.header(RUN, answered.run()).build();
+    }
+
+    private static ObjectNode inputs(String body)
+    {
+        if (body == null || body.isBlank())
+            return JsonNodeFactory.instance.objectNode();
+        try {
+            if (Items.EXACT.readTree(body) instanceof ObjectNode inputs)
+                return inputs;
+        }
+        catch (JacksonException _) {
+            /* Told below, as what isn't an object */
+        }
+        throw new InvalidFlow(List.of(Problem.ofFlow("The inputs of a call are an object in JSON, such as {\"day\": \"2026-12-25\"}")));
+    }
+}

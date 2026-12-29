@@ -1,0 +1,83 @@
+description: >-
+  Answers a question from the pages of a website. An agent takes notes on each page, and another one answers from the notes, with the pages
+  that they come from. It needs a connection named model, and an internet connection. Each page takes one request to the model, and the answer takes
+  one more
+
+steps:
+  question:
+    type: flow.input-string
+    config: { key: question, default: How do I create a database and connect to it? }
+
+  site:
+    type: flow.input-string
+    config: { key: site, default: "https://www.postgresql.org/docs/current/tutorial.html", description: The page to start from }
+
+  matching:
+    type: flow.input-string
+    config: { key: matching, default: /docs/current/tutorial-, description: Only the links whose address has this are followed }
+
+  most:
+    type: flow.input-number
+    config: { key: pages, default: 8, min: 1, max: 50, description: How many pages to read }
+
+  page:
+    type: crawl.follow
+    in: site
+    maxParallelism: 4
+    config: { depth: 1, pages: "${pages}", matching: "${matching}", pause: PT0.5S }
+
+  content:
+    type: crawl.extract
+    in: page
+    config:
+      fields:
+        - { name: title, select: title }
+        - { name: text, select: body }
+
+  notes:
+    type: agent.extract
+    connection: model
+    in: content
+    nonFatal: true
+    config:
+      prompt: "Take notes on this page, to answer this question later: ${question}"
+      instructions: Only write what the page says. A page often has nothing to do with the question.
+      fields:
+        - { name: useful, type: BOOLEAN, description: "True if the page helps to answer the question, or else false" }
+        - { name: notes, all: true, description: "What the page says about it, with the commands and the numbers. None if it says nothing" }
+
+  read:
+    type: flow.merge
+    in: [content, notes]
+
+  pages:
+    type: dflib.table-all
+    in: read
+
+  # Without the text of the pages
+  useful-pages:
+    type: dflib.query
+    in: pages
+    config: { where: bool(useful), columns: "title, address, notes" }
+
+  sources:
+    type: flow.collect
+    in: useful-pages
+    config: { name: sources }
+
+  list:
+    type: dflib.list
+    in: useful-pages
+
+  answer:
+    type: agent.ask
+    connection: model
+    in: list
+    config:
+      prompt: "Answer this question from these notes: ${question}"
+      instructions: Answer in Markdown. After each statement, link to the page that it comes from. If the notes don't have the answer, say so instead of using what you know.
+
+  result:
+    type: flow.collect
+    in: answer
+    config: { name: answer }

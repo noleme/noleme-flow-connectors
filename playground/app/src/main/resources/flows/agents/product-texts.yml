@@ -1,0 +1,108 @@
+description: >-
+  Writes the texts of a shop's products, and has a second agent check them against the facts. A text that says too much is written again, with
+  what was wrong with it. It needs a connection named model, and each product takes two or three requests
+
+steps:
+  language:
+    type: flow.input-choice
+    config: { key: language, choices: [English, French, German, Spanish], default: English, description: The language of the texts }
+
+  products:
+    type: flow.list
+    config:
+      items:
+        - { name: Blue mug, facts: "stoneware, 35 cl, glazed by hand, goes in the dishwasher, made in Portugal" }
+        - { name: Green teapot, facts: "cast iron, 80 cl, with a steel filter, not for induction, 1.6 kg" }
+        - { name: Tea towel, facts: "linen and cotton, 50 by 70 cm, washes at 60 °C" }
+
+  product:
+    type: flow.each
+    in: products
+    maxParallelism: 3
+
+  draft:
+    type: agent.ask
+    connection: model
+    in: product
+    nonFatal: true
+    config:
+      prompt: Write the text of this product for the website of a shop, in ${language}. Two sentences.
+      instructions: You write for a small shop. Be warm and precise, without superlatives. Only answer with the text.
+
+  written:
+    type: flow.pair
+    in: [product, draft]
+    config: { value: product, other: text }
+
+  # Another agent, which didn't write the text, and only knows the facts
+  review:
+    type: agent.extract
+    connection: model
+    in: written
+    nonFatal: true
+    config:
+      prompt: Compare this text with the facts about the product. Find what it claims and the facts don't say.
+      instructions: You are strict. A customer can send back a product that isn't what the text says.
+      fields:
+        - { name: wrong, all: true, description: "Each claim that isn't in the facts, in the words of the text. None if the text is right" }
+        - { name: publish, type: BOOLEAN, description: "True if the text can be published as it is, or else false" }
+
+  reviewed:
+    type: flow.merge
+    in: [written, review]
+
+  is-right:
+    type: flow.field
+    in: reviewed
+    config: { field: publish }
+
+  # Two ways: each one stops what goes the other way
+  accepted:
+    type: flow.interrupt-if
+    in: [draft, is-right]
+    config: { when: false }
+
+  refused:
+    type: flow.interrupt-if
+    in: [reviewed, is-right]
+
+  corrected:
+    type: agent.ask
+    connection: model
+    in: refused
+    nonFatal: true
+    config:
+      prompt: Write this text again, in ${language}, without what is wrong. Two sentences.
+      instructions: You write for a small shop. Be warm and precise, and only tell the facts. Only answer with the text.
+
+  # Back together
+  text:
+    type: flow.or
+    in: [accepted, corrected]
+
+  both:
+    type: flow.pair
+    in: [text, draft]
+    config: { value: text, other: first_draft }
+
+  named:
+    type: flow.merge
+    in: [product, both]
+
+  finished:
+    type: flow.merge
+    in: [named, review]
+
+  table:
+    type: dflib.table-all
+    in: finished
+
+  texts:
+    type: dflib.select
+    in: table
+    config: { columns: "name, text, first_draft, wrong" }
+
+  result:
+    type: flow.collect
+    in: texts
+    config: { name: texts }

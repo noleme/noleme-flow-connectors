@@ -1,0 +1,100 @@
+description: >-
+  Archives how France produced its electricity, with one file per day, and charts it hour by hour. To fill in a missing period, give it
+  other days: a day that is loaded again replaces its file
+
+connections:
+  odre:
+    type: http
+    config: { base: "https://odre.opendatasoft.com/api/explore/v2.1/catalog/datasets/eco2mix-national-tr/exports/" }
+
+steps:
+  days:
+    type: flow.input-list
+    config: { key: days, of: TEXT, default: ["2026-12-24", "2026-12-25", "2026-12-26"], description: "The days to load. The service has about the last month" }
+
+  # Each day is on its own from here: two at the same time, and one that fails doesn't stop the others
+  day:
+    type: flow.each
+    in: days
+    maxParallelism: 2
+
+  answer:
+    type: http.get-each
+    connection: odre
+    in: day
+    config: { path: "json?where=date%3D%27{}%27&order_by=date_heure&select=date,heure,consommation,nucleaire,eolien,solaire,hydraulique,gaz" }
+    nonFatal: true
+    with:
+      resilience.retry: { attempts: 3, pause: PT1S }
+
+  quarters:
+    type: dflib.read-json
+    in: answer
+
+  # The service has four figures per hour, in megawatts
+  hours:
+    type: dflib.query
+    in: quarters
+    config:
+      where: consommation != null
+      columns: >-
+        date as day, substr(heure, 0, 2) as hour, long(consommation) as used, long(nucleaire) as nuclear, long(eolien) as wind,
+        long(solaire) as solar, long(hydraulique) as hydro, long(gaz) as gas
+      by: [day, hour]
+      values: >-
+        day, hour, scale(castAsDecimal(avg(long(used))) / 1000, 1) as used, scale(castAsDecimal(avg(long(nuclear))) / 1000, 1) as nuclear,
+        scale(castAsDecimal(avg(long(wind))) / 1000, 1) as wind, scale(castAsDecimal(avg(long(solar))) / 1000, 1) as solar,
+        scale(castAsDecimal(avg(long(hydro))) / 1000, 1) as hydro, scale(castAsDecimal(avg(long(gas))) / 1000, 1) as gas
+      sort: hour
+
+  csv:
+    type: dflib.write-csv
+    in: hours
+
+  target:
+    type: s3.under
+    in: day
+    config: { bucket: lake, path: "power/{}.csv" }
+
+  written:
+    type: s3.write
+    connection: store
+    in: [csv, target]
+
+  # All the days together
+  every-hour:
+    type: dflib.concat
+    in: hours
+
+  moments:
+    type: dflib.query
+    in: every-hour
+    config: { columns: "concat(day, ' ', hour, ':00') as moment, nuclear, wind, solar, hydro, gas", sort: moment }
+
+  areas:
+    type: chart.line
+    in: moments
+    config: { title: Electricity by source, x: moment, y: [nuclear, wind, solar, hydro, gas], stacked: true, unit: GW }
+
+  look:
+    type: flow.sample
+    in: areas
+    config: { name: chart, last: 1 }
+
+  by-day:
+    type: dflib.query
+    in: every-hour
+    config:
+      by: [day]
+      values: "day, max(decimal(used)) as peak, scale(castAsDecimal(avg(decimal(wind))), 1) as wind, scale(castAsDecimal(avg(decimal(solar))), 1) as solar"
+      sort: day
+
+  summary:
+    type: flow.collect
+    in: by-day
+    config: { name: days }
+
+  result:
+    type: flow.collect-all
+    in: written
+    config: { name: written }

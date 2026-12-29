@@ -1,0 +1,58 @@
+description: >-
+  Updates the products from a partner's API, one page at a time. It writes only what changed and keeps the former price, so it can show
+  which prices moved
+
+connections:
+  partner:
+    type: http
+    config: { base: "http://localhost:8190/partner/" }
+
+steps:
+  items:
+    type: http.pages
+    connection: partner
+    config: { path: products, items: items, next: next }
+
+  saved:
+    type: jdbc.write
+    connection: shop
+    in: items
+    config:
+      sql: >-
+        insert into products (sku, name, price, updated_at) values (:sku, :name, :price, current_timestamp)
+        on conflict (sku) do update
+        set name = excluded.name, former_price = products.price, price = excluded.price, updated_at = excluded.updated_at
+        where products.price <> excluded.price or products.name <> excluded.name
+
+  # The query waits for the last page
+  pages:
+    type: flow.count
+    in: saved
+
+  moved:
+    type: jdbc.lookup
+    connection: shop
+    in: pages
+    config:
+      sql: >-
+        select name, sku, former_price / 100.0 as before, price / 100.0 as now from products
+        where former_price is not null order by updated_at desc, sku limit 20
+
+  changes:
+    type: flow.collect
+    in: moved
+    config: { name: changes }
+
+  table:
+    type: dflib.table
+    in: moved
+
+  bars:
+    type: chart.bar
+    in: table
+    config: { title: "Prices before and now, in euros", x: name, y: [before, now] }
+
+  look:
+    type: flow.sample
+    in: bars
+    config: { name: chart, last: 1 }

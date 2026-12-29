@@ -1,0 +1,71 @@
+description: >-
+  Reads the letters that a shop gets: who writes, about which order, and what they ask for. Then it drafts an answer to each unhappy
+  customer. It needs a connection named model, and each letter takes one or two requests
+
+steps:
+  letters:
+    type: flow.list
+    config:
+      items:
+        - { id: 1, letter: "Hello, the blue mug of order 1042 came with a broken handle. Could you send me another one? Thanks! Ada" }
+        - { id: 2, letter: "Order 1038 is ten days late, and nobody answers the phone. I want my money back. Bob Martin" }
+        - { id: 3, letter: "Bonjour, livrez-vous en Belgique ? Merci d'avance, Chloé" }
+        - { id: 4, letter: "I ordered a green teapot (1051) and got a red one. It's lovely, I'll keep it. Dan" }
+        - { id: 5, letter: "This is the second time that my order 1047 is lost. I'm done with your shop. Refund me today. Eve" }
+
+  # Four letters at once
+  letter:
+    type: flow.each
+    in: letters
+    maxParallelism: 4
+
+  # One that the model can't read is left out
+  request:
+    type: agent.extract
+    connection: model
+    in: letter
+    nonFatal: true
+    config:
+      prompt: This is a letter to a shop. Find who writes and what they ask for.
+      fields:
+        - { name: customer }
+        - { name: order, type: INTEGER, description: The number of the order }
+        - { name: wants, choices: [refund, exchange, answer, nothing] }
+        - { name: unhappy, type: BOOLEAN, description: Whether the customer complains }
+
+  known:
+    type: flow.merge
+    in: [letter, request]
+
+  table:
+    type: dflib.table-all
+    in: known
+
+  requests:
+    type: flow.collect
+    in: table
+    config: { name: requests }
+
+  complaints:
+    type: dflib.where
+    in: table
+    config: { condition: bool(unhappy) }
+
+  complaint:
+    type: dflib.rows
+    in: complaints
+    maxParallelism: 4
+
+  answer:
+    type: agent.ask
+    connection: model
+    in: complaint
+    nonFatal: true
+    config:
+      prompt: Draft a short answer to this customer, in the language of the letter.
+      instructions: You work for a shop that sells mugs and teapots. Be kind and simple. Someone reads your draft before it is sent, so never tell that something was already done.
+
+  drafts:
+    type: flow.collect-all
+    in: answer
+    config: { name: drafts }

@@ -1,0 +1,52 @@
+description: >-
+  Archives a Kafka topic to object storage as records arrive, with one compressed file per minute. Set its schedule to *Always active*,
+  after that of `live-orders`. If it stops, the next run continues from the first record that isn't in a file yet
+
+steps:
+  # A minute is written 5 seconds after its end, for the records that come late
+  records:
+    type: kafka.read
+    connection: events
+    config: { topic: live-orders, group: live-orders-to-s3, late: PT5S }
+
+  # A record that can't be read is left out. Otherwise each new run would fail on it again
+  orders:
+    type: commons.from-json
+    in: records
+    nonFatal: true
+
+  minutes:
+    type: flow.per-period
+    in: orders
+    config: { every: PT1M }
+
+  lines:
+    type: commons.json-lines
+    in: minutes.items
+
+  packed:
+    type: commons.gzip
+    in: lines
+
+  target:
+    type: s3.under
+    in: minutes.start
+    config: { bucket: lake, path: "live-orders/{}.jsonl.gz" }
+
+  # A file that is there is complete: it is never replaced
+  written:
+    type: s3.write
+    connection: store
+    in: [packed, target]
+    config: { ifAbsent: true }
+    with:
+      resilience.retry: { attempts: 5 }
+
+  arrived:
+    type: flow.sample
+    in: orders
+    config: { name: latest orders }
+  files:
+    type: flow.sample
+    in: written
+    config: { name: latest files }

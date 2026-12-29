@@ -1,0 +1,80 @@
+description: >-
+  Has three agents read the same contract at once: a lawyer, an accountant, and whoever has to do the work. A fourth one puts their remarks
+  in order. It needs a connection named model, and a run takes four requests
+
+steps:
+  contract:
+    type: flow.input-text
+    config:
+      key: contract
+      description: The contract, or the part of it that you wonder about
+      default: |
+        Service agreement between Clay & Co (the client) and Brightsite (the provider).
+        1. The provider builds and hosts an online shop. It is delivered within a reasonable time.
+        2. The client pays 1,200 euros a month, in advance. The provider can change this price with 15 days' notice.
+        3. The agreement lasts 36 months, and is renewed for as long unless one side writes six months before its end.
+        4. If the shop can't be reached, the provider does its best to repair it on working days.
+        5. The texts and pictures that the client uploads can be used by the provider in its advertising.
+        6. The provider's liability is limited to the last monthly payment.
+
+  # The three don't wait for each other
+  lawyer:
+    type: agent.ask
+    connection: model
+    in: contract
+    config:
+      prompt: What can go wrong with this contract, for the client? Give the three most important points, each with the number of its clause.
+      instructions: You are a lawyer who advises small companies. Only talk about law, not about prices or how the work is done.
+
+  accountant:
+    type: agent.ask
+    connection: model
+    in: contract
+    config:
+      prompt: What does this contract cost, and what could it cost at most? Show the calculation, with the numbers of the clauses.
+      instructions: You are an accountant who works for the client. Only talk about money.
+
+  manager:
+    type: agent.ask
+    connection: model
+    in: contract
+    config:
+      prompt: What does this contract leave open about the work itself, such as dates, quality, and who does what? Give the three most important points.
+      instructions: You manage the online shop of the client, and live with this contract every day.
+
+  law-and-money:
+    type: flow.pair
+    in: [lawyer, accountant]
+    config: { value: law, other: money }
+
+  work:
+    type: flow.pair
+    in: [manager, contract]
+    config: { value: work, other: contract }
+
+  remarks:
+    type: flow.merge
+    in: [law-and-money, work]
+
+  advice:
+    type: agent.ask
+    connection: model
+    in: remarks
+    config:
+      prompt: Three people have read this contract. From their remarks, tell whether to sign it, then list what to negotiate first, with a new wording for each clause.
+      instructions: Answer in Markdown, in one page at most. When two of them disagree, say so. End with a reminder that this isn't legal advice.
+
+  answer:
+    type: flow.collect
+    in: advice
+    config: { name: advice }
+
+  details:
+    type: flow.collect
+    in: law-and-money
+    config: { name: law-and-money }
+
+  about-the-work:
+    type: flow.collect
+    in: manager
+    config: { name: work }
