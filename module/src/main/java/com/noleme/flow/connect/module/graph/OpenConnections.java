@@ -4,11 +4,11 @@ package com.noleme.flow.connect.module.graph;
 import com.noleme.flow.connect.module.FlowModule;
 import com.noleme.flow.connect.module.FlowModule.Resource;
 import com.noleme.flow.connect.module.definition.FlowDefinition;
+import com.noleme.flow.connect.module.definition.Formats;
 import com.noleme.flow.connect.module.definition.InvalidFlow;
 import com.noleme.flow.connect.module.definition.InvalidFlow.Problem;
 import com.noleme.flow.connect.module.internal.check.Catalogue;
 import com.noleme.flow.connect.module.internal.check.CheckedFlow;
-import com.noleme.flow.connect.module.internal.settings.Settings;
 import com.noleme.flow.connect.module.secret.SecretResolver;
 import com.noleme.flow.connect.module.type.ConnectionType;
 
@@ -57,7 +57,7 @@ public final class OpenConnections implements AutoCloseable
             }
             /* An optional dependency of the module */
             catch (LinkageError e) {
-                problems.add(Problem.ofFlow("a library that it needs isn't there: " + InvalidFlow.firstLine(e)).ofConnection(name));
+                problems.add(Problem.ofFlow("a library that it needs is missing: " + InvalidFlow.firstLine(e)).ofConnection(name));
             }
         }
         var all = new OpenConnections(given);
@@ -80,10 +80,7 @@ public final class OpenConnections implements AutoCloseable
 
     private static <R, C extends Record> R open(ConnectionType<R, C> type, FlowDefinition.Connection connection, SecretResolver secrets) throws Exception
     {
-        return switch (Settings.read(type.settings(), connection.config())) {
-            case Settings.Read<C>(var settings) -> type.opening().open(settings, secrets);
-            case Settings.Refused<C>(var problems) -> throw new InvalidFlow(problems);
-        };
+        return type.opening().open(Formats.settings(type.settings(), connection.config()), secrets);
     }
 
     private static <R> Resource<R> named(String name, Resource<R> given)

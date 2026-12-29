@@ -61,7 +61,7 @@ class ModulesTest
         for (var wrong : List.of(";;", "", "5"))
         {
             var flow = FlowDefinition.ofYaml("steps: { ada: { type: com.acme.crm.contact, config: { name: ada, separator: " + (wrong.equals("5") ? wrong : '"' + wrong + '"') + " } } }");
-            assertEquals(List.of("ada separator: takes one character, and is given " + wrong), types.check(flow).problems().stream().map(Object::toString).toList());
+            assertEquals(List.of("ada separator: takes one character, but got " + wrong), types.check(flow).problems().stream().map(Object::toString).toList());
         }
     }
 

@@ -79,7 +79,7 @@ public sealed interface Settings<C extends Record>
             case Class<?> known when known == Secret.class -> problems.add(new Problem(Optional.empty(), Optional.of(path), "takes the name of a secret, as in { secret: NAME }"));
             default -> {
                 if (!isReadable(type, value))
-                    problems.add(new Problem(Optional.empty(), Optional.of(path), "takes " + words(Schemas.of(type)) + ", and is given " + (value.isString() ? value.asString() : value)));
+                    problems.add(new Problem(Optional.empty(), Optional.of(path), "takes " + words(Schemas.of(type)) + ", but got " + (value.isString() ? value.asString() : value)));
             }
         }
     }
@@ -91,7 +91,7 @@ public sealed interface Settings<C extends Record>
         if (record == null)
         {
             var names = String.join(", ", choice.records().keySet());
-            problems.add(new Problem(Optional.empty(), Optional.of(path + "." + choice.by()), name.isEmpty() ? "is missing: it's one of " + names : "takes one of " + names + ", and is given " + name));
+            problems.add(new Problem(Optional.empty(), Optional.of(path + "." + choice.by()), name.isEmpty() ? "is missing: it's one of " + names : "takes one of " + names + ", but got " + name));
             return;
         }
         /* It isn't one of the settings of the record */
@@ -129,7 +129,7 @@ public sealed interface Settings<C extends Record>
                 if (problems.size() == before)
                     setting.limits()
                         .filter(limits -> !isWithin(limits, settings.get(name)))
-                        .ifPresent(limits -> problems.add(new Problem(Optional.empty(), Optional.of(prefix + name), "takes " + words(limits) + ", and is given " + settings.get(name).asString())))
+                        .ifPresent(limits -> problems.add(new Problem(Optional.empty(), Optional.of(prefix + name), "takes " + words(limits) + ", but got " + settings.get(name).asString())))
                     ;
             }
             else if (optional.isEmpty())

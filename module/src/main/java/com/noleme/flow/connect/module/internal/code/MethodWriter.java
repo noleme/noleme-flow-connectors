@@ -49,6 +49,8 @@ final class MethodWriter
 {
     private final JavaWriter file;
     private final CheckedFlow flow;
+    /* Without the steps that are only written as comments */
+    private final CheckedFlow usable;
     private final Set<String> linked;
     private final boolean isStep;
     private final Conversions conversions;
@@ -56,6 +58,8 @@ final class MethodWriter
     private final Names names = new Names(List.of("args", "secrets", "results", "output", "value", "condition"));
     private final Names components = new Names(Names.OF_OBJECTS);
     private final SequencedMap<Shared, String> connections = new LinkedHashMap<>();
+    /* Those that only steps in comments use have a name too */
+    private final Map<Shared, String> clients = new HashMap<>();
     private final SequencedMap<String, String> inputs = new LinkedHashMap<>();
     /* Those of the steps that are flows, by the names of the steps */
     private final Map<String, Method> methods = new HashMap<>();
@@ -64,6 +68,11 @@ final class MethodWriter
     private final List<String> before = new ArrayList<>();
     private final List<Problem> problems = new ArrayList<>();
 
+    private static final String LEFT_OUT = """
+        // These steps only work in the application that this code was exported from,
+        // so they are commented out. To have them here, either:
+        // - write your own code that does the same,
+        // - or, if a library has them, add it to your project, then uncomment and import them.""";
     private static final Given UNWRITTEN = new Given(Chain.of(""), new LinkedHashMap<>());
 
     /**
@@ -73,6 +82,7 @@ final class MethodWriter
     {
         this.file = file;
         this.flow = flow;
+        this.usable = file.usable(flow);
         this.linked = linked;
         this.isStep = isStep;
         this.conversions = new Conversions(file.types());
@@ -81,20 +91,26 @@ final class MethodWriter
     /** @param record that of the nodes that it returns: it is only asked for if there is one */
     Method write(String name, String record)
     {
-        this.flow.allConnections().forEach(one -> this.connections.computeIfAbsent(one.shared(), shared -> this.names.of(shared.name(), "Client")));
+        this.flow.allConnections().forEach(one -> this.clients.computeIfAbsent(one.shared(), shared -> this.names.of(shared.name(), "Client")));
+        this.usable.allConnections().forEach(one -> this.connections.put(one.shared(), this.clients.get(one.shared())));
         this.flow.inputs().keySet().forEach(key -> this.inputs.put(key, this.names.of(key, "Input")));
-        this.flow.steps().forEach((step, ready) -> {
+        this.usable.steps().forEach((step, ready) -> {
             if (ready instanceof ReadyStep.OfFlow used)
                 this.methods.put(step, this.file.methodOf(used.type(), used.flow(), used.linked().keySet().stream().filter(key -> !this.isValue(used.linked().get(key))).collect(Collectors.toSet())));
         });
-        var parts = Parts.of(this.flow, this::isValue, this.methods);
+        var parts = Parts.of(this.usable, this::isValue, this.methods);
         var ends = new HashSet<Place>();
         parts.forEach(places -> this.endOf(places).ifPresent(ends::add));
         this.flow.steps().forEach((step, ready) -> {
+            if (this.isLeftOut(step))
+            {
+                this.writeLeftOut(step, ready);
+                return;
+            }
             /* For those that follow it to be looked at too, if it can't be written */
             this.given.put(step, UNWRITTEN);
             try {
-                this.write(step, ready, ends);
+                this.write(step, this.usable.steps().get(step), ends);
             }
             catch (IllegalArgumentException e) {
                 this.problems.add(Problem.of(step, InvalidFlow.firstLine(e)));
@@ -154,7 +170,7 @@ final class MethodWriter
     {
         var steps = places.stream().map(Place::step).collect(Collectors.toSet());
         var results = new LinkedHashSet<String>();
-        this.flow.results().forEach((name, result) -> {
+        this.usable.results().forEach((name, result) -> {
             if (steps.contains(result.step()))
                 results.add(name);
         });
@@ -170,7 +186,7 @@ final class MethodWriter
     private SequencedMap<String, Output> outputs()
     {
         var outputs = new LinkedHashMap<String, Output>();
-        this.flow.results().forEach((name, result) -> this.kept.stream()
+        this.usable.results().forEach((name, result) -> this.kept.stream()
             .filter(one -> one.step().equals(result.step()))
             .forEach(one -> outputs.put(name, new Output(this.typeOf(result.step()), this.access(one)))));
         return outputs;
@@ -200,6 +216,51 @@ final class MethodWriter
                 }
             }
         }
+    }
+
+    private boolean isLeftOut(String step)
+    {
+        return !this.usable.steps().containsKey(step);
+    }
+
+    /** As a comment, for who reads the class to see what was there. One that can't be written is only named. */
+    private void writeLeftOut(String name, ReadyStep ready)
+    {
+        try {
+            if (isResult(ready))
+                this.say(name, "var " + this.names.of(name, "Result") + " = " + this.source(ready.links().getFirst(), false).chain().then(".collect()").write() + ";");
+            else if (ready instanceof ReadyStep.OfModule<?, ?>)
+                this.write(name, ready, Set.of());
+            else
+                this.name(name, ready);
+        }
+        catch (IllegalArgumentException _) {
+            this.name(name, ready);
+        }
+    }
+
+    private void name(String name, ReadyStep ready)
+    {
+        var type = switch (ready) {
+            case ReadyStep.OfFlow used -> used.type();
+            case ReadyStep.OfModule<?, ?> step -> step.step().type();
+        };
+        var variable = this.names.of(name, "Node");
+        this.given.put(name, new Given(Chain.of(variable), new LinkedHashMap<>()));
+        this.say(name, variable + ": " + type);
+    }
+
+    /** Adds what makes a step to the method. */
+    private void say(String step, String text)
+    {
+        if (!this.isLeftOut(step))
+        {
+            this.before.add(text);
+            return;
+        }
+        if (!this.before.contains(LEFT_OUT))
+            this.before.add(LEFT_OUT);
+        this.before.add(text.lines().map(line -> ("// " + line).stripTrailing()).collect(Collectors.joining("\n")));
     }
 
     /** One that is only named in settings, or given to another flow, needs no node. */
@@ -280,7 +341,7 @@ final class MethodWriter
     private String clientOf(ReadyStep.OfModule<?, ?> step)
     {
         return step.connection()
-            .map(name -> this.connections.get(this.flow.shared(name)))
+            .map(name -> this.clients.get(this.flow.shared(name)))
             .orElseThrow(() -> new IllegalArgumentException("needs a " + step.declared().module().needs().getSimpleName() + " that isn't a connection, which can't be written in Java yet"))
         ;
     }
@@ -288,9 +349,9 @@ final class MethodWriter
     private Source source(Link link, boolean isNonFatal)
     {
         var step = this.given.get(link.step());
-        if (step == UNWRITTEN)
-            return new Source(step.chain(), JavaTypes.OBJECT, isNonFatal);
         var output = step.outputs().get(link.output().name());
+        if (output == null)
+            return new Source(step.chain(), JavaTypes.OBJECT, isNonFatal);
         return new Source(output.access().isEmpty() ? step.chain() : step.chain().with(output.access()), output.type(), isNonFatal);
     }
 
@@ -313,7 +374,7 @@ final class MethodWriter
         var own = ends.stream().filter(end -> end.step().equals(name)).sorted(Comparator.comparingInt(Place::part)).toList();
         if (own.isEmpty() && uses.isEmpty())
         {
-            this.before.add(made.chain().write() + ";");
+            this.say(name, made.chain().write() + ";");
             return;
         }
         if (own.isEmpty() && uses.size() == 1 && (uses.getFirst() || made.chain().calls().isEmpty()))
@@ -322,18 +383,18 @@ final class MethodWriter
             return;
         }
         var variable = this.names.of(name, "Node");
-        this.before.add("var " + variable + " = " + made.chain().write() + ";");
+        this.say(name, "var " + variable + " = " + made.chain().write() + ";");
         this.given.put(name, made.in(variable));
         own.forEach(end -> this.kept.add(new Kept(name, this.components.of(name, "Node"), this.file.types().name(Node.class), Chain.of(variable + access.apply(end)), Optional.of(end))));
     }
 
-    /** For each step that takes a node of it, whether it goes on from it: it may also be an argument. */
+    /** For each step that takes a node of it, whether it goes on from it: it may also be an argument, or in a comment. */
     private List<Boolean> usesOf(String name)
     {
-        return this.flow.steps().values().stream().flatMap(ready -> switch (ready) {
+        return this.flow.steps().entrySet().stream().flatMap(one -> switch (one.getValue()) {
             case ReadyStep.OfModule<?, ?> step -> IntStream.range(0, step.links().size())
                 .filter(i -> step.links().get(i).step().equals(name))
-                .mapToObj(i -> i == 0 && !takesRecord(step));
+                .mapToObj(i -> i == 0 && !takesRecord(step) && this.isLeftOut(one.getKey()) == this.isLeftOut(name));
             case ReadyStep.OfFlow used -> used.linked().values().stream().filter(link -> link.step().equals(name) && !this.isValue(link)).map(_ -> false);
         }).toList();
     }

@@ -5,7 +5,6 @@ import com.fasterxml.jackson.annotation.JsonPropertyDescription;
 import com.noleme.flow.actor.transformer.BiTransformer;
 import com.noleme.flow.connect.module.item.Items;
 import com.noleme.flow.connect.module.settings.Limits;
-import tools.jackson.databind.node.ObjectNode;
 
 import java.util.ArrayList;
 import java.util.Collection;
@@ -48,7 +47,7 @@ public record FlowJoinLists<I extends Collection<?>, J extends Collection<?>>(
             case KEYED, KEYED_LEFT, EXCEPT -> this.matched(items, ByKey.of(others, this.otherOn.or(() -> this.on).orElseThrow()));
             case CONCATENATE -> Stream.<Object>concat(items.stream(), others.stream()).toList();
             case ZIP -> zipped(List.copyOf(items), List.copyOf(others));
-            case CROSS -> crossed(items, others);
+            case CROSS -> this.crossed(items, others);
         };
     }
 

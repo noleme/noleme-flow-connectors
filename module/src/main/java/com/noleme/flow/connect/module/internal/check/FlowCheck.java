@@ -143,7 +143,7 @@ public final class FlowCheck
         return Optional.ofNullable(flow.steps().get(Link.stepOf(in)))
             .flatMap(step -> input(step, catalogue))
             .map(input -> arguments.get(input.key()))
-            .orElseGet(() -> new Argument.Unknown("it is linked to " + in + ", whose value only comes during the run: settings are read before. Link it to an input, or write it in the step"))
+            .orElseGet(() -> new Argument.Unknown("it is linked to " + in + ", whose value is only known during the run, and settings are read before it. Link it to an input, or write it in the step"))
         ;
     }
 
@@ -162,7 +162,7 @@ public final class FlowCheck
         flow.steps().forEach((name, step) -> input(step, catalogue).ifPresent(input -> {
             var former = inputs.putIfAbsent(input.key(), new Asked(name, input));
             if (former != null && !former.input().equals(input))
-                problems.add(Problem.of(name, "asks for " + input.key() + ", as " + former.step() + " does with other settings"));
+                problems.add(Problem.of(name, "asks for the input " + input.key() + ", which " + former.step() + " already asks for with other settings"));
         }));
         return inputs;
     }
@@ -200,7 +200,7 @@ public final class FlowCheck
                 case CoreModule.CollectAll _ -> new Link(name, new Port("value", Collection.class));
             }));
             if (former != null)
-                problems.add(new Problem(Optional.of(name), Optional.of("name"), "is that of the result " + former.step() + " too: a run would only keep one of them"));
+                problems.add(new Problem(Optional.of(name), Optional.of("name"), "is already used by the result " + former.step() + ": a run would only keep one of them"));
         }
         return results;
     }

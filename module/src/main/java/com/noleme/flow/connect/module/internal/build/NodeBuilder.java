@@ -14,7 +14,6 @@ import com.noleme.flow.connect.module.internal.check.Link;
 import com.noleme.flow.connect.module.internal.check.ReadyStep;
 import com.noleme.flow.connect.module.internal.core.CoreModule;
 import com.noleme.flow.connect.module.internal.core.FlowInput;
-import com.noleme.flow.connect.module.item.Items;
 import com.noleme.flow.connect.module.run.StepPath;
 import com.noleme.flow.connect.module.run.Watcher;
 import com.noleme.flow.connect.module.type.NodeType.Port;

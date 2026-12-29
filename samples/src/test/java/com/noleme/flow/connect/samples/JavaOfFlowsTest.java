@@ -38,6 +38,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 import java.util.zip.GZIPOutputStream;
@@ -46,6 +47,7 @@ import javax.tools.JavaFileObject;
 import javax.tools.ToolProvider;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -574,6 +576,80 @@ class JavaOfFlowsTest
         }
     }
 
+    /* As if only the application had the steps of dflib */
+    private static JavaCode withoutDflib(String yaml, Map<String, String> flows)
+    {
+        return typesOf(flows).check(FlowDefinition.ofYaml(yaml)).toJava("some", type -> type.getPackageName().startsWith("com.noleme.flow.connect.dflib"));
+    }
+
+    @Test
+    void stepsThatNoLibraryHasAreComments() throws Exception
+    {
+        var code = written(withoutDflib(STORE + """
+            steps:
+              day:    { type: flow.input-string, config: { key: day, default: a } }
+              text:   { type: flow.text, config: { text: "id\\n${day}" } }
+              json:   { type: commons.to-json, in: text }
+              title:  { type: flow.text, config: { text: Only for the table } }
+              open:   { type: commons.open-text, in: text }
+              table:  { type: dflib.read-csv, in: open }
+              both:   { type: flow.pair, in: [table, title], config: { value: table, other: title } }
+              look:   { type: flow.sample, in: both, config: { name: table } }
+              file:   { type: dflib.write-csv, in: table }
+              at:     { type: s3.at, config: { bucket: lake, key: a.csv } }
+              saved:  { type: s3.write, in: [file, at] }
+              r1:     { type: flow.collect, in: table, config: { name: table } }
+              r2:     { type: flow.collect, in: json, config: { name: json } }
+            """, Map.of()));
+        var text = code.text();
+        /* Only a comment needs the connection */
+        assertTrue(text.contains("public static Results of(String day)"), text);
+        /* A step that isn't of flow may have an effect: it stays, even if only comments need it */
+        assertTrue(text.contains("record Results(Node at, Recipient<byte[]> json)"), text);
+        assertTrue(text.contains("// These steps only work in the application that this code was exported from"), text);
+        assertTrue(text.contains("// var table = open.pipe(new DflibReadCsv("), text);
+        assertTrue(text.contains("Only for the table"), text);
+        assertTrue(text.lines().filter(line -> line.contains("Dflib") || line.contains("S3WriteObject") || line.contains("Only for")).allMatch(line -> line.strip().startsWith("//")), text);
+        assertEquals(Set.of("json"), this.run(code, new Class<?>[] {String.class}, "a").keySet());
+    }
+
+    @Test
+    void aFlowThatIsAStepKeepsWhatALibraryHas() throws Exception
+    {
+        var flows = Map.of(
+            "partly", """
+                steps:
+                  text:  { type: flow.text, config: { text: hello } }
+                  json:  { type: commons.to-json, in: text }
+                  open:  { type: commons.open-text, in: text }
+                  table: { type: dflib.read-csv, in: open }
+                  r1:    { type: flow.collect, in: json, config: { name: json } }
+                  r2:    { type: flow.collect, in: table, config: { name: table } }
+                """,
+            "wholly", """
+                steps:
+                  size:  { type: flow.input-string, config: { key: size, default: a } }
+                  items: { type: flow.list, config: { items: [{ a: 1 }] } }
+                  table: { type: dflib.table, in: items }
+                  r1:    { type: flow.collect, in: table, config: { name: table } }
+                """
+        );
+        var code = written(withoutDflib("""
+            steps:
+              one:   { type: flows.partly }
+              two:   { type: flows.wholly }
+              size:  { type: flow.sample, in: one.table, config: { name: table } }
+              other: { type: flow.sample, in: two, config: { name: table } }
+              r1:    { type: flow.collect, in: one.json, config: { name: json } }
+            """, flows));
+        assertEquals(Map.of("json", "\"ImhlbGxvIg==\""), this.run(code, new Class<?>[0]), code.text());
+        assertTrue(code.text().contains("// two: flows.wholly"), code.text());
+        assertFalse(code.text().contains("wholly("), code.text());
+
+        var refused = assertInstanceOf(JavaCode.Refused.class, withoutDflib(flows.get("wholly"), Map.of()));
+        assertEquals(List.of("only has steps that work in this application, so there is no Java to export"), refused.problems().stream().map(Problem::message).toList());
+    }
+
     @Test
     void whatItCantWriteIsTold()
     {
@@ -610,7 +686,7 @@ class JavaOfFlowsTest
               text: { type: flow.text, config: { text: "${name}.csv" } }
               r1:   { type: flow.collect, in: text, config: { name: text } }
             """)).toJava("some"));
-        assertEquals(List.of("has ${name}, and only a run gives name. To write it in Java, give that input a default or an example"), awaited.problems().stream().map(Problem::message).toList());
+        assertEquals(List.of("has ${name}, whose value is only known when the flow runs. To write it in Java, give that input a default or an example"), awaited.problems().stream().map(Problem::message).toList());
 
         /* As for a run, what is wrong with the flow comes first */
         var wrong = assertInstanceOf(JavaCode.Refused.class, TYPES.check(FlowDefinition.ofYaml("steps: { a: { type: commons.gzip } }")).toJava("some"));
@@ -648,9 +724,14 @@ class JavaOfFlowsTest
     /** @param flows those that its steps can be, by name */
     private static JavaCode.Written written(String name, String yaml, Map<String, String> flows)
     {
-        return switch (typesOf(flows).check(FlowDefinition.ofYaml(yaml)).toJava(name)) {
-            case JavaCode.Written code -> code;
-            case JavaCode.Refused(var problems) -> throw new AssertionError(name + " can't be written: " + problems);
+        return written(typesOf(flows).check(FlowDefinition.ofYaml(yaml)).toJava(name));
+    }
+
+    private static JavaCode.Written written(JavaCode code)
+    {
+        return switch (code) {
+            case JavaCode.Written written -> written;
+            case JavaCode.Refused(var problems) -> throw new AssertionError("can't be written: " + problems);
         };
     }
 

@@ -20,9 +20,9 @@ public record ModuleName(String namespace, String localName)
     public ModuleName
     {
         if (!NAMESPACE.matcher(namespace).matches())
-            throw new IllegalArgumentException("a namespace is written as com.acme, and is given " + namespace);
+            throw new IllegalArgumentException("a namespace is written as com.acme, but got " + namespace);
         if (!LOCAL_NAME.matcher(localName).matches())
-            throw new IllegalArgumentException("the name of a module is made of lowercase letters, digits and -, and is given " + localName);
+            throw new IllegalArgumentException("the name of a module is made of lowercase letters, digits and -, but got " + localName);
     }
 
     public static ModuleName of(String namespace, String localName)
