@@ -25,7 +25,7 @@ public record DflibQueryTable(
     {
         by = by.map(List::copyOf);
         if (Stream.of(where, columns, by, values, sort, first).allMatch(Optional::isEmpty))
-            throw new IllegalArgumentException("nothing tells what to do: it takes any of where, columns, by with values, sort and first");
+            throw new IllegalArgumentException("there is nothing to do: set at least one of where, columns, by with values, sort and first");
         if (by.isPresent() && values.isEmpty())
             throw new IllegalArgumentException("by needs values, for the columns of its rows");
         where.ifPresent(text -> named("where", () -> new DflibFilterRows(text)));

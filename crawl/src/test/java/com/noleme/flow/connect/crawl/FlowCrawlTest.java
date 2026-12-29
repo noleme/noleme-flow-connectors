@@ -25,7 +25,6 @@ import java.util.concurrent.locks.LockSupport;
 import java.util.function.Predicate;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -87,7 +86,7 @@ class FlowCrawlTest
     void itTakesAnAddressOrAPage()
     {
         var read = FlowCrawl.read(PROPERTIES);
-        assertEquals("it takes an address or a page, and is given a MapN", assertThrows(IllegalArgumentException.class, () -> read.transform(Map.of())).getMessage());
+        assertEquals("it takes an address or a page, but got a MapN", assertThrows(IllegalArgumentException.class, () -> read.transform(Map.of())).getMessage());
         assertThrows(IllegalArgumentException.class, () -> read.transform("localhost/docs"));
     }
 

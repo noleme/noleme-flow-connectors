@@ -55,7 +55,7 @@ public record KafkaCluster(
         if (certificates.isPresent() && !tls)
             throw new IllegalArgumentException("certificates are only used with tls");
         if (!timeout.isPositive())
-            throw new IllegalArgumentException("timeout has to be more than nothing");
+            throw new IllegalArgumentException("timeout has to be positive");
     }
 
     /** It connects when a step first needs it. */

@@ -62,7 +62,7 @@ final class Site
             case String text -> text;
             case URI address -> address.toString();
             case WebPage page -> page.address();
-            default -> throw new IllegalArgumentException("it takes an address or a page, and is given a " + given.getClass().getSimpleName());
+            default -> throw new IllegalArgumentException("it takes an address or a page, but got a " + given.getClass().getSimpleName());
         };
         var address = URI.create(written.strip()).normalize();
         if (!List.of("http", "https").contains(String.valueOf(address.getScheme())) || address.getHost() == null)
@@ -160,7 +160,7 @@ final class Site
             return new Answer.Moved(from.resolve(to));
         }
         catch (IllegalArgumentException _) {
-            return new Answer.Nothing("it moves to something that isn't an address: " + to);
+            return new Answer.Nothing("it redirects to something that isn't an address: " + to);
         }
     }
 

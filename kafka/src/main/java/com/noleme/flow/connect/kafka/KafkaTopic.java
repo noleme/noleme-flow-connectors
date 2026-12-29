@@ -12,7 +12,7 @@ import java.util.Optional;
  */
 public record KafkaTopic(
     String topic,
-    @JsonPropertyDescription("The consumer group. Kafka remembers what each group has read, and the next run continues from there. Give each flow its own, or they only get a part of the records each")
+    @JsonPropertyDescription("The consumer group. Kafka remembers what each group has read, and the next run continues from there. Give each flow its own: flows that share one also share the records, so each only gets some of them")
     String group,
     @JsonPropertyDescription("Where a new group starts: with the oldest records of the topic, or with those sent from now on") @JsonProperty(defaultValue = "EARLIEST") Start start,
     @JsonPropertyDescription("Maximum number of records to read in a run. The next run reads the others. If the flow groups them by time, it has to be more than a group holds") @Limits(min = 1) Optional<Integer> limit,

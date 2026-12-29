@@ -39,7 +39,7 @@ final class PageReader<I> implements Transformer<I, WebPage>
                 case Silence(var reason) -> throw new IOException(address + " can't be read: " + reason);
             }
         }
-        throw new IllegalArgumentException(from + " moves more than " + this.properties.redirections() + " times");
+        throw new IllegalArgumentException(from + " redirects more than " + this.properties.redirections() + " times");
     }
 
     private Site siteOf(URI address)

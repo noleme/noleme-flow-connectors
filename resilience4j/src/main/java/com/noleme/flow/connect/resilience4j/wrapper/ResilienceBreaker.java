@@ -23,9 +23,9 @@ public final class ResilienceBreaker implements Wrapper
     private static final Logger logger = LoggerFactory.getLogger(ResilienceBreaker.class);
 
     public ResilienceBreaker(
-        @JsonPropertyDescription("How many calls it looks back at, before it can tell") @JsonProperty(defaultValue = "20") @Limits(min = 2, max = 1000) int calls,
-        @JsonPropertyDescription("The percentage of them that has to fail") @JsonProperty(defaultValue = "50") @Limits(min = 1, max = 100) int failures,
-        @JsonPropertyDescription("How long it then fails at once, without calling") @JsonProperty(defaultValue = "PT30S") Duration pause
+        @JsonPropertyDescription("How many of the latest calls to look at. The step is always called until there are that many") @JsonProperty(defaultValue = "20") @Limits(min = 2, max = 1000) int calls,
+        @JsonPropertyDescription("The percentage of these calls that have to fail for the breaker to stop calling the step") @JsonProperty(defaultValue = "50") @Limits(min = 1, max = 100) int failures,
+        @JsonPropertyDescription("How long the step then fails immediately, before it is called again") @JsonProperty(defaultValue = "PT30S") Duration pause
     )
     {
         var breaker = CircuitBreaker.of("step", CircuitBreakerConfig.custom()

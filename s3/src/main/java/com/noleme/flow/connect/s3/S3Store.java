@@ -22,7 +22,7 @@ import java.util.Optional;
 public record S3Store(
     @JsonPropertyDescription("The address of the store, if it isn't Amazon S3") Optional<URI> endpoint,
     @JsonProperty(defaultValue = "us-east-1") String region,
-    @JsonPropertyDescription("The access key. If empty, Amazon S3 uses the credentials of this machine, and other stores are read anonymously") Optional<Secret> accessKey,
+    @JsonPropertyDescription("The access key. If empty, Amazon S3 uses the credentials of the server, and other stores are read anonymously") Optional<Secret> accessKey,
     Optional<Secret> secretKey,
     @JsonPropertyDescription("The session token that comes with temporary keys") Optional<Secret> sessionToken,
     @JsonPropertyDescription("The time limit for a request, with its retries. No limit if empty") Optional<Duration> timeout

@@ -8,7 +8,6 @@ import com.noleme.flow.connect.support.FakeWeb.Request;
 import com.noleme.flow.connect.wikidata.Wikidata;
 import com.noleme.flow.connect.wikidata.Wikidata.Among;
 import com.noleme.flow.connect.wikidata.WikidataColumn;
-import com.noleme.flow.connect.wikidata.WikidataCondition;
 import com.noleme.flow.connect.wikidata.WikidataFilter;
 import com.noleme.flow.connect.wikidata.WikidataProperties;
 import com.noleme.flow.connect.wikidata.WikidataTrail;

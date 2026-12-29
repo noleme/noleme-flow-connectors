@@ -29,7 +29,7 @@ public record FilesModule() implements FlowModule<FilesFolder>
     @Override
     public String description()
     {
-        return "Reads and writes files in a folder of the machine that runs the flows.";
+        return "Reads and writes files in a folder of the server that runs the flows.";
     }
 
     @Override
@@ -47,7 +47,7 @@ public record FilesModule() implements FlowModule<FilesFolder>
     @Override
     public Optional<ConnectionType<FilesFolder, ?>> connection()
     {
-        return Optional.of(new ConnectionType<>("A folder on this machine", FilesFolder.class, (folder, _) -> folder));
+        return Optional.of(new ConnectionType<>("A folder on the server", FilesFolder.class, (folder, _) -> folder));
     }
 
     @Override
