@@ -1,0 +1,4 @@
+description: One that someone's own configuration names
+steps:
+  hello: { type: flow.text, config: { text: Hello } }
+  kept:  { type: flow.collect, in: hello, config: { name: greeting } }

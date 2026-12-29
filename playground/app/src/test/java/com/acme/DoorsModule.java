@@ -1,0 +1,98 @@
+package com.acme;
+
+import com.noleme.flow.actor.extractor.Extractor;
+import com.noleme.flow.connect.module.FlowModule;
+import com.noleme.flow.connect.module.ModuleName;
+import com.noleme.flow.connect.module.type.ConnectionType;
+import com.noleme.flow.connect.module.type.NodeType;
+
+import java.time.Duration;
+import java.util.List;
+import java.util.Optional;
+import java.util.stream.Stream;
+
+/** Stands for the module of a library that the application doesn't know, whose connections can't always be closed. */
+public record DoorsModule() implements FlowModule<DoorsModule.Door>
+{
+    public record Knock(Door door) implements Extractor<String>
+    {
+        @Override
+        public String extract()
+        {
+            return "nobody";
+        }
+    }
+
+    public record Maze() implements Extractor<Object>
+    {
+        @Override
+        public Object extract()
+        {
+            return Stream.iterate((Object) List.of(), List::of).skip(600).findFirst().orElseThrow();
+        }
+    }
+
+    /** Like a long computation, which doesn't look at its interruption. */
+    public record Push(int seconds) implements Extractor<String>
+    {
+        @Override
+        public String extract()
+        {
+            long end = System.nanoTime() + Duration.ofSeconds(this.seconds).toNanos();
+            for (long left = end - System.nanoTime(); left > 0; left = end - System.nanoTime())
+            {
+                try {
+                    Thread.sleep(Duration.ofNanos(left));
+                }
+                catch (InterruptedException _) {
+                    /* It goes on */
+                }
+            }
+            return "open";
+        }
+    }
+
+    record Door(boolean sticks) implements AutoCloseable
+    {
+        @Override
+        public void close()
+        {
+            if (this.sticks)
+                throw new IllegalStateException("it sticks");
+        }
+    }
+
+    @Override
+    public ModuleName name()
+    {
+        return ModuleName.of("com.acme", "doors");
+    }
+
+    @Override
+    public String description()
+    {
+        return "Of a test";
+    }
+
+    @Override
+    public Class<Door> needs()
+    {
+        return Door.class;
+    }
+
+    @Override
+    public List<NodeType<Door, ?>> types()
+    {
+        return List.of(
+            NodeType.of("knock", "Tells who is there", Knock.class),
+            NodeType.of("push", "Takes its time, and can't be stopped", Push.class),
+            NodeType.of("maze", "Gives a list in a list, and so on, deeper than JSON can be written", Maze.class)
+        );
+    }
+
+    @Override
+    public Optional<ConnectionType<Door, ?>> connection()
+    {
+        return Optional.of(new ConnectionType<>("A door", Door.class, (door, _) -> door));
+    }
+}
