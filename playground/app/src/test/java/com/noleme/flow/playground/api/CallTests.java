@@ -27,6 +27,7 @@ import static org.hamcrest.MatcherAssert.assertThat;
 import static org.hamcrest.Matchers.containsInAnyOrder;
 import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.equalTo;
+import static org.hamcrest.Matchers.notNullValue;
 import static org.hamcrest.Matchers.startsWith;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -236,6 +237,58 @@ abstract class CallTests extends RunningPlayground
         this.call(flow, "{\"who\": \"a\"}").statusCode(409);
         this.save(flow, 3, ORDER);
         this.call(flow, "{\"who\": \"a\"}").statusCode(200);
+    }
+
+    @Test
+    void anAnswerIsSentAgainForAWhile() throws Exception
+    {
+        var flow = this.flow(ORDER);
+        this.cached(flow, 2).statusCode(200).body("payload.endpoint.cacheSeconds", equalTo(2));
+        request().get("/api/flows/{id}/endpoint", flow.id()).then().body("payload.endpoint.cacheSeconds", equalTo(2));
+
+        var first = this.call(flow, "{\"who\": \"a\"}").statusCode(200).header("Age", equalTo(null)).extract();
+        var again = this.call(flow, "{ \"who\": \"a\" }").statusCode(200).header("Content-Type", equalTo("text/plain;charset=UTF-8")).extract();
+        assertTrue(Integer.parseInt(again.header("Age")) <= 2);
+        assertEquals(List.of(first.asString(), first.header("X-Run-Id")), List.of(again.asString(), again.header("X-Run-Id")));
+        assertEquals("Hello b, é, from here", this.call(flow, "{\"who\": \"b\"}").statusCode(200).header("Age", equalTo(null)).extract().asString());
+        assertEquals(2, this.runs(flow, State.SUCCEEDED).size());
+        this.await(() -> this.call(flow, "{\"who\": \"a\"}").extract().header("Age") == null);
+
+        /* Neither those of another version, nor of another setting */
+        this.cached(flow, 86_400).statusCode(200);
+        this.call(flow, "{\"who\": \"a\"}").header("Age", equalTo(null));
+        this.save(flow, 1, ORDER.replace("Hello", "Bye"));
+        assertEquals("Bye a, é, from here", this.call(flow, "{\"who\": \"a\"}").header("Age", equalTo(null)).extract().asString());
+        this.call(flow, "{\"who\": \"a\"}").header("Age", notNullValue());
+        this.call(flow, "{\"nope\": 1}").statusCode(400);
+
+        for (var wrong : List.of(0, -1, 86_401))
+            this.cached(flow, wrong).statusCode(400).body("status.message", equalTo("an answer can be cached from 1 second to 1 day"));
+    }
+
+    @Test
+    void theSameCallsAtOnceShareARunAndAFailureIsntKept() throws Exception
+    {
+        var flow = this.flow(SLOW + "  result: { type: flow.collect-all, in: slowly, config: { name: all } }\n");
+        request().body(Map.of("result", "all", "asked", List.of("orders"), "cacheSeconds", 60, "isOn", true)).put("/api/flows/{id}/endpoint", flow.id()).then().statusCode(200);
+        try (var calls = Executors.newVirtualThreadPerTaskExecutor()) {
+            /* More than the two that can run at once */
+            Callable<ExtractableResponse<Response>> call = () -> this.call(flow, "{\"orders\": 1}").extract();
+            for (var one : calls.invokeAll(List.of(call, call, call, call)))
+                assertEquals(200, one.get().statusCode());
+            assertEquals(1, this.runs(flow, State.SUCCEEDED).size());
+            Callable<ExtractableResponse<Response>> slow = () -> this.call(flow, "{}").extract();
+            for (var one : calls.invokeAll(List.of(slow, slow, slow)))
+                assertEquals(504, one.get().statusCode());
+            assertEquals(1, this.runs(flow, State.FAILED).size());
+            assertEquals(504, slow.call().statusCode());
+            assertEquals(2, this.runs(flow, State.FAILED).size());
+        }
+    }
+
+    private ValidatableResponse cached(SavedFlow flow, int seconds)
+    {
+        return request().body(Map.of("result", "said", "format", "TEXT", "asked", List.of("who"), "inputs", Map.of("shop", "here"), "cacheSeconds", seconds, "isOn", true)).put("/api/flows/{id}/endpoint", flow.id()).then();
     }
 
     private void refusedEndpoint(SavedFlow flow, String result, List<String> asked, Map<String, String> inputs, String why)

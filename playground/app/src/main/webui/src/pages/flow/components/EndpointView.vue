@@ -26,6 +26,8 @@ const props = defineProps<{ flow: string; told: ToldEndpoint | null; inputs: Che
 const emit = defineEmits<{ changed: [told: ToldEndpoint | null] }>()
 
 const FORMATS: Record<Format, string> = { JSON: 'JSON', TEXT: 'Plain text' }
+/** In seconds. */
+const UNITS = { SECONDS: 1, MINUTES: 60, HOURS: 3600, DAYS: 86_400 }
 type Input = Checked['inputs'][number]
 
 const picked = ref('')
@@ -33,6 +35,9 @@ const format = ref<Format>('JSON')
 /** The keys that a request can send, once someone changed them here. */
 const chosen = ref<string[] | null>(null)
 const values = ref<Record<string, unknown>>({})
+const isCached = ref(false)
+const many = ref(1)
+const unit = ref<keyof typeof UNITS>('MINUTES')
 const { refused, isBusy, attempt } = useAttempt()
 
 const isOn = computed(() => props.told?.endpoint.isOn ?? false)
@@ -49,9 +54,10 @@ const wanted = computed<WantedEndpoint>(() => ({
   format: format.value,
   asked: sent.value.map(input => input.key),
   inputs: Object.fromEntries(props.inputs.map(({ key }) => [key, givenAs(values.value[key])]).filter(([, value]) => value !== '' && value !== '[]')),
+  cacheSeconds: isCached.value ? (Math.floor(Number(many.value)) || 0) * UNITS[unit.value] : null,
   isOn: true,
 }))
-const textOf = ({ result, format, asked, inputs }: WantedEndpoint) => JSON.stringify([result, format, [...asked].sort(), Object.entries(inputs).sort()])
+const textOf = ({ result, format, asked, inputs, cacheSeconds }: WantedEndpoint) => JSON.stringify([result, format, cacheSeconds, [...asked].sort(), Object.entries(inputs).sort()])
 const isEdited = computed(() => !props.told || textOf(wanted.value) !== textOf(props.told.endpoint))
 
 const example = computed(() => commandOf(
@@ -68,6 +74,13 @@ watch(() => props.told?.endpoint.since, () => {
   picked.value = props.told.endpoint.result
   format.value = props.told.endpoint.format
   values.value = { ...props.told.endpoint.inputs }
+  const seconds = props.told.endpoint.cacheSeconds
+  isCached.value = seconds !== null
+  if (seconds === null)
+    return
+  /* The largest one that it's a whole number of */
+  unit.value = (Object.keys(UNITS) as (keyof typeof UNITS)[]).findLast(one => seconds % UNITS[one] === 0)!
+  many.value = seconds / UNITS[unit.value]
 }, { immediate: true })
 
 const add = (key: string) => chosen.value = [...asked.value, key]
@@ -132,6 +145,17 @@ const remove = () => attempt(async () => {
         <h3>Inputs that callers can't change</h3>
         <p class="setting-words">Every run that a request starts uses these values.</p>
         <RunInputs :inputs="fixed" :values="values" :problems="[]" @set="(key, value) => values[key] = value" />
+      </section>
+
+      <section class="endpoint-part">
+        <h3>Cache</h3>
+        <label class="setting-check"><input v-model="isCached" type="checkbox" /> Reuse answers</label>
+        <div v-if="isCached" class="schedule-when">
+          <label for="cache-many">For</label>
+          <input id="cache-many" v-model="many" type="text" inputmode="numeric" class="schedule-many" autocomplete="off" />
+          <select v-model="unit" aria-label="Unit"><option v-for="(_, one) in UNITS" :key="one" :value="one">{{ one.toLowerCase() }}</option></select>
+        </div>
+        <p class="setting-words">{{ isCached ? "During this time, requests with the same inputs get the same answer, and the flow doesn't run again. It can be up to a day." : 'Every request runs the flow.' }}</p>
       </section>
 
       <p v-if="refused" class="form-error" role="alert">{{ refused }}</p>

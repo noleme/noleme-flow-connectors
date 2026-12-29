@@ -359,10 +359,11 @@ public final class PlaygroundTools
         @ToolArg(description = "JSON for application/json, or TEXT for text/plain", defaultValue = "JSON") Format format,
         @ToolArg(description = "the keys of the inputs that a call can give. None when absent", required = false) Set<String> asked,
         @ToolArg(description = "the values of the other inputs by key, as texts, and of those that a call may leave out. Those that have a default can be left out", required = false) Map<String, String> inputs,
+        @ToolArg(description = "how long an answer is sent again to the calls that give the same inputs, without running the flow: from 1 to 86400 seconds. Each call runs it when absent", required = false) Integer cacheSeconds,
         @ToolArg(description = "false to set it paused: calls are refused then", defaultValue = "true") boolean isOn
     )
     {
-        return this.endpoints.set(id, new EndpointResource.Wanted(result, format, asked, inputs, isOn)).payload();
+        return this.endpoints.set(id, new EndpointResource.Wanted(result, format, asked, inputs, cacheSeconds, isOn)).payload();
     }
 
     @Tool(description = "Removes the API of a flow, whose calls are refused from then on. Gives what it was, for setApi to put it back")

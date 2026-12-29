@@ -32,6 +32,8 @@ public class CallResource
     static final String PATH = "/api/flows/run/";
     /** The id of the run that made the answer. */
     private static final String RUN = "X-Run-Id";
+    /** Of an answer that was made for another call, in seconds. */
+    private static final String AGE = "Age";
 
     CallResource(Endpoints endpoints, Access access)
     {
@@ -54,6 +56,7 @@ public class CallResource
             }))
             .orElseGet(Response::noContent)
         ;
+        answered.age().ifPresent(age -> response.header(AGE, age.toSeconds()));
         return response.header(RUN, answered.run()).build();
     }
 

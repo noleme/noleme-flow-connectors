@@ -30,7 +30,8 @@ public class EndpointResource
     private final Endpoints endpoints;
     private final Access access;
 
-    public record Wanted(String result, Format format, Set<String> asked, Map<String, String> inputs, boolean isOn)
+    /** @param cacheSeconds null if each call runs the flow */
+    public record Wanted(String result, Format format, Set<String> asked, Map<String, String> inputs, Integer cacheSeconds, boolean isOn)
     {
         public Wanted
         {
@@ -64,7 +65,7 @@ public class EndpointResource
     public Answer<Told> set(String id, Wanted wanted)
     {
         SavedFlow flow = this.access.flow(Role.OPERATOR, id);
-        return Answer.of(told(this.endpoints.set(flow, wanted.result(), wanted.format(), wanted.asked(), wanted.inputs(), wanted.isOn()), List.of()));
+        return Answer.of(told(this.endpoints.set(flow, wanted.result(), wanted.format(), wanted.asked(), wanted.inputs(), Optional.ofNullable(wanted.cacheSeconds()), wanted.isOn()), List.of()));
     }
 
     /** What it would be. */
@@ -73,7 +74,7 @@ public class EndpointResource
     public Answer<Told> check(String id, Wanted wanted)
     {
         SavedFlow flow = this.access.flow(Role.VIEWER, id);
-        return Answer.of(told(this.endpoints.check(flow, wanted.result(), wanted.format(), wanted.asked(), wanted.inputs(), wanted.isOn()), List.of()));
+        return Answer.of(told(this.endpoints.check(flow, wanted.result(), wanted.format(), wanted.asked(), wanted.inputs(), Optional.ofNullable(wanted.cacheSeconds()), wanted.isOn()), List.of()));
     }
 
     @DELETE
