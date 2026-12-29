@@ -399,7 +399,7 @@ model: { type: agent, config: { model: { provider: CLAUDE_CODE } } }   # the cla
 
 A model can be wrong, and a value can try to give it orders: check what matters before a flow acts on it.
 
-The workspace **Agents** has a sample for each of the usual ways to use them. Add a connection named `model` in its settings to run them.
+The workspace **Agents** has a sample for each of the usual ways to use them. To run them, add a connection called `model` in its settings, with the AI model of your choice.
 
 | Flow | What it shows |
 |---|---|

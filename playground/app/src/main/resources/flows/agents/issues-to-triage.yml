@@ -1,7 +1,7 @@
 description: >-
-  Sorts the latest open issues of a GitHub project: what each one is, how urgent it is, and what information is missing. Then it drafts a question
-  for those that can't be worked on yet. It needs a connection named model, and an internet connection. Each issue takes one or two requests to
-  the model
+  Sorts the latest open issues of a GitHub project: what each one is, how urgent it is, and what information is missing. Then it drafts a
+  question for those that can't be worked on yet. It needs internet access, and a connection called "model" with the AI model of your
+  choice. Each issue takes one or two requests to the model
 
 connections:
   github:

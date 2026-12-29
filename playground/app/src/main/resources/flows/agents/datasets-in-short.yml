@@ -1,6 +1,6 @@
 description: >-
-  Sums up what was just published on data.gouv.fr, by subject. It needs a connection named model, and an internet connection. A run takes one
-  request to the model
+  Sums up what was just published on data.gouv.fr, by subject. It needs internet access, and a connection called "model" with the AI model
+  of your choice. A run takes one request to the model
 
 connections:
   data-gouv:

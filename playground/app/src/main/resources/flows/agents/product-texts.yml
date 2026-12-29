@@ -1,6 +1,7 @@
 description: >-
-  Writes the texts of a shop's products, and has a second agent check them against the facts. A text that says too much is written again, with
-  what was wrong with it. It needs a connection named model, and each product takes two or three requests
+  Writes the texts of a shop's products, and has a second agent check them against the facts. A text that says too much is written again,
+  with what was wrong with it. It needs a connection called "model", with the AI model of your choice. Each product takes two or three
+  requests
 
 steps:
   language:

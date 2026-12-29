@@ -1,6 +1,6 @@
 description: >-
   Has three agents read the same contract at once: a lawyer, an accountant, and whoever has to do the work. A fourth one puts their remarks
-  in order. It needs a connection named model, and a run takes four requests
+  in order. It needs a connection called "model", with the AI model of your choice. A run takes four requests
 
 steps:
   contract:

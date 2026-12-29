@@ -68,7 +68,7 @@ playground:
       enabled: ${playground.demo}
       everyone: true
       name: Agents
-      description: Sample flows that give what they read to an AI agent. They need a connection named model
+      description: Sample flows that give what they read to an AI agent. To run them, add a connection called "model", of the type agent, with the AI model of your choice
       badge: chat
       flows:
         - flows/agents/letters-to-answer.yml

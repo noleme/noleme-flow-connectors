@@ -1,7 +1,7 @@
 description: >-
   Answers a question from the pages of a website. An agent takes notes on each page, and another one answers from the notes, with the pages
-  that they come from. It needs a connection named model, and an internet connection. Each page takes one request to the model, and the answer takes
-  one more
+  that they come from. It needs internet access, and a connection called "model" with the AI model of your choice. Each page takes one
+  request to the model, and the answer takes one more
 
 steps:
   question:

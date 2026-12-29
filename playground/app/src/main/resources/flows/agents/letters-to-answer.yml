@@ -1,6 +1,6 @@
 description: >-
   Reads the letters that a shop gets: who writes, about which order, and what they ask for. Then it drafts an answer to each unhappy
-  customer. It needs a connection named model, and each letter takes one or two requests
+  customer. It needs a connection called "model", with the AI model of your choice. Each letter takes one or two requests
 
 steps:
   letters:

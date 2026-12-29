@@ -42,7 +42,7 @@ You start in the workspace *Default*, which is empty. Three others are full of s
 
 * **Demo** has the daily jobs of a made-up shop: loading orders, refreshing prices, exporting products and so on. It works offline. Two of them [never stop](playground/schedules-and-apis.md#schedules).
 * **Open data** has flows on public services: the weather, shared bikes, earthquakes, exchange rates, Wikipedia or Wikidata. It needs an internet connection, and no API key.
-* **Agents** has flows that give what they read to [an AI agent](15-playground-steps.md#agents). They can't run until you add a connection named `model`, of the type `agent`, in the settings of the workspace. Most models are billed.
+* **Agents** has flows that give what they read to [an AI agent](15-playground-steps.md#agents). To run them, add a connection of the type `agent` in the settings of the workspace, and call it `model`: the flows look for that name. The AI model in it is your choice, [from any provider](19-agent.md#in-a-file). Most are billed.
 
 They come with the setting `playground.demo`, which is on in `application-dev.yaml`. Set it to `false` to start without them.
 
