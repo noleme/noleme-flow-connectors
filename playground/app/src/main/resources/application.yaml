@@ -331,8 +331,9 @@ quarkus:
       jdbc:
         metrics:
           enabled: true
+        # NORMAL: with WAL, a power cut can lose the last writes, and never damages the file
         # IMMEDIATE: a transaction takes the only write lock when it starts, and waits for it, rather than failing at its first write
-        url: jdbc:sqlite:${playground.database-file}?journal_mode=WAL&busy_timeout=10000&transaction_mode=IMMEDIATE&foreign_keys=on
+        url: jdbc:sqlite:${playground.database-file}?journal_mode=WAL&synchronous=NORMAL&busy_timeout=10000&transaction_mode=IMMEDIATE&foreign_keys=on
     postgresql:
       db-kind: postgresql
       active: ${playground.databases.${playground.database}.postgresql}
@@ -379,4 +380,4 @@ quarkus:
     datasource:
       sqlite:
         jdbc:
-          url: jdbc:sqlite:target/test-${quarkus.uuid}.db?journal_mode=WAL&busy_timeout=10000&transaction_mode=IMMEDIATE&foreign_keys=on
+          url: jdbc:sqlite:target/test-${quarkus.uuid}.db?journal_mode=WAL&synchronous=NORMAL&busy_timeout=10000&transaction_mode=IMMEDIATE&foreign_keys=on
