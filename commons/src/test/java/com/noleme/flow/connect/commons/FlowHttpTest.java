@@ -18,6 +18,8 @@ import java.io.InputStream;
 import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
+import java.net.http.HttpTimeoutException;
+import java.time.Duration;
 import java.util.Collection;
 import java.util.List;
 import java.util.concurrent.CountDownLatch;
@@ -28,6 +30,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTimeoutPreemptively;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class FlowHttpTest
@@ -170,6 +173,25 @@ class FlowHttpTest
         assertEquals("whole", new String(output.get(read)));
         assertEquals(2, this.opened.total());
         assertEquals(0, this.opened.stillOpen());
+    }
+
+    @Test
+    void aServerThatNeverAnswersIsLeft()
+    {
+        var never = new CountDownLatch(1);
+        var uri = this.web.put("/", _ -> {
+            try {
+                never.await();
+            }
+            catch (InterruptedException _) {
+                Thread.currentThread().interrupt();
+            }
+        });
+        var brief = new HttpProperties(Duration.ofMillis(200), 500);
+        for (var actor : List.of(FlowHttp.get(this.client, brief), FlowHttp.getBytes(this.client, brief)))
+            assertThrows(HttpTimeoutException.class, () -> assertTimeoutPreemptively(Duration.ofSeconds(20), () -> actor.transform(uri)));
+        never.countDown();
+        assertThrows(IllegalArgumentException.class, () -> new HttpProperties(Duration.ZERO, 500));
     }
 
     /* The JDK's client waits as long as a server does, but not once the run is over */
