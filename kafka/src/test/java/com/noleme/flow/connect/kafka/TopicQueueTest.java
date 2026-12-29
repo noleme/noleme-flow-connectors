@@ -10,6 +10,7 @@ import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
+import java.util.OptionalLong;
 import java.util.Random;
 import java.util.Set;
 import java.util.TreeMap;
@@ -212,6 +213,53 @@ class TopicQueueTest
         assertTrue(queue.isOver());
     }
 
+    /* 10 came at NOW: what is told goes on from 10, less the second that a record may take to come */
+    @Test
+    void itsTimeGoesOnWithTheClock()
+    {
+        this.queue.withClock();
+        add(this.queue, A, 10);
+        assertEquals(Set.of(B), Set.copyOf(this.queue.unknown(NOW * 1000)));
+        this.queue.read(Set.of(B), NOW * 1000);
+        assertEquals(List.of(10), given(this.queue));
+
+        long later = (NOW + 2) * 1000;
+        assertEquals(Set.of(A, B), Set.copyOf(this.queue.unknown(later)));
+        this.queue.read(Set.of(A), later);
+        this.queue.goOn(later);
+        assertEquals(OptionalLong.empty(), this.queue.time(), "B has something left");
+        assertEquals(OptionalLong.of(11_000), this.timeAt(later));
+        assertEquals(OptionalLong.empty(), this.queue.time(), "it is told once");
+        assertEquals(List.of(), this.queue.unknown(later + 999), "the brokers aren't asked all the time");
+        for (int second = 1; second < 60; second++)
+            assertEquals(OptionalLong.of(11_000 + second * 1_000), this.timeAt(later + second * 1_000));
+
+        this.queue.read(Set.of(A, B), later + 60_000);
+        this.queue.goOn(later + 60_000);
+        add(this.queue, A, 20);
+        assertEquals(OptionalLong.empty(), this.queue.time(), "a record came meanwhile");
+    }
+
+    /* What a producer kept meanwhile comes with the time when it was sent */
+    @Test
+    void itsTimeStopsWhileTheBrokersDontAnswer()
+    {
+        this.queue.withClock();
+        add(this.queue, A, 10);
+        this.queue.read(Set.of(B), NOW * 1000);
+        assertEquals(List.of(10), given(this.queue));
+        assertEquals(OptionalLong.of(11_000), this.timeAt((NOW + 600) * 1000));
+        assertEquals(OptionalLong.of(12_000), this.timeAt((NOW + 601) * 1000));
+        assertEquals(OptionalLong.of(14_000), this.timeAt((NOW + 1200) * 1000));
+    }
+
+    @Test
+    void aTopicThatBroughtNothingHasNoTime()
+    {
+        this.queue.withClock();
+        assertEquals(List.of(), this.queue.unknown((NOW + 60) * 1000));
+    }
+
     /* Its stream is gone: the other topics would wait forever for it to go back */
     @Test
     void aTopicThatIsOverDoesntStartOver()
@@ -280,9 +328,17 @@ class TopicQueueTest
         return new ArrayList<>(arrivals.values().stream().flatMap(List::stream).toList());
     }
 
+    /** Once the brokers have nothing left. */
+    private OptionalLong timeAt(long now)
+    {
+        this.queue.read(Set.of(A, B), now);
+        this.queue.goOn(now);
+        return this.queue.time();
+    }
+
     private static TopicQueue queue(boolean isUntilCaughtUp, long idleAfter)
     {
-        var queue = new TopicQueue("topic", isUntilCaughtUp, Duration.ofSeconds(idleAfter));
+        var queue = new TopicQueue("topic", isUntilCaughtUp, KafkaProperties.of(Duration.ofSeconds(idleAfter)));
         queue.assign(List.of(A, B), NOW * 1000);
         return queue;
     }

@@ -8,10 +8,11 @@ import org.apache.kafka.clients.consumer.ConsumerRecord;
 import org.apache.kafka.clients.consumer.ConsumerRecords;
 import org.apache.kafka.common.TopicPartition;
 import org.apache.kafka.common.errors.InterruptException;
+import org.apache.kafka.common.header.internals.RecordHeaders;
+import org.apache.kafka.common.record.TimestampType;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
-import java.time.Duration;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.HashMap;
@@ -39,10 +40,8 @@ import java.util.stream.Collectors;
 public final class KafkaReader implements AutoCloseable
 {
     private final Consumer<byte[], byte[]> consumer;
-    private final Duration idleAfter;
+    private final KafkaProperties properties;
     private final Optional<SharedTopics> shared;
-    /* Past that many records in memory, a partition isn't read until some of them are given */
-    private final int enough;
     private final Thread thread;
 
     /* What the thread that polls shares with those of the flow, under the lock of this object */
@@ -60,49 +59,30 @@ public final class KafkaReader implements AutoCloseable
     private long nextQuestion;
     private long nextListing;
 
-    /* How long a topic that has nothing holds a call. On the pipeline runtime, the other streams wait meanwhile */
-    private static final long WAIT = Duration.ofMillis(20).toMillis();
-    /* A partition that has room again, or a silence that is long enough, waits for the end of a poll */
-    private static final Duration POLL_TIMEOUT = Duration.ofMillis(20);
-    /* The flow empties a full partition in less than that: it would wait for the end of a longer poll, which brings nothing */
-    private static final Duration FULL_POLL_TIMEOUT = Duration.ofMillis(1);
-    private static final long ASK_EVERY = Duration.ofMillis(20).toMillis();
-    /* The consumer knows them: it asks the brokers every metadata.max.age.ms */
-    private static final long LIST_PARTITIONS_EVERY = Duration.ofSeconds(1).toMillis();
-    /* How long a group waits for what is in progress here. Past max.poll.interval.ms, 5 minutes by default, it goes on without */
-    private static final Duration DRAIN_AT_MOST = Duration.ofMinutes(2);
-    static final int ENOUGH = 1000;
     private static final Logger logger = LoggerFactory.getLogger(KafkaReader.class);
 
     /**
      * @param consumer a consumer of its own, with a group and without auto-commit. {@link FlowKafka#connect} makes one
-     * @param idleAfter how long a partition may have nothing new before the others of its topic go on without it
      */
-    public KafkaReader(Consumer<byte[], byte[]> consumer, Duration idleAfter)
+    public KafkaReader(Consumer<byte[], byte[]> consumer, KafkaProperties properties)
     {
-        this(consumer, idleAfter, Set.of());
+        this(consumer, properties, Set.of());
     }
 
     /**
      * @param shared the topics it shares with the other instances of its group, as {@link FlowKafka#share} tells. Empty if it
      *               reads its topics whole
      */
-    public KafkaReader(Consumer<byte[], byte[]> consumer, Duration idleAfter, Set<String> shared)
-    {
-        this(consumer, idleAfter, shared, ENOUGH);
-    }
-
-    KafkaReader(Consumer<byte[], byte[]> consumer, Duration idleAfter, Set<String> shared, int enough)
+    public KafkaReader(Consumer<byte[], byte[]> consumer, KafkaProperties properties, Set<String> shared)
     {
         this.consumer = consumer;
-        this.idleAfter = idleAfter;
-        this.enough = enough;
+        this.properties = properties;
         this.shared = shared.isEmpty() ? Optional.empty() : Optional.of(new SharedTopics(Set.copyOf(shared), consumer, this));
         this.isDealt = shared.isEmpty();
         /* Their partitions come together, whichever is read first */
-        shared.forEach(topic -> this.topics.put(topic, new TopicQueue(topic, false, idleAfter)));
-        this.ends = new EndOffsets(consumer);
-        this.commits = new Commits(consumer, this.shared.isPresent());
+        shared.forEach(topic -> this.topics.put(topic, new TopicQueue(topic, false, properties)));
+        this.ends = new EndOffsets(consumer, properties);
+        this.commits = new Commits(consumer, this.shared.isPresent(), properties);
         this.thread = Thread.ofPlatform().daemon().name("kafka-reader").unstarted(this::run);
     }
 
@@ -111,7 +91,7 @@ public final class KafkaReader implements AutoCloseable
      */
     public Generator<ConsumerRecord<byte[], byte[]>> read(String topic)
     {
-        return this.shared.isPresent() ? this.readShared(topic) : this.read(new TopicQueue(topic, false, this.idleAfter));
+        return this.shared.isPresent() ? this.readShared(topic) : this.read(new TopicQueue(topic, false, this.properties));
     }
 
     /**
@@ -122,7 +102,7 @@ public final class KafkaReader implements AutoCloseable
     {
         if (this.shared.isPresent())
             throw new IllegalStateException("the topic " + topic + " is shared: an instance that stops there gives its partitions back, which starts the others over");
-        return this.read(new TopicQueue(topic, true, this.idleAfter));
+        return this.read(new TopicQueue(topic, true, this.properties));
     }
 
     private synchronized Generator<ConsumerRecord<byte[], byte[]>> read(TopicQueue topic)
@@ -142,6 +122,20 @@ public final class KafkaReader implements AutoCloseable
             throw alreadyRead(name);
         this.start();
         return new SharedReading(new Reading(this, topic));
+    }
+
+    /**
+     * Of a stream of this reader. Any other stays as it is.
+     */
+    synchronized Generator<ConsumerRecord<byte[], byte[]>> withClock(Generator<ConsumerRecord<byte[], byte[]>> records)
+    {
+        switch (records)
+        {
+            case Reading(_, var topic) -> topic.withClock();
+            case SharedReading(Reading(_, var topic)) -> topic.withClock();
+            default -> {}
+        }
+        return records;
     }
 
     private static IllegalStateException alreadyRead(String topic)
@@ -179,11 +173,12 @@ public final class KafkaReader implements AutoCloseable
     void takeBack(boolean isWaiting)
     {
         long start = System.currentTimeMillis();
+        long most = this.properties.drain().toMillis();
         synchronized (this) {
             this.isDealt = false;
             this.topics.values().forEach(TopicQueue::unassign);
             this.notifyAll();
-            for (long left = DRAIN_AT_MOST.toMillis(); isWaiting && left > 0 && !this.isClosing && this.isAnyStartingOver(); left = start + DRAIN_AT_MOST.toMillis() - System.currentTimeMillis())
+            for (long left = most; isWaiting && left > 0 && !this.isClosing && this.isAnyStartingOver(); left = start + most - System.currentTimeMillis())
             {
                 try {
                     this.wait(left);
@@ -193,7 +188,7 @@ public final class KafkaReader implements AutoCloseable
                 }
             }
             if (isWaiting && !this.isClosing && this.isAnyStartingOver())
-                logger.warn("What is in progress takes more than {} s: another instance handles it again", DRAIN_AT_MOST.toSeconds());
+                logger.warn("What is in progress takes more than {} s: another instance handles it again", this.properties.drain().toSeconds());
         }
         if (isWaiting)
             this.commits.commitLast();
@@ -237,7 +232,7 @@ public final class KafkaReader implements AutoCloseable
             return Next.restart();
         if (!this.canGive() && this.failure.isEmpty())
         {
-            this.wait(WAIT);
+            this.wait(this.properties.hold().toMillis());
             /* The group may take minutes. A stream that skips meanwhile would become idle, and those joined with it go on without */
             if (!this.canGive() && this.failure.isEmpty())
             {
@@ -248,7 +243,7 @@ public final class KafkaReader implements AutoCloseable
         var record = topic.next();
         if (record.isEmpty() && !topic.isOver() && this.failure.isEmpty())
         {
-            this.wait(WAIT);
+            this.wait(this.properties.hold().toMillis());
             /* The first records of a partition may come along with it, before the streams went back */
             if (this.canGive())
                 record = topic.next();
@@ -256,10 +251,21 @@ public final class KafkaReader implements AutoCloseable
         if (this.failure.isPresent())
             throw new IllegalStateException("the topics can't be read any more", this.failure.get());
         if (record.isEmpty())
-            return topic.isOver() ? Next.stop() : Next.skip();
+        {
+            if (topic.isOver())
+                return Next.stop();
+            var time = topic.time();
+            return time.isPresent() ? Next.item(time(topic.name(), time.getAsLong())) : Next.skip();
+        }
 
         var partition = new TopicPartition(record.get().topic(), record.get().partition());
         return Next.item(record.get()).onDone(this.commits.give(partition, record.get().offset()));
+    }
+
+    /** It is of no partition. */
+    private static ConsumerRecord<byte[], byte[]> time(String topic, long time)
+    {
+        return new ConsumerRecord<>(topic, -1, -1, time, TimestampType.CREATE_TIME, 0, 0, null, null, new RecordHeaders(), Optional.empty());
     }
 
     /* A record given before each topic went back would be of streams that are about to start over */
@@ -285,7 +291,7 @@ public final class KafkaReader implements AutoCloseable
             while (!this.isClosing())
             {
                 this.assign();
-                this.add(this.consumer.poll(this.pause() ? FULL_POLL_TIMEOUT : POLL_TIMEOUT));
+                this.add(this.consumer.poll(this.pause() ? this.properties.pollWhenFull() : this.properties.poll()));
                 this.ask();
                 /* The brokers remember those of shared topics for as long as the group has an instance */
                 if (this.shared.isEmpty())
@@ -330,7 +336,7 @@ public final class KafkaReader implements AutoCloseable
 
         if (now < this.nextListing)
             return;
-        this.nextListing = now + LIST_PARTITIONS_EVERY;
+        this.nextListing = now + this.properties.betweenListings().toMillis();
         for (var topic : isAssigned.get(true))
         {
             var partitions = this.partitionsOf(topic).stream().filter(partition -> !this.assigned.contains(partition)).toList();
@@ -370,7 +376,7 @@ public final class KafkaReader implements AutoCloseable
             for (var partition : this.assigned)
             {
                 var topic = this.topics.get(partition.topic());
-                boolean isFull = !topic.isClosed() && topic.size(partition) >= this.enough;
+                boolean isFull = !topic.isClosed() && topic.size(partition) >= this.properties.kept();
                 isAnyFull |= isFull;
                 if (isFull || topic.isClosed())
                     left.add(partition);
@@ -416,13 +422,17 @@ public final class KafkaReader implements AutoCloseable
             return;
 
         var read = this.ends.read(unknown, now);
-        this.nextQuestion = System.currentTimeMillis() + ASK_EVERY;
+        this.nextQuestion = System.currentTimeMillis() + this.properties.betweenQuestions().toMillis();
         synchronized (this) {
             for (var topic : this.topics.values())
             {
                 var ofTopic = read.stream().filter(partition -> partition.topic().equals(topic.name())).toList();
-                if (!ofTopic.isEmpty())
-                    topic.read(ofTopic, now);
+                if (ofTopic.isEmpty())
+                    continue;
+                topic.read(ofTopic, now);
+                /* While a broker is down, what was sent meanwhile is still to come */
+                if (ofTopic.stream().noneMatch(this.ends::isLost))
+                    topic.goOn(now);
             }
             this.notifyAll();
         }

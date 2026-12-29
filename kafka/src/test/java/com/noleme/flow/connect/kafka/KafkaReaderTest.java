@@ -282,7 +282,7 @@ class KafkaReaderTest
     void aTopicThatIsOverIsntReadAnyMore() throws Exception
     {
         var consumer = this.broker.consumer();
-        try (var reader = new KafkaReader(consumer, Duration.ZERO)) {
+        try (var reader = new KafkaReader(consumer, KafkaProperties.of(Duration.ZERO))) {
             var a = reader.read("a");
             var b = (AutoCloseable) reader.read("b");
             b.close();
@@ -330,7 +330,7 @@ class KafkaReaderTest
 
     private Extractor<KafkaReader> connect(Duration idleAfter)
     {
-        return () -> new KafkaReader(this.broker.consumer(), idleAfter);
+        return () -> new KafkaReader(this.broker.consumer(), KafkaProperties.of(idleAfter));
     }
 
     private Node[] both()

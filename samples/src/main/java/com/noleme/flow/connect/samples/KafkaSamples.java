@@ -11,6 +11,7 @@ import com.noleme.flow.connect.commons.FlowText;
 import com.noleme.flow.connect.commons.PendingFile;
 import com.noleme.flow.connect.commons.generator.BatchGenerator;
 import com.noleme.flow.connect.kafka.FlowKafka;
+import com.noleme.flow.connect.kafka.KafkaProperties;
 import com.noleme.flow.connect.kafka.KafkaReader;
 import com.noleme.flow.io.output.Recipient;
 import com.noleme.flow.node.Node;
@@ -48,7 +49,7 @@ final class KafkaSamples
         return FlowKafka.connect(Map.of(
             "bootstrap.servers", "localhost:9092",
             "group.id", "totals"
-        ), Duration.ofSeconds(15)); // how long the others wait for a partition that has nothing: ZERO without joins nor windows
+        ), KafkaProperties.of(Duration.ofSeconds(15))); // how long the others wait for a partition that has nothing: ZERO without joins nor windows
     }
 
     /**
@@ -59,7 +60,7 @@ final class KafkaSamples
         return FlowKafka.share(Map.of(
             "bootstrap.servers", "localhost:9092",
             "group.id", "totals"
-        ), Duration.ofSeconds(15), "orders", "payments"); // the topics that they share
+        ), KafkaProperties.of(Duration.ofSeconds(15)), "orders", "payments"); // the topics that they share
     }
 
     /**
@@ -128,8 +129,9 @@ final class KafkaSamples
      */
     static Node totalsPerMinute(Extractor<KafkaReader> kafka, Producer<byte[], byte[]> producer)
     {
-        return Flow.open(kafka).stream(FlowKafka.read("orders"))
+        return Flow.open(kafka).stream(FlowKafka.withClock(FlowKafka.read("orders"))) // a minute ends even if no order comes after it
             .timed(FlowKafka.time(), Watermarks.bounded(Duration.ofSeconds(10)).idleAfter(Duration.ofMinutes(1)))
+            .interruptIf(FlowKafka.isTime())
             .pipe(ConsumerRecord::value)
             .pipe(FlowJson.parseBytes(Order.class))
             .accumulate(Window.tumbling(Duration.ofMinutes(1)), (minute, orders) -> CommonsSamples.totals(orders).entrySet().stream()

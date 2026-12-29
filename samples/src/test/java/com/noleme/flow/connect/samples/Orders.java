@@ -3,6 +3,7 @@ package com.noleme.flow.connect.samples;
 import com.noleme.flow.actor.extractor.Extractor;
 import com.noleme.flow.connect.commons.FlowGzip;
 import com.noleme.flow.connect.commons.FlowJson;
+import com.noleme.flow.connect.kafka.KafkaProperties;
 import com.noleme.flow.connect.kafka.KafkaReader;
 import com.noleme.flow.connect.support.Broker;
 
@@ -49,6 +50,6 @@ final class Orders
 
     static Extractor<KafkaReader> connect(Broker broker)
     {
-        return () -> new KafkaReader(broker.consumer(), Duration.ZERO);
+        return () -> new KafkaReader(broker.consumer(), KafkaProperties.of(Duration.ZERO));
     }
 }

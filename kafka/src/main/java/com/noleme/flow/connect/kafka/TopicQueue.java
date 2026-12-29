@@ -3,13 +3,13 @@ package com.noleme.flow.connect.kafka;
 import org.apache.kafka.clients.consumer.ConsumerRecord;
 import org.apache.kafka.common.TopicPartition;
 
-import java.time.Duration;
 import java.util.Collection;
 import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.OptionalLong;
 
 /**
  * What came of a topic and isn't given yet. The oldest record goes first, whatever its partition: a timed stream would find
@@ -22,25 +22,33 @@ final class TopicQueue
 {
     private final String name;
     private final boolean isUntilCaughtUp;
+    private final KafkaProperties properties;
     private final long idleAfter;
+    private final long onItsWay;
+    private final long betweenTimes;
     private final Map<TopicPartition, PartitionQueue> partitions = new HashMap<>();
     private boolean isCaughtUp;
     private boolean isClosed;
     /* Whether its stream got records of the partitions it has, and whether it has to start over since they were taken back */
     private boolean hasGiven;
     private boolean isStartingOver;
-
-    /* How long a record may take to come, or how late the clock of what sends it may be, if silences don't matter otherwise */
-    private static final long ON_ITS_WAY = Duration.ofSeconds(1).toMillis();
+    /* Whether its stream tells the time while nothing comes, the last one, when that was, and whether it's still to be given */
+    private boolean hasClock;
+    private long time;
+    private long timeKnownAt;
+    private boolean isTimeNew;
 
     /**
      * @param isUntilCaughtUp whether it stops once nothing is left to read
      */
-    TopicQueue(String name, boolean isUntilCaughtUp, Duration idleAfter)
+    TopicQueue(String name, boolean isUntilCaughtUp, KafkaProperties properties)
     {
         this.name = name;
         this.isUntilCaughtUp = isUntilCaughtUp;
-        this.idleAfter = idleAfter.toMillis();
+        this.properties = properties;
+        this.idleAfter = properties.idleAfter().toMillis();
+        this.onItsWay = properties.onItsWay().toMillis();
+        this.betweenTimes = properties.betweenTimes().toMillis();
     }
 
     String name()
@@ -48,11 +56,16 @@ final class TopicQueue
         return this.name;
     }
 
+    void withClock()
+    {
+        this.hasClock = !this.isUntilCaughtUp;
+    }
+
     void assign(Collection<TopicPartition> partitions, long now)
     {
         if (this.isClosed)
             return;
-        partitions.forEach(partition -> this.partitions.put(partition, new PartitionQueue(now)));
+        partitions.forEach(partition -> this.partitions.put(partition, new PartitionQueue(now, this.properties.farAhead())));
     }
 
     /**
@@ -63,6 +76,7 @@ final class TopicQueue
     {
         this.partitions.clear();
         this.isCaughtUp = false;
+        this.isTimeNew = false;
         this.isStartingOver |= this.hasGiven;
         this.hasGiven = false;
     }
@@ -95,6 +109,7 @@ final class TopicQueue
         if (this.isClosed)
             return;
         this.isCaughtUp = false;
+        this.isTimeNew = false;
         this.partitions.get(new TopicPartition(record.topic(), record.partition())).add(record, now);
     }
 
@@ -103,7 +118,7 @@ final class TopicQueue
     Optional<ConsumerRecord<byte[], byte[]>> next()
     {
         /* A record isn't far ahead once the topic gets there */
-        this.first().ifPresent(first -> this.partitions.values().forEach(partition -> partition.believe(first.position() + PartitionQueue.FAR)));
+        this.first().ifPresent(first -> this.partitions.values().forEach(partition -> partition.believe(first.position() + this.properties.farAhead().toMillis())));
 
         long reached = this.partitions.values().stream().filter(PartitionQueue::isQuiet).mapToLong(PartitionQueue::reached).min().orElse(Long.MAX_VALUE);
         var next = this.first().filter(partition -> partition.position() <= reached).map(PartitionQueue::remove);
@@ -122,7 +137,7 @@ final class TopicQueue
         /* Only the brokers know whether it's over, or whether a pause was one */
         if (first.isEmpty())
         {
-            boolean isAsked = this.isUntilCaughtUp && !this.isCaughtUp || this.partitions.values().stream().anyMatch(partition -> partition.isDoubtfulBy(now));
+            boolean isAsked = this.isUntilCaughtUp && !this.isCaughtUp || this.isTimeDue(now) || this.partitions.values().stream().anyMatch(partition -> partition.isDoubtfulBy(now));
             return isAsked ? List.copyOf(this.partitions.keySet()) : List.of();
         }
         return this.partitions.entrySet().stream()
@@ -146,10 +161,53 @@ final class TopicQueue
             read.forEach(partition -> partition.believe(now));
         this.isCaughtUp = isAllRead && this.first().isEmpty();
 
-        long latest = this.partitions.values().stream().mapToLong(PartitionQueue::known).max().orElse(Long.MIN_VALUE);
         /* A backlog goes through without asking again for each of its records: what is older than the silence would have come */
-        long upTo = Math.max(latest, now - this.idleAfter - ON_ITS_WAY);
+        long upTo = Math.max(this.latest(), now - this.idleAfter - this.onItsWay);
         read.stream().filter(partition -> partition.isSilentSince(now - this.idleAfter)).forEach(partition -> partition.readUpTo(upTo));
+    }
+
+    /**
+     * Same as {@link #read}, once all of its partitions have answered that nothing is left: from its last record on, its time goes on as
+     * much as the clock. That isn't the time of the clock, as its records may be old ones that are sent again.
+     * <p>
+     * How long the brokers didn't answer for doesn't count: what is sent meanwhile comes afterwards, with the time when it was sent.
+     */
+    void goOn(long now)
+    {
+        if (!this.isCaughtUp || !this.isTimeDue(now))
+            return;
+        boolean isFirst = this.lastCame() >= this.timeKnownAt;
+        this.time = isFirst
+            ? this.latest() - this.onItsWay + Math.min(now - this.lastCame(), this.idleAfter + this.onItsWay + this.betweenTimes)
+            : this.time + Math.min(now - this.timeKnownAt, 2 * this.betweenTimes);
+        this.timeKnownAt = now;
+        this.isTimeNew = true;
+    }
+
+    /**
+     * @return how far in time the topic is, once each time that it's known and nothing comes
+     */
+    OptionalLong time()
+    {
+        if (!this.isTimeNew)
+            return OptionalLong.empty();
+        this.isTimeNew = false;
+        return OptionalLong.of(this.time);
+    }
+
+    private boolean isTimeDue(long now)
+    {
+        return this.hasClock && now - this.timeKnownAt >= this.betweenTimes && this.latest() != Long.MIN_VALUE && this.lastCame() < now - this.idleAfter - this.onItsWay;
+    }
+
+    private long latest()
+    {
+        return this.partitions.values().stream().mapToLong(PartitionQueue::known).max().orElse(Long.MIN_VALUE);
+    }
+
+    private long lastCame()
+    {
+        return this.partitions.values().stream().mapToLong(PartitionQueue::lastCame).max().orElseThrow();
     }
 
     boolean isOver()
@@ -176,6 +234,7 @@ final class TopicQueue
         /* Its stream won't go back: the group would wait for it */
         this.hasGiven = false;
         this.isStartingOver = false;
+        this.isTimeNew = false;
         this.partitions.clear();
     }
 

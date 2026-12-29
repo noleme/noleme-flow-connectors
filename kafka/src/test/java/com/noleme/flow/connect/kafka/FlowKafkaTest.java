@@ -158,8 +158,8 @@ class FlowKafkaTest
     void aGroupIsNeeded()
     {
         Map<String, Object> settings = Map.of("bootstrap.servers", "localhost:1");
-        assertThrows(IllegalArgumentException.class, () -> FlowKafka.connect(settings, Duration.ZERO));
-        assertThrows(IllegalArgumentException.class, () -> FlowKafka.share(settings, Duration.ZERO, "orders"));
+        assertThrows(IllegalArgumentException.class, () -> FlowKafka.connect(settings, KafkaProperties.of(Duration.ZERO)));
+        assertThrows(IllegalArgumentException.class, () -> FlowKafka.share(settings, KafkaProperties.of(Duration.ZERO), "orders"));
     }
 
     private void awaitSent(int count) throws InterruptedException

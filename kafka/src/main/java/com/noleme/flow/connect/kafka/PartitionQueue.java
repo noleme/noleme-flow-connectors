@@ -17,6 +17,9 @@ final class PartitionQueue
 {
     private final Deque<Positioned> records = new ArrayDeque<>();
     /* The latest time that came, apart from that of a last record that is far ahead */
+    /* shortcut: a clock that is wrong by less goes unnoticed, as do several records in a row from one that is wrong by more. Change
+       KafkaProperties.farAhead once the records of a partition are out of order by more than that */
+    private final long farAway;
     private long known = NONE;
     private OptionalLong farAhead = OptionalLong.empty();
     /* What it was behind of when nothing was left to read */
@@ -24,9 +27,6 @@ final class PartitionQueue
     private long lastCame;
 
     private static final long NONE = Long.MIN_VALUE;
-    /* shortcut: a clock that is wrong by less goes unnoticed, as do several records in a row from one that is wrong by more.
-       An option, once the records of a partition are out of order by more than that */
-    static final long FAR = Duration.ofMinutes(1).toMillis();
 
     /**
      * @param position how far the partition is with it: a record that is older than the one before it comes no earlier
@@ -36,8 +36,9 @@ final class PartitionQueue
     /**
      * @param now in milliseconds, as all of the times here
      */
-    PartitionQueue(long now)
+    PartitionQueue(long now, Duration farAhead)
     {
+        this.farAway = farAhead.toMillis();
         this.lastCame = now;
     }
 
@@ -50,8 +51,8 @@ final class PartitionQueue
             this.readUpTo = NONE;
         /* This one tells what the last one was: a clock that is wrong, unless both are about as far */
         if (this.farAhead.isPresent())
-            this.settle(this.farAhead.getAsLong() <= time + FAR ? this.farAhead.getAsLong() : Math.max(this.known, time));
-        boolean isFarAhead = time > (this.known == NONE ? now : this.known) + FAR;
+            this.settle(this.farAhead.getAsLong() <= time + this.farAway ? this.farAhead.getAsLong() : Math.max(this.known, time));
+        boolean isFarAhead = time > (this.known == NONE ? now : this.known) + this.farAway;
         this.farAhead = isFarAhead ? OptionalLong.of(time) : OptionalLong.empty();
         if (!isFarAhead)
             this.known = Math.max(this.known, time);
@@ -81,6 +82,11 @@ final class PartitionQueue
     boolean isQuiet()
     {
         return this.records.isEmpty() || this.records.size() == 1 && this.farAhead.isPresent();
+    }
+
+    long lastCame()
+    {
+        return this.lastCame;
     }
 
     boolean isSilentSince(long time)

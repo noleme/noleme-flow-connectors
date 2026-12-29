@@ -6,6 +6,7 @@ import com.noleme.flow.Watermarks;
 import com.noleme.flow.Window;
 import com.noleme.flow.compiler.RunException;
 import com.noleme.flow.connect.kafka.FlowKafka;
+import com.noleme.flow.connect.kafka.KafkaProperties;
 import com.noleme.flow.connect.kafka.KafkaReader;
 import com.noleme.flow.connect.support.Broker;
 import com.noleme.flow.connect.support.Overlap;
@@ -85,7 +86,7 @@ class ReadTopicTest
 
     private FlowOut<Integer> numbers(int maxParallelism)
     {
-        return Flow.open(() -> new KafkaReader(this.broker.consumer(), Duration.ZERO))
+        return Flow.open(() -> new KafkaReader(this.broker.consumer(), KafkaProperties.of(Duration.ZERO)))
             .pipe(new ReadTopic<>(FlowKafka.readAvailable("numbers"), value -> Integer.parseInt(new String(value)), Watermarks.bounded(Duration.ofSeconds(1)), maxParallelism))
         ;
     }
