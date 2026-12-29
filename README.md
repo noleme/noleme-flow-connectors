@@ -37,6 +37,7 @@ If you need to stay on an older JDK, the `0.8.x` versions work with Java 11 and 
 | [`noleme-flow-connect-archive`](doc/07-archive.md) | the files of a tar or a zip |
 | [`noleme-flow-connect-crawl`](doc/17-crawl.md) | the pages of a website, and what is in them |
 | [`noleme-flow-connect-wikidata`](doc/18-wikidata.md) | facts from [Wikidata](https://www.wikidata.org) |
+| [`noleme-flow-connect-agent`](doc/19-agent.md) | AI agents that read, sum up and extract, with the model of your choice |
 | [`noleme-flow-connect-micrometer`](doc/11-micrometer.md) | the metrics of a flow, with [Micrometer](https://micrometer.io) |
 | [`noleme-flow-connect-resilience4j`](doc/12-resilience.md) | retries, time limits and circuit breakers, with [resilience4j](https://resilience4j.readme.io) |
 | [`noleme-flow-connect-module`](doc/13-flow-files.md) | flows described in a YAML or a JSON file, with the steps of the others |
@@ -125,6 +126,7 @@ Each module has its own page:
 * [Archives](doc/07-archive.md)
 * [Crawling a Website](doc/17-crawl.md)
 * [Wikidata](doc/18-wikidata.md)
+* [Agents](doc/19-agent.md)
 * [Metrics with Micrometer](doc/11-micrometer.md)
 * [Retries & Time Limits](doc/12-resilience.md)
 * [Flows in Files](doc/13-flow-files.md)

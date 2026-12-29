@@ -24,6 +24,11 @@
     <dependencies>
         <dependency>
             <groupId>com.noleme</groupId>
+            <artifactId>noleme-flow-connect-agent</artifactId>
+            <version>${project.version}</version>
+        </dependency>
+        <dependency>
+            <groupId>com.noleme</groupId>
             <artifactId>noleme-flow-connect-archive</artifactId>
             <version>${project.version}</version>
         </dependency>

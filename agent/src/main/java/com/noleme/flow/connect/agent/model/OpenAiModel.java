@@ -1,0 +1,190 @@
+package com.noleme.flow.connect.agent.model;
+
+import com.noleme.flow.connect.agent.tool.AgentTool;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.json.JsonMapper;
+import tools.jackson.databind.node.ObjectNode;
+
+import java.io.IOException;
+import java.net.URI;
+import java.net.http.HttpClient;
+import java.net.http.HttpClient.Redirect;
+import java.net.http.HttpRequest;
+import java.net.http.HttpRequest.BodyPublishers;
+import java.net.http.HttpResponse;
+import java.net.http.HttpResponse.BodyHandlers;
+import java.net.http.HttpTimeoutException;
+import java.time.Duration;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.Optional;
+import java.util.concurrent.ExecutionException;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
+import java.util.function.Function;
+import java.util.stream.Collectors;
+
+/**
+ * A model of OpenAI, or of any server with an API in the same format ({@code /chat/completions}): Mistral, Ollama, vLLM…
+ */
+public final class OpenAiModel implements AgentModel
+{
+    private final HttpClient client;
+    private final OpenAiProperties properties;
+    private final Optional<String> key;
+    private final String model;
+
+    private static final JsonMapper JSON = new JsonMapper();
+    private static final Logger logger = LoggerFactory.getLogger(OpenAiModel.class);
+
+    /**
+     * @param key a server of your own can go without one
+     * @param model its id, as the server names it
+     */
+    public OpenAiModel(OpenAiProperties properties, Optional<String> key, String model)
+    {
+        if (model.isBlank())
+            throw new IllegalArgumentException("the model needs a name");
+        this.client = HttpClient.newBuilder().connectTimeout(properties.timeout()).followRedirects(Redirect.NEVER).build();
+        this.properties = properties;
+        this.key = key;
+        this.model = model;
+    }
+
+    @Override
+    public String answer(AgentQuestion question) throws IOException, InterruptedException
+    {
+        var all = question.allTools();
+        var tools = all.stream().collect(Collectors.toMap(AgentTool::name, Function.identity()));
+        var request = this.requestOf(question, all);
+        var messages = request.putArray("messages");
+        question.instructions().ifPresent(text -> messages.addObject().put("role", "system").put("content", text));
+        messages.addObject().put("role", "user").put("content", question.message());
+
+        long read = 0;
+        long written = 0;
+        for (int turn = 1; turn <= question.properties().turns(); turn++)
+        {
+            var answer = this.ask(request);
+            read += answer.path("usage").path("prompt_tokens").asLong(0);
+            written += answer.path("usage").path("completion_tokens").asLong(0);
+            var choice = answer.path("choices").path(0);
+            var message = choice.path("message");
+            requireWhole(choice, question);
+            if (message.path("tool_calls").isEmpty())
+            {
+                logger.info("{} answered in {} turn(s): {} tokens read, {} written", answer.path("model").asString(this.model), turn, read, written);
+                return message.path("content").asString("");
+            }
+            /* What the last turn asks for would be done for nothing */
+            if (turn == question.properties().turns())
+                break;
+            messages.add(message);
+            for (var call : message.path("tool_calls"))
+                messages.addObject().put("role", "tool").put("tool_call_id", call.path("id").asString("")).put("content", run(tools, call.path("function")));
+        }
+        throw NoAnswer.tooManyTurns(question.properties());
+    }
+
+    private ObjectNode requestOf(AgentQuestion question, List<AgentTool> tools)
+    {
+        var request = JSON.createObjectNode().put("model", this.model);
+        request.put(this.properties.limit().name().toLowerCase(Locale.ROOT), question.properties().longestAnswer());
+        question.properties().effort().ifPresent(effort -> request.put("reasoning_effort", effort.name().toLowerCase(Locale.ROOT)));
+        question.schema().ifPresent(schema -> request.set("response_format", JSON.valueToTree(Map.of("type", "json_schema", "json_schema", Map.of("name", "answer", "strict", true, "schema", schema)))));
+        if (!tools.isEmpty())
+            request.set("tools", JSON.valueToTree(tools.stream()
+                .map(tool -> Map.of("type", "function", "function", Map.of("name", tool.name(), "description", tool.description(), "parameters", tool.schema())))
+                .toList()));
+        return request;
+    }
+
+    private static String run(Map<String, AgentTool> tools, JsonNode function) throws InterruptedException
+    {
+        var name = function.path("name").asString("");
+        var tool = tools.get(name);
+        return tool == null ? "There is no tool named " + name : tool.run(function.path("arguments").asString(""));
+    }
+
+    private static void requireWhole(JsonNode choice, AgentQuestion question) throws IOException
+    {
+        var refusal = choice.path("message").path("refusal").asString("");
+        if (!refusal.isEmpty())
+            throw NoAnswer.declined(Optional.of(refusal));
+        var reason = choice.path("finish_reason").asString("nothing was returned");
+        switch (reason) {
+            case "stop", "tool_calls" -> {}
+            case "length" -> throw NoAnswer.tooLong(question.properties());
+            case "content_filter" -> throw NoAnswer.declined(Optional.empty());
+            default -> throw NoAnswer.stopped(reason);
+        }
+    }
+
+    private JsonNode ask(ObjectNode body) throws IOException, InterruptedException
+    {
+        var request = HttpRequest.newBuilder(URI.create(this.properties.base().toString().replaceFirst("/+$", "") + "/chat/completions"))
+            .header("Content-Type", "application/json")
+            .POST(BodyPublishers.ofString(body.toString()));
+        this.key.ifPresent(key -> request.header("Authorization", "Bearer " + key));
+
+        var answer = this.send(request.build());
+        var pause = this.properties.pause();
+        for (int attempt = 1; isBusy(answer) && attempt < this.properties.attempts(); attempt++)
+        {
+            var told = answer.headers().firstValue("Retry-After").filter(seconds -> seconds.matches("\\d{1,9}")).map(Long::parseLong).map(Duration::ofSeconds).orElse(pause);
+            var wait = told.compareTo(this.properties.longestPause()) < 0 ? told : this.properties.longestPause();
+            logger.info("{} is too busy ({}), and is asked again in {} ms", this.properties.base().getHost(), answer.statusCode(), wait.toMillis());
+            Thread.sleep(wait);
+            pause = pause.multipliedBy(2);
+            answer = this.send(request.build());
+        }
+        if (answer.statusCode() / 100 != 2)
+            throw new IOException(this.properties.base().getHost() + " refused the request (" + answer.statusCode() + "): " + this.excerpt(answer.body()));
+        try {
+            return JSON.readTree(answer.body());
+        }
+        catch (JacksonException e) {
+            throw new IOException(this.properties.base() + " doesn't answer in JSON. Check the address: " + this.excerpt(answer.body()), e);
+        }
+    }
+
+    private static boolean isBusy(HttpResponse<String> answer)
+    {
+        return answer.statusCode() == 429 || answer.statusCode() >= 500;
+    }
+
+    /** The time limit is for the whole answer: that of a request can be for its start only. */
+    private HttpResponse<String> send(HttpRequest request) throws IOException, InterruptedException
+    {
+        var host = this.properties.base().getHost();
+        var answer = this.client.sendAsync(request, BodyHandlers.ofString());
+        try {
+            return answer.get(this.properties.timeout().toMillis(), TimeUnit.MILLISECONDS);
+        }
+        catch (TimeoutException _) {
+            throw new HttpTimeoutException(host + " takes more than " + this.properties.timeout().toMillis() / 1000. + " s to answer");
+        }
+        catch (ExecutionException e) {
+            throw new IOException(host + " can't be reached: " + e.getCause(), e.getCause());
+        }
+        finally {
+            answer.cancel(true);
+        }
+    }
+
+    private String excerpt(String body)
+    {
+        var text = body.strip();
+        return text.length() > this.properties.longestReason() ? text.substring(0, this.properties.longestReason()) + "…" : text;
+    }
+
+    @Override
+    public void close()
+    {
+        this.client.shutdownNow();
+    }
+}
