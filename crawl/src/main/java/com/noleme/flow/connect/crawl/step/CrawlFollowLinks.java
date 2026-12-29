@@ -9,7 +9,6 @@ import com.noleme.flow.connect.crawl.CrawlProperties;
 import com.noleme.flow.connect.crawl.FlowCrawl;
 import com.noleme.flow.connect.crawl.WebPage;
 
-import java.net.URI;
 import java.util.Optional;
 import java.util.regex.Pattern;
 import java.util.regex.PatternSyntaxException;

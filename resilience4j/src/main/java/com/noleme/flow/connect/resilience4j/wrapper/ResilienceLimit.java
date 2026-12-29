@@ -16,7 +16,7 @@ public final class ResilienceLimit implements Wrapper
 {
     private final Wrapper limit;
 
-    public ResilienceLimit(@JsonPropertyDescription("As in PT10S. Each attempt has that long, if the step is tried again") Duration after)
+    public ResilienceLimit(@JsonPropertyDescription("The time limit, such as `PT10S`. If the step is tried again, it applies to each attempt") Duration after)
     {
         this.limit = FlowResilience.limit(TimeLimiter.of("step", TimeLimiterConfig.custom().timeoutDuration(after).cancelRunningFuture(true).build()));
     }

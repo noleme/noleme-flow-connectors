@@ -7,7 +7,7 @@ import java.nio.file.Path;
 /**
  * A folder that steps read and write in, and can't leave.
  */
-public record FilesFolder(@JsonPropertyDescription("The path of the folder on the machine that runs the flows. Steps can't reach files outside it") Path path)
+public record FilesFolder(@JsonPropertyDescription("The path of the folder on the server that runs the flows. Steps can't reach files outside it") Path path)
 {
     /**
      * @param name of a file or of a directory. It may come from anywhere, such as an archive

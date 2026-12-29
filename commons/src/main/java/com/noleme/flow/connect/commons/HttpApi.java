@@ -25,7 +25,7 @@ public record HttpApi(
     @JsonPropertyDescription("A user and a password, sent with each request (HTTP Basic)") Optional<Login> login,
     @JsonPropertyDescription("A key, sent with each request in a header of its own") Optional<Key> key,
     @JsonPropertyDescription("The format to request, such as `application/json`") Optional<String> accept,
-    @JsonPropertyDescription("The name that requests give for their sender. Some APIs ask for the name of your application, and a way to contact you") @JsonProperty(defaultValue = "noleme-flow") String agent,
+    @JsonPropertyDescription("The name sent with each request, to say who is asking. Some APIs ask for the name of your application, and a way to contact you") @JsonProperty(defaultValue = "noleme-flow") String agent,
     @JsonPropertyDescription("The time limit for a full response. Raise it for large downloads and for responses that never end") @JsonProperty(defaultValue = "PT2M") Duration timeout,
     @JsonPropertyDescription("How long to wait for the server to accept a connection") @JsonProperty(defaultValue = "PT30S") Duration connectTimeout
 )

@@ -24,7 +24,7 @@ public record CrawlProperties(
         if (pause.isNegative())
             throw new IllegalArgumentException("pause can't be negative");
         if (!timeout.isPositive())
-            throw new IllegalArgumentException("timeout has to be more than nothing");
+            throw new IllegalArgumentException("timeout has to be positive");
         if (redirections < 0)
             throw new IllegalArgumentException("redirections can't be negative");
         if (largestPage < 1)

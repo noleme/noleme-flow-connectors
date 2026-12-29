@@ -101,7 +101,7 @@ class JdbcDatabaseTest
     void whatIsWrongWithTheInputsOfTheSqlIsTold() throws Exception
     {
         assertEquals(List.of(
-            "none sql: has ${nope}, and no input has that key. Write $${nope} for that text itself",
+            "none sql: has ${nope}, and no input has that key. To write this text as it is, use $${nope}",
             "in-a-name: has ${table} in \"${table}\": an input is a value, and can't be a part of a name",
             "hidden inputs of sql: isn't one of the settings",
             "hidden inputs: isn't one of the settings",

@@ -14,7 +14,7 @@ import java.util.stream.Stream;
  */
 public record WikidataProperties(
     @JsonPropertyDescription("The language of names and descriptions, such as `fr`. Those that don't exist in it are in English") String language,
-    @JsonPropertyDescription("The name that requests give for their sender. By default, it leads to the GitHub repository of this library. If you use Wikidata a lot, set the name of your application and a way to contact you, as in `my-app/1.0 (https://example.org)`") String agent,
+    @JsonPropertyDescription("The name sent with each request, to say who is asking. By default, it leads to the GitHub repository of this library. If you use Wikidata a lot, set the name of your application and a way to contact you, as in `my-app/1.0 (https://example.org)`") String agent,
     @JsonPropertyDescription("The address that answers queries in SPARQL") URI queries,
     @JsonPropertyDescription("The address that finds items by their name") URI search,
     @JsonPropertyDescription("The time limit for an answer. Wikidata itself stops a query after 60 seconds") Duration timeout,
@@ -51,7 +51,7 @@ public record WikidataProperties(
         if (agent.isBlank())
             throw new IllegalArgumentException("agent can't be empty: Wikidata refuses those that don't tell who they are");
         if (!timeout.isPositive())
-            throw new IllegalArgumentException("timeout has to be more than nothing");
+            throw new IllegalArgumentException("timeout has to be positive");
         if (pause.isNegative() || longestPause.isNegative())
             throw new IllegalArgumentException("a pause can't be negative");
         if (Stream.of(attempts, itemsPerQuery, matches, largestAnswer, imageWidth, longestReason).anyMatch(number -> number < 1))
