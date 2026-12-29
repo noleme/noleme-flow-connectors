@@ -1,0 +1,60 @@
+# Schedules & APIs
+
+A flow can run without anyone in [the playground](../14-playground.md): on a schedule, or when a program calls it. To set up either of them, click the cog next to *Run*.
+
+## Schedules
+
+A flow can run:
+
+* **at intervals**, such as every 10 minutes
+* **with a cron expression**, such as `0 2 * * *` for every day at 2:00, in the time zone you choose
+* **always**, in which case it restarts each time it ends
+
+A schedule has its own inputs. For example, use `${yesterday}` as the day of a flow that runs every night.
+
+A few rules make schedules predictable:
+
+* Scheduled runs use the **last saved version** of the flow. When you save an always active flow, it restarts with the new version. If the new version has problems, the previous one keeps running.
+* **Runs never overlap.** If the flow is still running when its turn comes, that turn is skipped. The window shows how many turns were skipped.
+* **Missed turns are caught up once.** If the playground was off, it makes a single run at the next start, for the last turn that was missed.
+* An **always active** flow can't be started by hand. It waits 5 seconds before it restarts, and longer after each failure, up to 5 minutes. Stopping its run disables the schedule.
+
+An always active flow can process data as it arrives. In the workspace *Demo*, `live-orders` sends an order to a Kafka topic every second, and `live-orders-to-s3` writes them to the store, with one file per minute.
+To try them, set the schedule of both to *Always active*, starting with `live-orders`. The first file appears after a minute or two, in <http://localhost:8889/buckets/lake/live-orders/>.
+
+## Calling a Flow from a Program
+
+A flow can also be an API: a program sends it inputs over HTTP, and gets one of its results. Enable it in the same window, under *API*. There you choose:
+
+* **the answer**: one of the results that `flow.collect` keeps, as JSON or as plain text
+* **the inputs that callers can send**: click *Add input* for each of them. You can give it a default value, for the requests that don't send it. The other inputs keep the flow's own default value
+
+![A flow that programs can call, and that lets them send one of its two inputs](../images/playground/run-settings-api.webp)
+
+A request then sends these inputs as a JSON object. The window has an example to copy, for [curl](https://curl.se) or [HTTPie](https://httpie.io/cli):
+
+```
+curl https://flows.example.com/api/flows/run/2ef6456c-1932-4149-9917-67ab6e8a214a \
+  -H "Content-Type: application/json" \
+  -d '{ "day": "2026-12-28", "customers": ["c1", "c2"] }'
+```
+
+The answer is the result itself, without anything around it. If the playground [has a login](team.md), add an [API key](team.md#api-keys): one that can only call APIs is enough.
+
+* Calls run the **last saved version** of the flow. Each one is in its *Runs*, and the header `X-Run-Id` of the answer has the id of the run.
+* A call waits for **30 seconds** at most, and the number of calls at the same time is limited. You can [change both](configuration.md).
+* **A flow that never ends can't be an API**: one that is always active, or that waits for new records with `kafka.read`.
+* The connections of the flow stay open between calls, for an hour after the last one.
+
+| Answer | What it means |
+|---|---|
+| 200 | the result |
+| 204 | the run ended without this result, for example because a condition stopped it |
+| 400 | an input is missing, unknown or wrong. The message says which one |
+| 404 | the flow has no API, it's disabled, or the key can't use it |
+| 409 | the flow can't be called as it was last saved. Its page shows why |
+| 502 | the run failed. The answer has its id, and its page shows why |
+| 503 | too many calls run at once, or the server is stopping: try again |
+| 504 | the run took too long, and was stopped |
+
+> 💡 To receive a whole object from the caller, use `flow.input-json`.
