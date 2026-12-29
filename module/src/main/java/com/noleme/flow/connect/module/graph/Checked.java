@@ -32,6 +32,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.SequencedMap;
+import java.util.function.Predicate;
 
 /**
  * A flow that was looked at once, by {@link FlowTypes#check}: what is wrong with it, what its runs take and give, and how to make
@@ -132,7 +133,17 @@ public final class Checked
      */
     public JavaCode toJava(String name)
     {
-        return JavaWriter.write(this.flow, this.catalogue, name);
+        return this.toJava(name, _ -> false);
+    }
+
+    /**
+     * The same, for an application with steps of its own that the code won't have. They are comments there, as what needs them.
+     *
+     * @param isOwn whether a class is only in this application
+     */
+    public JavaCode toJava(String name, Predicate<Class<?>> isOwn)
+    {
+        return JavaWriter.write(this.flow, this.catalogue, name, isOwn);
     }
 
     /**

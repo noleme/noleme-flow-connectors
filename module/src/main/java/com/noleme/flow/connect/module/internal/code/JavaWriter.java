@@ -28,6 +28,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import java.util.function.Predicate;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
@@ -38,6 +39,7 @@ import java.util.stream.Stream;
 public final class JavaWriter
 {
     private final Catalogue catalogue;
+    private final Predicate<Class<?>> isOwn;
     private final JavaTypes types;
     /* For what isn't a setting of a step */
     private final JavaValues values;
@@ -54,15 +56,19 @@ public final class JavaWriter
      */
     private record Use(FlowDefinition flow, Set<String> linked) {}
 
-    private JavaWriter(Catalogue catalogue, String className)
+    private JavaWriter(Catalogue catalogue, Predicate<Class<?>> isOwn, String className)
     {
+        this.isOwn = isOwn;
         this.catalogue = catalogue;
         this.types = new JavaTypes(className);
         this.values = new JavaValues(this.types, new NamedInputs(Map.of(), Map.of(), new Conversions(this.types)));
     }
 
-    /** @param name that of the flow, which the class is named after */
-    public static JavaCode write(CheckedFlow flow, Catalogue catalogue, String name)
+    /**
+     * @param name that of the flow, which the class is named after
+     * @param isOwn whether other code can't have a class. The steps that need one are comments
+     */
+    public static JavaCode write(CheckedFlow flow, Catalogue catalogue, String name, Predicate<Class<?>> isOwn)
     {
         if (!flow.problems().isEmpty())
             return new JavaCode.Refused(flow.problems());
@@ -72,11 +78,14 @@ public final class JavaWriter
         if (!flow.awaited().isEmpty())
             return new JavaCode.Refused(flow.awaited().stream().map(problem -> new Problem(problem.step(), problem.setting(), problem.message() + ". To write it in Java, give that input a default or an example")).toList());
         var className = Names.ofClass(name);
-        return new JavaWriter(catalogue, className).write(flow, className);
+        return new JavaWriter(catalogue, isOwn, className).write(flow, className);
     }
 
     private JavaCode write(CheckedFlow flow, String className)
     {
+        var usable = this.usable(flow);
+        if (!usable.equals(flow) && usable.steps().values().stream().allMatch(LeftOut::isInput))
+            return new JavaCode.Refused(List.of(Problem.ofFlow("only has steps that work in this application, so there is no Java to export")));
         var of = new MethodWriter(this, flow, Set.of(), false).write(OF, JavaTypes.RESULTS);
         if (!of.problems().isEmpty())
             return new JavaCode.Refused(of.problems());
@@ -97,6 +106,11 @@ public final class JavaWriter
         catch (IllegalArgumentException e) {
             return new JavaCode.Refused(List.of(Problem.ofFlow(InvalidFlow.firstLine(e))));
         }
+    }
+
+    CheckedFlow usable(CheckedFlow flow)
+    {
+        return LeftOut.of(flow, this.isOwn);
     }
 
     JavaTypes types()

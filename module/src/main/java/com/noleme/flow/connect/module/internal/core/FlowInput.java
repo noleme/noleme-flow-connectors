@@ -77,7 +77,7 @@ public sealed interface FlowInput
     /** What to tell of a text that isn't one of its values. */
     default String refusal(String written)
     {
-        return "takes " + Settings.words(this.type()) + ", and is given " + written;
+        return "takes " + Settings.words(this.type()) + ", but got " + written;
     }
 
     /** What a form needs to ask for it, as a JSON schema. */
@@ -142,7 +142,7 @@ public sealed interface FlowInput
         public Number
         {
             if (byDefault.isPresent() && !isWithin(byDefault.get(), min, max))
-                throw new IllegalArgumentException("its default " + byDefault.get().toPlainString() + " is out of its limits");
+                throw new IllegalArgumentException("its default " + byDefault.get().toPlainString() + " is outside its limits");
         }
 
         /** A step may count with an {@code Integer}, and another with a {@code BigDecimal}. */

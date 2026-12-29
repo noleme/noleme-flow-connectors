@@ -102,11 +102,12 @@ final class JavaTypes
         return this.known.computeIfAbsent(type.getSimpleName(), _ -> type.getName()).equals(type.getName()) ? type.getSimpleName() : type.getName();
     }
 
-    /** Those that a text needs: a type can be asked for, and not written in the end. */
+    /** Those that a text needs: a type can be asked for, and not written in the end, or only in a comment. */
     String importsOf(String text)
     {
+        var code = text.replaceAll("(?m)^ *//.*$", "");
         return this.known.entrySet().stream()
-            .filter(one -> one.getValue().contains(".") && Pattern.compile("(?<![\\w.])" + one.getKey() + "\\b").matcher(text).find())
+            .filter(one -> one.getValue().contains(".") && Pattern.compile("(?<![\\w.])" + one.getKey() + "\\b").matcher(code).find())
             .map(one -> "import " + one.getValue() + ";\n")
             .sorted()
             .collect(Collectors.joining())

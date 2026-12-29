@@ -124,7 +124,7 @@ final class StepCheck
                 this.tell("its input " + key + " isn't linked");
         }
         if (in.size() > inputs.size() && ports.isPresent())
-            this.tell(this.step.type() + " takes " + (inputs.isEmpty() ? "nothing" : names(inputs)) + ", and is given " + in);
+            this.tell(this.step.type() + " takes " + (inputs.isEmpty() ? "nothing" : names(inputs)) + ", but got " + in);
         return links;
     }
 
@@ -152,7 +152,7 @@ final class StepCheck
             return Optional.empty();
         }
         if (input.isPresent() && !input.get().accepts(output.get()))
-            this.tell(in + " gives " + output.get().type().getSimpleName() + ", and its input " + input.get().name() + " takes " + input.get().type().getSimpleName());
+            this.tell(in + " gives " + output.get().type().getSimpleName() + ", but its input " + input.get().name() + " takes " + input.get().type().getSimpleName());
         return Optional.of(new Link(from, output.get()));
     }
 
@@ -164,9 +164,9 @@ final class StepCheck
         if (this.step.maxParallelism().isPresent() && !options.contains("maxParallelism"))
             this.tell("maxParallelism is for a stream, and " + this.step.type() + " doesn't start one");
         if (this.step.nonFatal().orElse(false) && !options.contains("nonFatal"))
-            this.tell("nonFatal is for a step that makes one node, which can fail, and " + this.step.type() + " is of the kind " + type.kind());
+            this.tell("nonFatal can't be used on " + this.step.type() + ", which is of the kind " + type.kind());
         if (!this.step.with().isEmpty() && !options.contains("with"))
-            this.tell("with is for a step that makes one node, which can fail, and " + this.step.type() + " is of the kind " + type.kind());
+            this.tell("with can't be used on " + this.step.type() + ", which is of the kind " + type.kind());
         if (!this.step.inside().isEmpty())
             this.tell("inside is for a flow, and " + this.step.type() + " isn't one");
         var wrappings = this.wrappings();
@@ -240,13 +240,13 @@ final class StepCheck
     private ReadyStep checkFlow(CheckedFlow flow, Map<String, Link> links)
     {
         if (this.step.connection().isPresent())
-            this.tell(this.step.type() + " takes no connection: its steps have theirs");
+            this.tell(this.step.type() + " takes no connection: its steps have their own");
         if (this.step.maxParallelism().isPresent())
             this.tell("maxParallelism is for a stream, and " + this.step.type() + " is a flow");
         if (this.step.nonFatal().orElse(false))
-            this.tell("nonFatal is for a step that makes one node, and " + this.step.type() + " is a flow");
+            this.tell("nonFatal can't be used on " + this.step.type() + ", which is a flow");
         if (!this.step.with().isEmpty())
-            this.tell("with is for a step that makes one node, and " + this.step.type() + " is a flow");
+            this.tell("with can't be used on " + this.step.type() + ", which is a flow");
         flow.problems().forEach(this::tellInside);
         this.step.inside().keySet().forEach(changed -> this.checkChange(changed, flow));
         return new ReadyStep.OfFlow(this.step.type(), flow, links, this.given(flow, links));
@@ -265,7 +265,7 @@ final class StepCheck
         if (step == null)
             this.tell("inside." + changed, "changes a step that " + this.step.type() + " doesn't have");
         else if (this.around.catalogue().declared(step).map(one -> one.type().settings()).filter(CoreModule.Result.class::isAssignableFrom).isPresent() || this.around.catalogue().isInput(step))
-            this.tell("inside." + changed, "can't be changed: it is what " + this.step.type() + " is given, or gives");
+            this.tell("inside." + changed, "can't be changed: it is an input or a result of " + this.step.type());
     }
 
     /** The values of the inputs that aren't linked, by key. */
@@ -279,7 +279,7 @@ final class StepCheck
             var written = input.writtenIn(config);
             var value = written.isPresent() ? written.flatMap(input::read) : input.byDefault();
             if (links.containsKey(key))
-                written.ifPresent(_ -> this.tell(key, "is given twice: by the link from " + links.get(key).step() + ", and as a setting. Take one of them off"));
+                written.ifPresent(_ -> this.tell(key, "is set twice: by the link from " + links.get(key).step() + ", and as a setting. Remove one of them"));
             else if (value.isPresent())
                 given.put(key, value.get());
             else if (written.isPresent())

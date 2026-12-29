@@ -199,7 +199,7 @@ final class References
     private Step refuse(Step step)
     {
         each(step.config(), "", (text, path) -> {
-            keys(text).forEach(key -> this.tell(path, "has ${" + key + "}, and an input can't take the value of another"));
+            keys(text).forEach(key -> this.tell(path, "has ${" + key + "}, and an input can't use the value of another"));
             return StringNode.valueOf(text);
         });
         return step;
@@ -283,12 +283,12 @@ final class References
 
     private Argument valueOf(String key, String path)
     {
-        var argument = this.arguments.getOrDefault(key.strip(), new Argument.Unknown("no input has that key. Write $${" + key + "} for that text itself"));
+        var argument = this.arguments.getOrDefault(key.strip(), new Argument.Unknown("no input has that key. To write this text as it is, use $${" + key + "}"));
         if (this.arguments.containsKey(key.strip()))
             this.found.add(new CheckedFlow.Taken(key.strip(), path));
         switch (argument) {
             case Argument.Known _ -> {}
-            case Argument.Awaited _ -> this.awaited.add(Problem.ofFlow("has ${" + key + "}, and only a run gives " + key.strip()).under(path));
+            case Argument.Awaited _ -> this.awaited.add(Problem.ofFlow("has ${" + key + "}, whose value is only known when the flow runs").under(path));
             case Argument.Unknown(var why) -> this.tell(path, "has ${" + key + "}, and " + why);
         }
         return argument;

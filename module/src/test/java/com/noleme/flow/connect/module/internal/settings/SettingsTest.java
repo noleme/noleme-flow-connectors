@@ -56,10 +56,10 @@ class SettingsTest
         assertEquals(new Read<>(new Trip(new Road(4))), trip("{\"by\": {\"on\": \"ROAD\"}}"));
         assertEquals(new Read<>(new Trip(new Rail("A"))), trip("{\"by\": {\"line\": \"A\", \"on\": \"RAIL\"}}"));
         assertEquals("by.on is missing: it's one of ROAD, RAIL", problem("{\"by\": {\"line\": \"A\"}}"));
-        assertEquals("by.on takes one of ROAD, RAIL, and is given SEA", problem("{\"by\": {\"on\": \"SEA\"}}"));
+        assertEquals("by.on takes one of ROAD, RAIL, but got SEA", problem("{\"by\": {\"on\": \"SEA\"}}"));
         assertEquals("by.line isn't one of the settings", problem("{\"by\": {\"on\": \"ROAD\", \"line\": \"A\"}}"));
         assertEquals("by.line is missing", problem("{\"by\": {\"on\": \"RAIL\"}}"));
-        assertEquals("by takes settings of its own, and is given ROAD", problem("{\"by\": \"ROAD\"}"));
+        assertEquals("by takes settings of its own, but got ROAD", problem("{\"by\": \"ROAD\"}"));
         assertEquals("by a line has a name", problem("{\"by\": {\"on\": \"RAIL\", \"line\": \"\"}}"));
     }
 

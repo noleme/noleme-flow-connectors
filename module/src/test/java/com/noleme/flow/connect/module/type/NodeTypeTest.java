@@ -92,7 +92,7 @@ class NodeTypeTest
         );
 
         assertEquals(List.of("voices mark: is missing"), problems("voices", "{}"));
-        assertEquals(List.of("voices many: takes 1 to 3, and is given 4"), problems("voices", "{ mark: a, many: 4 }"));
+        assertEquals(List.of("voices many: takes 1 to 3, but got 4"), problems("voices", "{ mark: a, many: 4 }"));
         assertEquals(List.of("voices leader: isn't one of the settings"), problems("voices", "{ mark: a, leader: ada }"));
     }
 

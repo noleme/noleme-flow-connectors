@@ -189,16 +189,16 @@ class FlowTypesTest
             "text key: is missing",
             "unknown: there is no type words.nope",
             "nothing: has no type",
-            "many: words.greet takes [value], and is given [ok, ok]",
+            "many: words.greet takes [value], but got [ok, ok]",
             "nowhere: there is no step zz",
             "field kee: isn't one of the settings",
             "which: sides gives [left, right]: which one?",
             "output: sides gives [left, right], not sides.top",
-            "number longest: takes a whole number, and is given a few",
-            "number after: takes a duration such as PT1M30S, and is given soon",
-            "kind: count gives Integer, and its input value takes String",
+            "number longest: takes a whole number, but got a few",
+            "number after: takes a duration such as PT1M30S, but got soon",
+            "kind: count gives Integer, but its input value takes String",
             "parallel: maxParallelism is for a stream, and words.greet doesn't start one",
-            "several: nonFatal is for a step that makes one node, which can fail, and words.by-length is of the kind slice",
+            "several: nonFatal can't be used on words.by-length, which is of the kind slice",
             "a.b: a name is made of letters, digits, - and _",
             "alone: its input other isn't linked",
             "loop: follows itself",
@@ -212,11 +212,11 @@ class FlowTypesTest
     {
         assertEquals(List.of(
             "a words[1].word: is missing",
-            "a words[2].times: takes 1 to 9, and is given 10",
+            "a words[2].times: takes 1 to 9, but got 10",
             "a words[3]: is empty",
-            "a words[4]: takes settings of its own, and is given hey",
-            "a ends.x: takes one of UP, DOWN, and is given LEFT",
-            "b words: takes a list, and is given {\"word\":\"x\"}",
+            "a words[4]: takes settings of its own, but got hey",
+            "a ends.x: takes one of UP, DOWN, but got LEFT",
+            "b words: takes a list, but got {\"word\":\"x\"}",
             "c: too many words"
         ), TYPES.check(read("""
             steps:
@@ -313,12 +313,12 @@ class FlowTypesTest
               e:     { type: flows.none, inside: { x: { config: { y: "${time}" } } } }
             """);
         assertEquals(List.of(
-            "other default: has ${times}, and an input can't take the value of another",
-            "a words[0].times: has ${time}, and no input has that key. Write $${time} for that text itself",
-            "a words[1].word: has ${time}, and no input has that key. Write $${time} for that text itself",
+            "other default: has ${times}, and an input can't use the value of another",
+            "a words[0].times: has ${time}, and no input has that key. To write this text as it is, use $${time}",
+            "a words[1].word: has ${time}, and no input has that key. To write this text as it is, use $${time}",
             "c text: has ${items} in a text, and items is a list: it can only be the whole setting",
-            "e inside.x.y: has ${time}, and no input has that key. Write $${time} for that text itself",
-            "d words: takes a list, and is given 3",
+            "e inside.x.y: has ${time}, and no input has that key. To write this text as it is, use $${time}",
+            "d words: takes a list, but got 3",
             "e: there is no type flows.none"
         ), TYPES.check(flow).problems().stream().map(Problem::toString).toList());
 
@@ -329,7 +329,7 @@ class FlowTypesTest
             """);
         assertEquals(List.of(), TYPES.check(limited).problems());
         var filled = TYPES.check(limited).forRun(Map.of("times", "10"));
-        assertEquals(List.of("a words[0].times: takes 1 to 9, and is given 10"), problems(() -> filled.build(WORDS.with(new Greeter("hi")))));
+        assertEquals(List.of("a words[0].times: takes 1 to 9, but got 10"), problems(() -> filled.build(WORDS.with(new Greeter("hi")))));
     }
 
     /* Each use of a flow has its own values, which are known before the run unless they are linked */
@@ -367,7 +367,7 @@ class FlowTypesTest
         var output = Flow.createPipeline(types.check(flow).forRun(Map.of("many", "3")).build(WORDS.with(new Greeter("hi")))).run(given);
         assertEquals(List.of("3${many} 3${many} 3${many}", "b b", "d3 d3"), Stream.of("one", "two", "more").map(output::get).toList());
 
-        assertEquals(List.of("linked: its flow has a problem: words words[0].word: has ${word}, and it is linked to text, whose value only comes during the run: settings are read before. Link it to an input, or write it in the step"), types.check(read("""
+        assertEquals(List.of("linked: its flow has a problem: words words[0].word: has ${word}, and it is linked to text, whose value is only known during the run, and settings are read before it. Link it to an input, or write it in the step"), types.check(read("""
             steps:
               text:   { type: flow.text, config: { text: a } }
               linked: { type: flows.repeated, in: ["", text] }
@@ -399,7 +399,7 @@ class FlowTypesTest
             """);
         assertEquals(List.of(), types.check(flow).problems());
         assertEquals(List.of("words words[0].times", "used times -> times"), takers(types.check(flow).inputs().getFirst()));
-        assertEquals("words words[0].times: has ${many}, and only a run gives many", problems(() -> types.check(flow).build(WORDS.with(new Greeter("hi")))).get(1));
+        assertEquals("words words[0].times: has ${many}, whose value is only known when the flow runs", problems(() -> types.check(flow).build(WORDS.with(new Greeter("hi")))).get(1));
         assertEquals(2, problems(() -> types.check(flow).inside("words")).size());
 
         /* All of its steps are there, with their links */
@@ -619,7 +619,7 @@ class FlowTypesTest
 
         /* As a module does whose optional dependency isn't there: those that were opened before it are closed */
         var missing = read(CONNECTED).within(connections("store: { type: shelf, config: { place: a missing library } }"));
-        assertEquals(List.of("the connection store: a library that it needs isn't there: a missing library"), problems(() -> types.check(missing).connect(_ -> Optional.of("key"))));
+        assertEquals(List.of("the connection store: a library that it needs is missing: a missing library"), problems(() -> types.check(missing).connect(_ -> Optional.of("key"))));
         assertEquals(List.of("attic", "attic"), closed);
     }
 
@@ -755,7 +755,7 @@ class FlowTypesTest
     {
         var types = new FlowTypes(List.of(new Holding(Holding.Dyed.class)));
         assertEquals("[\"light-blue\",\"RED\"]", described(types).filter(type -> type.type().equals("holding.x")).findFirst().orElseThrow().settings().at("/properties/color/enum").toString());
-        assertEquals(List.of("a color: takes one of light-blue, RED, and is given LIGHT_BLUE"), types.check(read("""
+        assertEquals(List.of("a color: takes one of light-blue, RED, but got LIGHT_BLUE"), types.check(read("""
             steps:
               text: { type: flow.text, config: { text: hello } }
               a:    { type: holding.x, in: text, config: { color: LIGHT_BLUE } }
@@ -860,10 +860,10 @@ class FlowTypesTest
         assertThrows(RunException.class, () -> answer("{ line.again: }", new Line(new AtomicInteger())));
 
         assertEquals(List.of(
-            "one with.line.again.times: takes 1 or more, and is given 0",
+            "one with.line.again.times: takes 1 or more, but got 0",
             "one with.line.instead.word: is missing",
             "two with.line.nope: isn't one of [line.again, line.instead]",
-            "all: with is for a step that makes one node, which can fail, and flow.all is of the kind accumulate"
+            "all: with can't be used on flow.all, which is of the kind accumulate"
         ), new FlowTypes(List.of(new Line(new AtomicInteger()))).check(read("""
             steps:
               one: { type: line.call, with: { line.again: { times: 0 }, line.instead: } }
@@ -1100,7 +1100,7 @@ class FlowTypesTest
         assertEquals("[35,\"2A\",{\"town\":\"Rennes\"}]", Formats.JSON.writeValueAsString(output.get("list")));
 
         var wrong = read("steps: { a: { type: flow.number, config: { number: few } }, b: { type: flow.date, config: { date: soon } }, c: { type: flow.list, config: { items: 35 } } }");
-        assertEquals(List.of("a number: takes a number, and is given few", "b date: takes a date such as 2026-12-25, and is given soon", "c items: takes a list, and is given 35"), TYPES.check(wrong).problems().stream().map(Problem::toString).toList());
+        assertEquals(List.of("a number: takes a number, but got few", "b date: takes a date such as 2026-12-25, but got soon", "c items: takes a list, but got 35"), TYPES.check(wrong).problems().stream().map(Problem::toString).toList());
     }
 
     /* A form sends texts, and a step takes a number or a date */
@@ -1116,9 +1116,9 @@ class FlowTypesTest
 
         assertEquals(List.of(
             "a: a run needs a value for who",
-            "b: times takes a number from 1 to 9.5, and is given 10",
-            "c: day takes a date such as 2026-12-25, and is given tomorrow",
-            "d: tone takes one of loud, low, and is given shy"
+            "b: times takes a number from 1 to 9.5, but got 10",
+            "c: day takes a date such as 2026-12-25, but got tomorrow",
+            "d: tone takes one of loud, low, but got shy"
         ), problems(() -> TYPES.check(flow).forRun(Map.of("times", "10", "day", "tomorrow", "tone", "shy")).input()));
     }
 
@@ -1137,11 +1137,11 @@ class FlowTypesTest
             """);
 
         assertEquals(List.of(
-            "range: its default 3 is out of its limits",
+            "range: its default 3 is outside its limits",
             "empty: there is nothing to choose from",
             "which: its default y isn't one of its choices",
-            "typed default: takes a number, and is given a few",
-            "other: asks for who, as a does with other settings"
+            "typed default: takes a number, but got a few",
+            "other: asks for the input who, which a already asks for with other settings"
         ), TYPES.check(flow).problems().stream().map(Problem::toString).toList());
         assertEquals(List.of("who"), TYPES.check(flow).inputs().stream().map(RunInput::key).toList());
     }
@@ -1157,7 +1157,7 @@ class FlowTypesTest
               other: { type: flow.collect-all, in: who, config: { name: out } }
               apart: { type: flow.collect, in: who, config: { name: apart } }
             """);
-        assertEquals(List.of("other name: is that of the result one too: a run would only keep one of them"), TYPES.check(flow).problems().stream().map(Problem::toString).toList());
+        assertEquals(List.of("other name: is already used by the result one: a run would only keep one of them"), TYPES.check(flow).problems().stream().map(Problem::toString).toList());
     }
 
     @Test
@@ -1212,7 +1212,7 @@ class FlowTypesTest
         assertEquals(List.of("a", "few", "words"), List.copyOf((Collection<?>) output.get("gathered here")));
 
         var changed = read("steps: { used: { type: flows.words, config: { text: a }, inside: { kept: { config: { name: other } } } } }");
-        assertEquals(List.of("used inside.kept: can't be changed: it is what flows.words is given, or gives"), types.check(changed).problems().stream().map(Problem::toString).toList());
+        assertEquals(List.of("used inside.kept: can't be changed: it is an input or a result of flows.words"), types.check(changed).problems().stream().map(Problem::toString).toList());
     }
 
     /* It runs for each of them */
@@ -1247,7 +1247,7 @@ class FlowTypesTest
 
         /* As typed by someone, what comes from another step stays within the limits of the input */
         var refused = assertThrows(RunException.class, () -> pipeline.run(Input.of("text", "streams")));
-        assertEquals("n takes a number up to 5, and is given 7", refused.getCause().getMessage());
+        assertEquals("n takes a number up to 5, but got 7", refused.getCause().getMessage());
         assertEquals(Optional.of("sizes"), StepPath.stepOf(refused.getMessage()));
         assertEquals(List.of("flows.deep", "flows.times"), List.copyOf(types.check(flow).used().keySet()));
     }
@@ -1279,11 +1279,11 @@ class FlowTypesTest
         ));
         assertEquals(List.of(
             "missing: its input who isn't linked, and has no value",
-            "both who: is given twice: by the link from ada, and as a setting. Take one of them off",
+            "both who: is set twice: by the link from ada, and as a setting. Remove one of them",
             "typed unknown: isn't one of the settings",
-            "typed times: takes a number from 1 to 9.5, and is given 12",
+            "typed times: takes a number from 1 to 9.5, but got 12",
             "options: maxParallelism is for a stream, and flows.inputs is a flow",
-            "options: nonFatal is for a step that makes one node, and flows.inputs is a flow",
+            "options: nonFatal can't be used on flows.inputs, which is a flow",
             "wrong: its flow has a problem: a: its input value isn't linked",
             "itself: its flow has a problem: a: a flow can't be a step of itself: flows.itself",
             "ping: its flow has a problem: a: its flow has a problem: b: a flow can't be a step of itself: flows.ping",
@@ -1449,13 +1449,13 @@ class FlowTypesTest
         ));
         assertEquals(List.of(
             "greet inside.split.maxParallelism: isn't one of the settings",
-            "greet inside.sides.longest: takes a whole number, and is given long",
-            "greet inside.shout.with.line.again.times: takes 1 or more, and is given 0",
-            "greet inside.all: nonFatal is for a step that makes one node, which can fail, and flow.all is of the kind accumulate",
+            "greet inside.sides.longest: takes a whole number, but got long",
+            "greet inside.shout.with.line.again.times: takes 1 or more, but got 0",
+            "greet inside.all: nonFatal can't be used on flow.all, which is of the kind accumulate",
             "greet inside.gone: changes a step that flows.greeting doesn't have",
-            "greet inside.text: can't be changed: it is what flows.greeting is given, or gives",
+            "greet inside.text: can't be changed: it is an input or a result of flows.greeting",
             "missing inside.split.separator: is missing",
-            "deep inside.greet.inside.sides.longest: takes a whole number, and is given long",
+            "deep inside.greet.inside.sides.longest: takes a whole number, but got long",
             "deep inside.greet.inside.gone: changes a step that flows.greeting doesn't have",
             "stored inside.found: there is no connection nowhere",
             "stored inside.copied: the connection crate is of the type box, and shelf.find takes one of the type shelf",

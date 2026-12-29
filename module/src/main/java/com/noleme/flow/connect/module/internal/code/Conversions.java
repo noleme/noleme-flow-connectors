@@ -93,7 +93,7 @@ final class Conversions
         if (from == String.class)
             return this.ofText(input.text(), wanted);
         if (from == Collection.class)
-            return ofList(input, type);
+            return this.ofList(input, type);
         if (wanted == String.class || from == LocalDate.class && wanted == Object.class)
             return input.text() + (from == BigDecimal.class ? ".toPlainString()" : ".toString()");
         if (wanted.isAssignableFrom(from))
