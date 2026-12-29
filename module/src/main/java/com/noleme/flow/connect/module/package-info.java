@@ -19,6 +19,7 @@
  *   <li>{@code definition}: a flow as a file holds it, and what is wrong with it</li>
  *   <li>{@code description}: what a UI is told of the modules, of a step, and of what a run is given</li>
  *   <li>{@code code}: a flow as Java</li>
+ *   <li>{@code variable}: values that settings use without asking the run for them, such as {@code ${now.date}}</li>
  *   <li>{@code run}: what a run tells, and what it is told</li>
  *   <li>{@code secret}: where the secrets of the connections come from</li>
  *   <li>{@code step} and {@code slice}: the steps of the module {@code flow} that are a class, for flows that are written in Java</li>

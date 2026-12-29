@@ -30,6 +30,7 @@ import com.noleme.flow.connect.module.step.FlowStreamItems;
 import com.noleme.flow.connect.module.type.Kind;
 import com.noleme.flow.connect.module.type.NodeType;
 import com.noleme.flow.connect.module.type.NodeType.Port;
+import com.noleme.flow.connect.module.variable.VariableProvider;
 import com.noleme.flow.interruption.InterruptionException;
 import com.noleme.flow.node.Node;
 import com.noleme.flow.slice.SliceApplication;
@@ -90,7 +91,13 @@ public final class CoreModule implements FlowModule<Watcher>
     @Override
     public String description()
     {
-        return "The core steps: inputs and results of a run, and ways to stream, join, group and stop values.\n\nAny setting of any step can use an input of the run, written `${key}`, as in `crawled/${day}.csv`.";
+        return "The core steps: inputs and results of a run, and ways to stream, join, group and stop values.\n\nAny setting of any step can use an input of the run, written `${key}`, as in `crawled/${day}.csv`, or a variable, such as `${now.date}`.";
+    }
+
+    @Override
+    public List<VariableProvider> variables()
+    {
+        return CoreVariable.ALL;
     }
 
     @Override
@@ -116,6 +123,7 @@ public final class CoreModule implements FlowModule<Watcher>
             input("input-text", "A multi-line text, asked for at each run", String.class, FlowInput.Text.class),
             input("input-number", "A number, asked for at each run", BigDecimal.class, FlowInput.Number.class),
             input("input-date", "A date, asked for at each run", LocalDate.class, FlowInput.Date.class),
+            input("input-boolean", "True or false, asked for at each run", Boolean.class, FlowInput.Flag.class),
             input("input-choice", "One of several options, asked for at each run", String.class, FlowInput.Choice.class),
             input("input-list", "A list of texts or JSON values, asked for at each run. Use `flow.each` to stream its items", Collection.class, FlowInput.Many.class),
             input("input-json", "Any value in JSON, such as an object, asked for at each run", Object.class, FlowInput.Json.class),

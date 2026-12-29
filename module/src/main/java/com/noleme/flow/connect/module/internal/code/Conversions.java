@@ -5,6 +5,7 @@ import com.noleme.flow.connect.module.internal.core.FlowInput;
 import com.noleme.flow.connect.module.internal.core.FlowInput.Many;
 import com.noleme.flow.connect.module.internal.step.StepClass;
 import com.noleme.flow.connect.module.item.Items;
+import com.noleme.flow.connect.module.variable.VariableProvider;
 
 import java.lang.reflect.ParameterizedType;
 import java.lang.reflect.Type;
@@ -39,9 +40,16 @@ final class Conversions
             case FlowInput.Line _, FlowInput.Text _, FlowInput.Choice _ -> JavaTypes.STRING;
             case FlowInput.Number _ -> this.types.of(BigDecimal.class);
             case FlowInput.Date _ -> this.types.of(LocalDate.class);
+            case FlowInput.Flag _ -> this.types.of(Boolean.class);
             case FlowInput.Json _ -> JavaTypes.OBJECT;
             case Many many -> this.types.generic(Collection.class, List.of(isOfTexts(many) ? JavaTypes.STRING : JavaTypes.OBJECT));
         };
+    }
+
+    /** The type of the values of a variable. */
+    Written typeOf(VariableProvider variable)
+    {
+        return this.types.of(variable.example().getClass());
     }
 
     /** The same, for what is written in a file. */
@@ -51,6 +59,7 @@ final class Conversions
             case FlowInput.Line _, FlowInput.Text _, FlowInput.Choice _ -> String.class;
             case FlowInput.Number _ -> BigDecimal.class;
             case FlowInput.Date _ -> LocalDate.class;
+            case FlowInput.Flag _ -> Boolean.class;
             case FlowInput.Json _ -> Object.class;
             case Many many -> new ListOf(isOfTexts(many) ? String.class : Object.class);
         };
@@ -96,7 +105,7 @@ final class Conversions
             return this.ofList(input, type);
         if (wanted == String.class || from == LocalDate.class && wanted == Object.class)
             return input.text() + (from == BigDecimal.class ? ".toPlainString()" : ".toString()");
-        if (wanted.isAssignableFrom(from))
+        if (wanted.isAssignableFrom(from) || from == Boolean.class && wanted == boolean.class)
             return input.text();
         if (from != BigDecimal.class)
             throw refused(input, wanted);
@@ -176,6 +185,7 @@ final class Conversions
             case FlowInput.Line _, FlowInput.Text _, FlowInput.Choice _ -> "String::valueOf";
             case FlowInput.Number _ -> "value -> new " + this.types.name(BigDecimal.class) + "(String.valueOf(value))";
             case FlowInput.Date _ -> "value -> " + this.types.name(LocalDate.class) + ".parse(String.valueOf(value))";
+            case FlowInput.Flag _ -> "value -> Boolean.valueOf(String.valueOf(value))";
             case FlowInput.Json _ -> "value -> " + this.types.name(Items.class) + ".plain(" + this.types.name(Items.class) + ".json(value))";
             case Many many -> {
                 var reader = isOfTexts(many) ? "asTexts" : "asList";

@@ -15,6 +15,7 @@ import java.util.Set;
  *
  * @param connections what it takes first: the parameter of each
  * @param inputs what it takes then: the parameter of each, by key
+ * @param variables what it takes last: the parameter of each, by name
  * @param linked those that are nodes, by key. The others are values
  * @param outputs what its results are for who calls it, by name
  * @param parts of its flow, which nothing in it joins
@@ -25,6 +26,7 @@ record Method(
     String name,
     SequencedMap<Shared, String> connections,
     SequencedMap<String, String> inputs,
+    SequencedMap<String, String> variables,
     Set<String> linked,
     SequencedMap<String, Output> outputs,
     List<Part> parts,

@@ -9,6 +9,8 @@ import com.noleme.flow.connect.module.internal.check.FlowCheck;
 import com.noleme.flow.connect.module.internal.core.CoreModule;
 import com.noleme.flow.connect.module.internal.describe.Describer;
 import com.noleme.flow.connect.module.run.Watcher;
+import com.noleme.flow.connect.module.variable.VariableProvider;
+import com.noleme.flow.connect.module.variable.VariableRegistry;
 
 import java.util.List;
 import java.util.Map;
@@ -30,11 +32,20 @@ public final class FlowTypes
     public static final FlowModule<Watcher> FLOW = CoreModule.FLOW;
 
     /**
-     * @throws IllegalArgumentException if two types have the same name, or if one has settings that aren't data
+     * @throws IllegalArgumentException if two types or two variables have the same name, or if a type has settings that aren't data
      */
     public FlowTypes(List<FlowModule<?>> modules)
     {
-        this(Catalogue.of(Stream.concat(Stream.of(FLOW), modules.stream()).toList()));
+        this(modules, List.of());
+    }
+
+    /**
+     * @param variables those that the application adds to the ones of the modules
+     * @throws IllegalArgumentException if two types or two variables have the same name, or if a type has settings that aren't data
+     */
+    public FlowTypes(List<FlowModule<?>> modules, List<VariableProvider> variables)
+    {
+        this(Catalogue.of(Stream.concat(Stream.of(FLOW), modules.stream()).toList(), variables));
     }
 
     private FlowTypes(Catalogue catalogue)
@@ -57,6 +68,12 @@ public final class FlowTypes
     public List<ModuleDescription> describe()
     {
         return Describer.describe(this.catalogue);
+    }
+
+    /** What settings can use without asking the run for it: those of the modules, then those of the application. */
+    public VariableRegistry variables()
+    {
+        return this.catalogue.variables();
     }
 
     /**

@@ -39,7 +39,7 @@ steps:
 |---|---|
 | `type` | the module, then its type of step |
 | `in` | the step it follows, or a list of them ; `split.left` when a step has several outputs |
-| `config` | its settings, where `${day}` is what a run is given for the input `day` |
+| `config` | its settings, where `${day}` is what a run is given for the input `day`, and `${now.date}` is [a variable](#variables) |
 | `connection` | which one it uses, when there are several of its type |
 | `maxParallelism` | for a step that starts a stream |
 | `nonFatal` | `true` for leaving out a value that it fails on |
@@ -68,6 +68,19 @@ The output has `totals`, as the file says.
 `forRun` reads what the run is given, puts it in the settings that name an input, as `${day}`, and checks them again.
 
 A file can also be in JSON, with the same names. `FlowDefinition.ofYaml(text)` reads either from a text, for flows that are kept elsewhere than in files.
+
+### Variables
+
+`${now.date}`, `${now.time}`, `${flow.uid}`, `${flow.name}` and `${flow.title}` [need no input](15-playground-steps.md#variables). Tell the run what they are made from:
+
+```java
+var run = new RunContext(Optional.empty(), Optional.of("orders-of-the-day"), Optional.empty(), ZonedDateTime.now());
+return TYPES.check(FlowDefinition.read(file)).forRun(inputs, run);
+```
+
+With `forRun(inputs)` alone, the date and the time are those of the call, and `flow.*` has no value. A run that uses a variable without a value has a problem that says so.
+
+You can also [add your own](#your-own-variables).
 
 ### Links Between Steps
 
@@ -185,6 +198,7 @@ To make an interface for these files:
 | | |
 |---|---|
 | `TYPES.describe()` | the modules, with their steps and their connections. Each has a description in Markdown, and a JSON schema for its settings |
+| `TYPES.variables().describe()` | the variables, with a description and an example of each |
 | `TYPES.check(flow).inputs()` | what a run is given, with a JSON schema for each |
 | `TYPES.check(flow).results()` | the results of a run, with the step that gives each |
 | `TYPES.check(flow).inside(step)` | what a slice, or a flow that is a step, is made of |
@@ -224,6 +238,7 @@ It supports the steps of every connector, and [your own](#your-own-steps):
 
 * a flow that is a step is a method of its own, such as `ordersOfTheDay(store, day).right()`
 * `${key}` in a setting is the argument that has its value, as in `"reports/" + name + ".csv"` or `pages.intValueExact()`. In SQL, `${key}` stays in the text, and the value is passed separately: `Map.of("day", day)`
+* a variable is an argument too. `main` gives the date and the time at which it runs. For `flow.*`, it has what you pass as a `RunContext` to `toJava`, and for [your own variables](#your-own-variables), their example, which you replace
 * `flow.sample` logs the first values
 
 If some steps only exist in your application, say which ones: `toJava("orders-of-the-day", type -> type.getPackageName().startsWith("com.example.app"))` writes them as comments, along with the steps that depend on them.
@@ -344,3 +359,47 @@ The same class goes in a flow that is written in Java: `Flow.from(new Greeting("
 A wrapper, which steps name in `with`, is also a class: it implements `Wrapper`. A module lists its wrappers in `wrappers()`, with `WrapperType.of("retry", "Calls a step again after a failure", ResilienceRetry.class)`.
 
 A module whose steps need a client says how to make it from a connection, in `connection()`: `new ConnectionType<>("A store of objects", S3Store.class, S3Store::open)` has a record of settings, and the function that opens it with the secrets. A step then takes the client in its constructor, next to its settings. The one of [`s3`](/s3/src/main/java/com/noleme/flow/connect/s3/module/S3Module.java) is a good example.
+
+## Your Own Variables
+
+A variable has a name, a description, an example, and a function that gives its value for a run:
+
+```java
+public record Quarter() implements VariableProvider
+{
+    @Override
+    public String name()
+    {
+        return "acme.quarter";
+    }
+
+    @Override
+    public String description()
+    {
+        return "The quarter of the run";
+    }
+
+    @Override
+    public Object example()
+    {
+        return "2026-Q4";
+    }
+
+    @Override
+    public Optional<?> valueFor(RunContext run)
+    {
+        return Optional.of(run.at().getYear() + "-Q" + run.at().get(IsoFields.QUARTER_OF_YEAR));
+    }
+}
+```
+
+There are two ways to add it:
+
+* in a module, for all the applications that have this module: `variables()` returns `List.of(new Quarter())`, next to `types()`
+* in your application only: `new FlowTypes(FlowModule.all(), List.of(new Quarter()))`
+
+Any setting can then use `${acme.quarter}`.
+
+* A name can only be used once: `new FlowTypes(…)` fails if two variables have the same one. Start yours with a word of your own, such as `acme`.
+* Flows are checked with the example before they run. It's a `String`, a `BigDecimal` or a `LocalDate`, and the values have to be of the same class.
+* `RunContext` has the time of the run, and the id, the name and the title of the flow when they are known. Return `Optional.empty()` if there is no value: the run is then refused.

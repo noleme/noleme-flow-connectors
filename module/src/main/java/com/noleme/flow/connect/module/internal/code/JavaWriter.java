@@ -11,16 +11,21 @@ import com.noleme.flow.connect.module.internal.check.Catalogue;
 import com.noleme.flow.connect.module.internal.check.CheckedFlow;
 import com.noleme.flow.connect.module.internal.check.CheckedFlow.Shared;
 import com.noleme.flow.connect.module.internal.code.Method.Kept;
+import com.noleme.flow.connect.module.internal.core.CoreVariable;
 import com.noleme.flow.connect.module.internal.core.FlowInput;
 import com.noleme.flow.connect.module.internal.settings.Settings;
 import com.noleme.flow.connect.module.internal.step.StepClass;
 import com.noleme.flow.connect.module.secret.EnvironmentSecretResolver;
 import com.noleme.flow.connect.module.secret.SecretResolver;
+import com.noleme.flow.connect.module.variable.RunContext;
+import com.noleme.flow.connect.module.variable.VariableProvider;
 
 import java.lang.reflect.Type;
 import java.lang.reflect.TypeVariable;
 import java.math.BigDecimal;
 import java.time.LocalDate;
+import java.time.ZonedDateTime;
+import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.LinkedHashMap;
@@ -40,12 +45,14 @@ public final class JavaWriter
 {
     private final Catalogue catalogue;
     private final Predicate<Class<?>> isOwn;
+    private final RunContext known;
     private final JavaTypes types;
     /* For what isn't a setting of a step */
     private final JavaValues values;
     private final Names names = new Names(Stream.concat(Names.OF_OBJECTS.stream(), Stream.of(OF, "main")).toList());
     private final Map<Use, Method> methods = new LinkedHashMap<>();
 
+    static final String NOW = "now";
     private static final String OF = "of";
     private static final String YET = ", which can't be written in Java yet";
 
@@ -56,8 +63,9 @@ public final class JavaWriter
      */
     private record Use(FlowDefinition flow, Set<String> linked) {}
 
-    private JavaWriter(Catalogue catalogue, Predicate<Class<?>> isOwn, String className)
+    private JavaWriter(Catalogue catalogue, Predicate<Class<?>> isOwn, RunContext known, String className)
     {
+        this.known = known;
         this.isOwn = isOwn;
         this.catalogue = catalogue;
         this.types = new JavaTypes(className);
@@ -67,8 +75,9 @@ public final class JavaWriter
     /**
      * @param name that of the flow, which the class is named after
      * @param isOwn whether other code can't have a class. The steps that need one are comments
+     * @param known what the variables that tell of the flow are made from
      */
-    public static JavaCode write(CheckedFlow flow, Catalogue catalogue, String name, Predicate<Class<?>> isOwn)
+    public static JavaCode write(CheckedFlow flow, Catalogue catalogue, String name, Predicate<Class<?>> isOwn, RunContext known)
     {
         if (!flow.problems().isEmpty())
             return new JavaCode.Refused(flow.problems());
@@ -78,7 +87,7 @@ public final class JavaWriter
         if (!flow.awaited().isEmpty())
             return new JavaCode.Refused(flow.awaited().stream().map(problem -> new Problem(problem.step(), problem.setting(), problem.message() + ". To write it in Java, give that input a default or an example")).toList());
         var className = Names.ofClass(name);
-        return new JavaWriter(catalogue, isOwn, className).write(flow, className);
+        return new JavaWriter(catalogue, isOwn, known, className).write(flow, className);
     }
 
     private JavaCode write(CheckedFlow flow, String className)
@@ -111,6 +120,17 @@ public final class JavaWriter
     CheckedFlow usable(CheckedFlow flow)
     {
         return LeftOut.of(flow, this.isOwn);
+    }
+
+    VariableProvider variable(String name)
+    {
+        return this.catalogue.variables().all().get(name);
+    }
+
+    /** Whether it is made from the time of the run. */
+    boolean isOfNow(String variable)
+    {
+        return this.variable(variable) instanceof CoreVariable core && core.inJava().isPresent();
     }
 
     JavaTypes types()
@@ -162,7 +182,9 @@ public final class JavaWriter
     {
         var given = new ArrayList<>(of.connections().values());
         flow.inputs().values().forEach(asked -> given.add(this.valueOf(asked.input())));
-        var run = new StringBuilder("var results = of(" + String.join(", ", given) + ");\n");
+        of.variables().keySet().forEach(name -> given.add(this.valueOf(this.variable(name))));
+        var run = new StringBuilder(of.variables().keySet().stream().anyMatch(this::isOfNow) ? "var " + NOW + " = " + this.types.name(ZonedDateTime.class) + ".now();\n" : "");
+        run.append("var results = of(" + String.join(", ", given) + ");\n");
         run.append("var output = ").append(this.types.name(Flow.class)).append(".createParallel(").append(this.types.name(Concurrency.class)).append(".of(4), ")
             .append(of.kept().stream().map(one -> "results." + one.component() + "()").collect(Collectors.joining(", "))).append(").run();");
         of.kept().stream().filter(one -> one.end().isEmpty()).map(Kept::component)
@@ -231,6 +253,16 @@ public final class JavaWriter
         return this.catalogue.modules().get(connection.connection().type());
     }
 
+    /** One that is neither of the time nor of the flow has its example, to replace. */
+    private String valueOf(VariableProvider variable)
+    {
+        /* For its import, if it is in the text */
+        this.types.name(DateTimeFormatter.class);
+        if (variable instanceof CoreVariable core)
+            return core.inJava().orElseGet(() -> this.values.of(core.valueFor(this.known).<Object>map(value -> value).orElse(core.example())));
+        return this.values.ofAny(variable.example(), variable.example().getClass(), "");
+    }
+
     /** By default, or else its example. Without any, it's an empty value to fill in. */
     private String valueOf(FlowInput input)
     {
@@ -240,6 +272,7 @@ public final class JavaWriter
             case FlowInput.Choice(_, var choices, _, _) -> this.values.of(choices.getFirst());
             case FlowInput.Number _ -> this.types.name(BigDecimal.class) + ".ZERO";
             case FlowInput.Date _ -> this.types.name(LocalDate.class) + ".now()";
+            case FlowInput.Flag _ -> "false";
             case FlowInput.Many _ -> this.types.name(List.class) + ".of()";
             case FlowInput.Json _ -> this.types.name(Map.class) + ".of()";
         };

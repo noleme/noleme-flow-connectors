@@ -21,6 +21,7 @@ import com.noleme.flow.connect.module.run.StepPath;
 import com.noleme.flow.connect.module.run.Watcher;
 import com.noleme.flow.connect.module.secret.SecretResolver;
 import com.noleme.flow.connect.module.type.NodeType;
+import com.noleme.flow.connect.module.variable.RunContext;
 import com.noleme.flow.io.input.Input;
 import com.noleme.flow.node.Node;
 
@@ -143,7 +144,18 @@ public final class Checked
      */
     public JavaCode toJava(String name, Predicate<Class<?>> isOwn)
     {
-        return JavaWriter.write(this.flow, this.catalogue, name, isOwn);
+        return this.toJava(name, isOwn, RunContext.now());
+    }
+
+    /**
+     * The same, for a flow that uses variables. Each is an argument of the class. Its {@code main} gives the time that it runs at, what is known here of
+     * the flow, and the example of any other variable, to replace.
+     *
+     * @param flow if it has no name, that is the one above
+     */
+    public JavaCode toJava(String name, Predicate<Class<?>> isOwn, RunContext flow)
+    {
+        return JavaWriter.write(this.flow, this.catalogue, name, isOwn, flow.name().isPresent() ? flow : flow.named(name));
     }
 
     /**
@@ -154,8 +166,18 @@ public final class Checked
      */
     public Checked forRun(Map<String, String> written)
     {
+        return this.forRun(written, RunContext.now());
+    }
+
+    /**
+     * The same, for an application that knows more of the run.
+     *
+     * @param run what its variables are made from, such as {@code ${flow.name}}. One that has no value then is a problem
+     */
+    public Checked forRun(Map<String, String> written, RunContext run)
+    {
         var given = this.flow.read(written);
-        return new Checked(FlowCheck.of(this.flow.definition(), this.catalogue, given), this.catalogue, Optional.of(given));
+        return new Checked(FlowCheck.of(this.flow, this.catalogue, given, run), this.catalogue, Optional.of(given));
     }
 
     /** What to run its nodes with. */
@@ -181,12 +203,12 @@ public final class Checked
      * @param given what the modules need, by hand or from {@link #connect}: only those that the flow uses have to be there. Without
      *              {@link FlowTypes#FLOW}, what fails in a step that says {@code nonFatal} is only logged
      * @throws InvalidFlow with everything that is wrong, by step
-     * @throws IllegalStateException if its settings name an input, and it isn't {@linkplain #forRun for a run}
+     * @throws IllegalStateException if its settings name an input or a variable, and it isn't {@linkplain #forRun for a run}
      */
     public Node[] build(Resource<?>... given)
     {
         if (this.input.isEmpty() && this.flow.problems().isEmpty() && this.flow.awaited().isEmpty() && this.flow.taken().values().stream().anyMatch(taken -> !taken.isEmpty()))
-            throw new IllegalStateException("its settings name the inputs of a run: call forRun first");
+            throw new IllegalStateException("its settings name the inputs or the variables of a run: call forRun first");
         return NodeBuilder.build(this.flow, Resources.of(this.catalogue, given));
     }
 
