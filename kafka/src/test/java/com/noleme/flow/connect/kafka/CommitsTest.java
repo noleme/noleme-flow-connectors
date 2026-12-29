@@ -28,6 +28,8 @@ class CommitsTest
     private final Broker broker = new Broker().topic("orders", 2);
     private Commits commits;
 
+    private static final long REFRESH_EVERY = KafkaProperties.DEFAULT.betweenRefreshes().toMillis();
+
     @BeforeEach
     void start()
     {
@@ -40,7 +42,7 @@ class CommitsTest
         consumer.assign(BOTH);
         /* As a first poll does: it finds where they start */
         consumer.position(BUSY, Duration.ofSeconds(1));
-        this.commits = new Commits(consumer, false);
+        this.commits = new Commits(consumer, false, KafkaProperties.DEFAULT);
     }
 
     @Test
@@ -90,17 +92,17 @@ class CommitsTest
         this.commits.start(BOTH);
         this.commits.commit(0);
         this.commits.commit(1_000);
-        this.commits.commit(Commits.REFRESH_EVERY - 1);
+        this.commits.commit(REFRESH_EVERY - 1);
         assertEquals(1, this.broker.commits().size());
-        this.commits.commit(Commits.REFRESH_EVERY);
+        this.commits.commit(REFRESH_EVERY);
         assertEquals(2, this.broker.commits().size());
-        this.commits.commit(Commits.REFRESH_EVERY + 1_000);
+        this.commits.commit(REFRESH_EVERY + 1_000);
         assertEquals(2, this.broker.commits().size());
 
         /* A commit that has something new counts as well */
         this.commits.give(BUSY, 0).run();
-        this.commits.commit(Commits.REFRESH_EVERY + 2_000);
-        this.commits.commit(2 * Commits.REFRESH_EVERY);
+        this.commits.commit(REFRESH_EVERY + 2_000);
+        this.commits.commit(2 * REFRESH_EVERY);
         assertEquals(3, this.broker.commits().size());
 
         this.commits.commitLast();
@@ -150,7 +152,7 @@ class CommitsTest
         assertThrows(RetriableException.class, () -> this.commits.commitLast());
 
         /* Another instance reads them again */
-        var shared = new Commits(this.broker.consumer(), true);
+        var shared = new Commits(this.broker.consumer(), true, KafkaProperties.DEFAULT);
         shared.give(BUSY, 0).run();
         for (var refusal : List.of(new RetriableCommitFailedException("made up"), new CommitFailedException("made up")))
         {

@@ -27,6 +27,7 @@ final class Commits
 {
     private final Consumer<byte[], byte[]> consumer;
     private final boolean isShared;
+    private final KafkaProperties properties;
 
     /* What the thread that polls shares with those of the flow, under the lock of this object */
     private final Map<TopicPartition, CommitPoint> points = new HashMap<>();
@@ -40,20 +41,16 @@ final class Commits
     private long next;
     private long nextRefresh;
 
-    private static final long COMMIT_EVERY = Duration.ofMillis(100).toMillis();
-    static final long REFRESH_EVERY = Duration.ofHours(1).toMillis();
-    private static final Duration LAST_COMMIT_TIMEOUT = Duration.ofSeconds(10);
-    /* Short, as a broker that is lost would hold each run that ends */
-    private static final Duration LAST_POSITIONS_TIMEOUT = Duration.ofSeconds(1);
     private static final Logger logger = LoggerFactory.getLogger(Commits.class);
 
     /**
      * @param isShared whether other instances may take the partitions over, and read again what can't be committed here
      */
-    Commits(Consumer<byte[], byte[]> consumer, boolean isShared)
+    Commits(Consumer<byte[], byte[]> consumer, boolean isShared, KafkaProperties properties)
     {
         this.consumer = consumer;
         this.isShared = isShared;
+        this.properties = properties;
     }
 
     /**
@@ -77,7 +74,7 @@ final class Commits
      */
     void startLast(Collection<TopicPartition> partitions)
     {
-        this.start(partitions, LAST_POSITIONS_TIMEOUT);
+        this.start(partitions, this.properties.lastPositions());
     }
 
     /**
@@ -135,14 +132,14 @@ final class Commits
         if (offsets.isEmpty() || offsets.equals(this.committed) && now < this.nextRefresh)
             return;
         this.isUnderWay = true;
-        this.next = now + COMMIT_EVERY;
+        this.next = now + this.properties.betweenCommits().toMillis();
         this.consumer.commitAsync(offsets, (_, error) -> {
             this.isUnderWay = false;
             switch (error)
             {
                 case null -> {
                     this.committed = offsets;
-                    this.nextRefresh = now + REFRESH_EVERY;
+                    this.nextRefresh = now + this.properties.betweenRefreshes().toMillis();
                     this.isLate = false;
                 }
                 case RetriableException passing -> {
@@ -166,7 +163,7 @@ final class Commits
         if (offsets.equals(this.committed))
             return;
         try {
-            this.consumer.commitSync(offsets, LAST_COMMIT_TIMEOUT);
+            this.consumer.commitSync(offsets, this.properties.lastCommit());
         }
         catch (CommitFailedException | RetriableException e) {
             if (!this.isShared)

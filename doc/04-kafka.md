@@ -15,10 +15,11 @@ It makes sure that a record is only committed once your flow is done with it, th
 
 | step | from → to | |
 |---|---|---|
-| `FlowKafka.connect(settings, idleAfter)` | `Extractor<KafkaReader>` | a reader, to be opened by your flow |
-| `FlowKafka.share(settings, idleAfter, topics...)` | `Extractor<KafkaReader>` | same, for several instances that [share the work](#several-instances) |
+| `FlowKafka.connect(settings, properties)` | `Extractor<KafkaReader>` | a reader, to be opened by your flow |
+| `FlowKafka.share(settings, properties, topics...)` | `Extractor<KafkaReader>` | same, for several instances that [share the work](#several-instances) |
 | `FlowKafka.read(topic)` | `KafkaReader → Generator<ConsumerRecord>` | endless |
 | `FlowKafka.readAvailable(topic)` | `KafkaReader → Generator<ConsumerRecord>` | stops once there is nothing more to read |
+| `FlowKafka.withClock(read)` | same as `read` | also gives [the time](#time-and-joins) while nothing comes, for windows and joins on a quiet topic |
 | `FlowKafka.time()` | `ConsumerRecord → Instant` | for `timed` |
 | `FlowKafka.key()` | `ConsumerRecord → Object` | for `setMaxParallelism(n, key)`, which keeps records with the same key in order |
 | `FlowKafka.send(producer)` | `Loader<ProducerRecord>` | waits until the brokers have the record |
@@ -38,13 +39,15 @@ static Extractor<KafkaReader> connect()
     return FlowKafka.connect(Map.of(
         "bootstrap.servers", "localhost:9092",
         "group.id", "totals"
-    ), Duration.ofSeconds(15)); // how long the others wait for a partition that has nothing: ZERO without joins nor windows
+    ), KafkaProperties.of(Duration.ofSeconds(15))); // how long the others wait for a partition that has nothing: ZERO without joins nor windows
 }
 ```
 
 The settings are those of the Kafka client. A `group.id` is required, as this is what a run uses to know where the previous one stopped.
 
 > 💡 The duration is `idleAfter`. It is only useful with joins and windows, for which [the order of records](#the-order-of-records) matters. If you use neither, `Duration.ZERO` is what you want.
+
+`KafkaProperties` also has what a reader does otherwise, such as how often it commits, or how long it waits for a broker that is lost. The defaults, `KafkaProperties.DEFAULT`, rarely need to change.
 
 From there, a flow opens the reader and streams a topic:
 
@@ -150,8 +153,9 @@ record Total(Instant minute, String customer, long amount) {}
 
 static Node totalsPerMinute(Extractor<KafkaReader> kafka, Producer<byte[], byte[]> producer)
 {
-    return Flow.open(kafka).stream(FlowKafka.read("orders"))
+    return Flow.open(kafka).stream(FlowKafka.withClock(FlowKafka.read("orders"))) // a minute ends even if no order comes after it
         .timed(FlowKafka.time(), Watermarks.bounded(Duration.ofSeconds(10)).idleAfter(Duration.ofMinutes(1)))
+        .interruptIf(FlowKafka.isTime())
         .pipe(ConsumerRecord::value)
         .pipe(FlowJson.parseBytes(Order.class))
         .accumulate(Window.tumbling(Duration.ofMinutes(1)), (minute, orders) -> CommonsSamples.totals(orders).entrySet().stream()
@@ -163,6 +167,10 @@ static Node totalsPerMinute(Extractor<KafkaReader> kafka, Producer<byte[], byte[
     ;
 }
 ```
+
+A window ends when something later comes. On a quiet topic that can take a while, and a join waits in the same way.
+With `withClock`, the time goes on without records, once the brokers have confirmed that nothing is left to read. It comes as records that only have a time, for `timed`: `interruptIf(FlowKafka.isTime())` leaves them out right after it.
+While a broker is down the time doesn't go on, so what was sent meanwhile isn't late.
 
 > 🚨 If the flow stops and starts again, a minute can come a second time with only some of its orders. The first result is the complete one, so this is the one to keep.
 
@@ -237,7 +245,7 @@ The reader can't tell, so it waits for `idleAfter` before it goes on with the ot
 Set it to the longest pause you want to tolerate, including the time it takes to replace a broker.
 `Watermarks` have an `idleAfter` too, which does the same between two topics: it has to be longer than this one.
 
-> 🚨 If a single record is more than a minute ahead of the ones around it, the reader assumes that its time is wrong, and doesn't use it to order the others. Your flow still has to leave that record out before `timed`, or it will make the ones that follow late.
+> 🚨 If a single record is more than a minute (`farAhead`) ahead of the ones around it, the reader assumes that its time is wrong, and doesn't use it to order the others. Your flow still has to leave that record out before `timed`, or it will make the ones that follow late.
 
 ## Several Instances
 
@@ -252,7 +260,7 @@ static Extractor<KafkaReader> share()
     return FlowKafka.share(Map.of(
         "bootstrap.servers", "localhost:9092",
         "group.id", "totals"
-    ), Duration.ofSeconds(15), "orders", "payments"); // the topics that they share
+    ), KafkaProperties.of(Duration.ofSeconds(15)), "orders", "payments"); // the topics that they share
 }
 ```
 

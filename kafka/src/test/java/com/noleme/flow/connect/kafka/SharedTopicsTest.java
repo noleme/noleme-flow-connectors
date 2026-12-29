@@ -332,7 +332,7 @@ class SharedTopicsTest
     {
         var names = Set.of("orders", "payments");
         var consumer = this.broker.consumer();
-        try (var reader = new KafkaReader(consumer, Duration.ZERO, names)) {
+        try (var reader = new KafkaReader(consumer, KafkaProperties.of(Duration.ZERO), names)) {
             var topics = new SharedTopics(names, consumer, reader);
             var assigned = Stream.of("orders", "payments").flatMap(topic -> Stream.of(new TopicPartition(topic, 0), new TopicPartition(topic, 1))).toList();
             topics.onPartitionsAssigned(assigned);
@@ -387,25 +387,25 @@ class SharedTopicsTest
     void settingsThatCantBeShared()
     {
         Map<String, Object> group = Map.of("bootstrap.servers", "localhost:1", "group.id", "shop");
-        FlowKafka.share(group, Duration.ZERO, "orders");
-        assertThrows(IllegalArgumentException.class, () -> FlowKafka.share(group, Duration.ZERO));
+        FlowKafka.share(group, KafkaProperties.of(Duration.ZERO), "orders");
+        assertThrows(IllegalArgumentException.class, () -> FlowKafka.share(group, KafkaProperties.of(Duration.ZERO)));
         for (var other : Map.of("partition.assignment.strategy", "org.apache.kafka.clients.consumer.CooperativeStickyAssignor", "group.protocol", "consumer").entrySet())
         {
             var settings = new HashMap<>(group);
             settings.put(other.getKey(), other.getValue());
-            var refusal = assertThrows(IllegalArgumentException.class, () -> FlowKafka.share(settings, Duration.ZERO, "orders"));
+            var refusal = assertThrows(IllegalArgumentException.class, () -> FlowKafka.share(settings, KafkaProperties.of(Duration.ZERO), "orders"));
             assertTrue(refusal.getMessage().contains(other.getKey()));
         }
     }
 
     private Extractor<KafkaReader> connect()
     {
-        return () -> new KafkaReader(this.broker.consumer(), Duration.ZERO);
+        return () -> new KafkaReader(this.broker.consumer(), KafkaProperties.of(Duration.ZERO));
     }
 
     private Extractor<KafkaReader> share(String... topics)
     {
-        return () -> new KafkaReader(this.broker.consumer(), Duration.ZERO, Set.of(topics));
+        return () -> new KafkaReader(this.broker.consumer(), KafkaProperties.of(Duration.ZERO), Set.of(topics));
     }
 
     private Node slowly(List<String> handled)

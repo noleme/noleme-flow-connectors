@@ -16,7 +16,6 @@ import org.apache.kafka.common.serialization.ByteArrayDeserializer;
 
 import java.nio.ByteBuffer;
 import java.nio.charset.StandardCharsets;
-import java.time.Duration;
 import java.time.Instant;
 import java.util.Collection;
 import java.util.HashMap;
@@ -44,15 +43,12 @@ public final class FlowKafka
      * @param settings the client's own, among which {@code bootstrap.servers} and {@code group.id}. A group that has read
      *                 nothing yet starts with the oldest records, unless {@code auto.offset.reset} says otherwise. Twice
      *                 {@code max.poll.records} are kept in memory for each partition, or a little more: large ones need a lower one
-     * @param idleAfter how long a partition may have nothing new before the others of its topic go on without it: what it
-     *                  brings later than that comes late, and misses its matches. If topics are joined by time, that has to be
-     *                  longer than it takes to replace a lost broker, and shorter than {@code Watermarks.idleAfter}. It delays
-     *                  the records of a topic whose partitions aren't all busy: {@link Duration#ZERO} if time doesn't matter
+     * @param properties {@link KafkaProperties#of}, with how long to wait for a partition that has nothing new
      */
-    public static Extractor<KafkaReader> connect(Map<String, Object> settings, Duration idleAfter)
+    public static Extractor<KafkaReader> connect(Map<String, Object> settings, KafkaProperties properties)
     {
         var all = settings(settings);
-        return () -> new KafkaReader(consumer(all), idleAfter, Set.of(), enough(all));
+        return () -> new KafkaReader(consumer(all), properties.keeping(enough(all)));
     }
 
     /**
@@ -69,7 +65,7 @@ public final class FlowKafka
      *
      * @param topics those that the instances share. The flow has to read each of them
      */
-    public static Extractor<KafkaReader> share(Map<String, Object> settings, Duration idleAfter, String... topics)
+    public static Extractor<KafkaReader> share(Map<String, Object> settings, KafkaProperties properties, String... topics)
     {
         if (topics.length == 0)
             throw new IllegalArgumentException("topics cannot be empty: which ones do the instances share?");
@@ -79,7 +75,7 @@ public final class FlowKafka
         all.put(ConsumerConfig.PARTITION_ASSIGNMENT_STRATEGY_CONFIG, RangeAssignor.class.getName());
         all.put(ConsumerConfig.GROUP_PROTOCOL_CONFIG, "classic");
         var shared = Set.of(topics);
-        return () -> new KafkaReader(consumer(all), idleAfter, shared, enough(all));
+        return () -> new KafkaReader(consumer(all), properties.keeping(enough(all)), shared);
     }
 
     private static void refuseOther(Map<String, Object> settings, String name, String expected, String why)
@@ -131,6 +127,28 @@ public final class FlowKafka
     public static Transformer<KafkaReader, Generator<ConsumerRecord<byte[], byte[]>>> readAvailable(String topic)
     {
         return reader -> reader.readAvailable(topic);
+    }
+
+    /**
+     * Same records, and the time while nothing comes, for a topic that is quiet: otherwise a window stays open until a newer record
+     * comes, and a join waits for one. It goes on with the clock from the time of the last record, once the brokers have nothing left.
+     * <p>
+     * A time is a record without a key nor a value, which {@link #isTime} tells. The flow has to leave it out right after
+     * {@code timed}.
+     *
+     * @param records {@link #read}. What {@link #readAvailable} gives stays the same, as it stops instead
+     */
+    public static Transformer<KafkaReader, Generator<ConsumerRecord<byte[], byte[]>>> withClock(Transformer<KafkaReader, Generator<ConsumerRecord<byte[], byte[]>>> records)
+    {
+        return reader -> reader.withClock(records.transform(reader));
+    }
+
+    /**
+     * Whether a record is one of the times of {@link #withClock}, for {@code interruptIf}.
+     */
+    public static Transformer<ConsumerRecord<byte[], byte[]>, Boolean> isTime()
+    {
+        return record -> record.partition() < 0;
     }
 
     /**

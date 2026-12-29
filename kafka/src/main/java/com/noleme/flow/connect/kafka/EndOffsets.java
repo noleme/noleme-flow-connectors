@@ -6,7 +6,6 @@ import org.apache.kafka.common.errors.TimeoutException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
-import java.time.Duration;
 import java.util.Collection;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
@@ -23,19 +22,17 @@ import java.util.Set;
 final class EndOffsets
 {
     private final Consumer<byte[], byte[]> consumer;
+    private final KafkaProperties properties;
     /* Those that don't answer, with the time they were lost. The one that was asked last is at the end */
     private final SequencedMap<TopicPartition, Long> lost = new LinkedHashMap<>();
     private long nextTry;
 
-    private static final Duration TIMEOUT = Duration.ofSeconds(1);
-    private static final long TRY_EVERY = Duration.ofSeconds(1).toMillis();
-    /* The time for another broker to take over. Later than that, the topic goes on without the partition */
-    static final long GIVE_UP_AFTER = Duration.ofMinutes(1).toMillis();
     private static final Logger logger = LoggerFactory.getLogger(EndOffsets.class);
 
-    EndOffsets(Consumer<byte[], byte[]> consumer)
+    EndOffsets(Consumer<byte[], byte[]> consumer, KafkaProperties properties)
     {
         this.consumer = consumer;
+        this.properties = properties;
     }
 
     /**
@@ -51,11 +48,19 @@ final class EndOffsets
             others.stream().filter(partition -> !this.ask(List.of(partition), read)).forEach(partition -> this.lose(partition, now));
 
         this.lost.forEach((partition, since) -> {
-            if (now - since >= GIVE_UP_AFTER)
+            if (now - since >= this.properties.giveUpAfter().toMillis())
                 read.add(partition);
         });
         read.retainAll(partitions);
         return read;
+    }
+
+    /**
+     * Whether it doesn't answer, which says nothing of what it has.
+     */
+    boolean isLost(TopicPartition partition)
+    {
+        return this.lost.containsKey(partition);
     }
 
     /**
@@ -78,8 +83,8 @@ final class EndOffsets
     private void lose(TopicPartition partition, long now)
     {
         this.lost.put(partition, now);
-        this.nextTry = now + TRY_EVERY;
-        logger.warn("{} doesn't answer: its topic waits for it, for {} s at most", partition, GIVE_UP_AFTER / 1000);
+        this.nextTry = now + this.properties.betweenTries().toMillis();
+        logger.warn("{} doesn't answer: its topic waits for it, for {} s at most", partition, this.properties.giveUpAfter().toSeconds());
     }
 
     /* Until one still doesn't answer */
@@ -93,7 +98,7 @@ final class EndOffsets
             else
             {
                 this.lost.putLast(partition, this.lost.get(partition));
-                this.nextTry = now + TRY_EVERY;
+                this.nextTry = now + this.properties.betweenTries().toMillis();
             }
         }
     }
@@ -101,10 +106,10 @@ final class EndOffsets
     private boolean ask(Collection<TopicPartition> partitions, Set<TopicPartition> read)
     {
         try {
-            var ends = this.consumer.endOffsets(partitions, TIMEOUT);
+            var ends = this.consumer.endOffsets(partitions, this.properties.answer());
             for (var partition : partitions)
             {
-                if (this.consumer.position(partition, TIMEOUT) >= ends.get(partition))
+                if (this.consumer.position(partition, this.properties.answer()) >= ends.get(partition))
                     read.add(partition);
             }
             return true;
