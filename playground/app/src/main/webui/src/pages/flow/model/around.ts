@@ -1,5 +1,5 @@
 import type { Module, Setting, Step, StepType } from '@/domain/flow'
-import { titleOf, toldOf } from '@/pages/flow/model/settings'
+import { shortOf, titleOf, toldOf } from '@/pages/flow/model/settings'
 
 /** What can go around a step, and deals with its failures: what it is called through, or going on without the values that it fails for. */
 export interface Frame {
@@ -44,5 +44,5 @@ export const offered = (step: Step, type: StepType | undefined, frames: Frame[])
 
 /** What it is set to, in a few words, such as `after 10s`. */
 export const told = ({ set, settings }: FrameSet): string => Object.entries(set)
-  .map(([name, value]) => `${titleOf(name)} ${settings.properties?.[name]?.format === 'duration' ? String(value).replace(/^P(?=.)T?/, '').toLowerCase() : toldOf(value)}`)
+  .map(([name, value]) => `${titleOf(name)} ${settings.properties?.[name]?.format === 'duration' ? shortOf(value) : toldOf(value)}`)
   .join(', ')

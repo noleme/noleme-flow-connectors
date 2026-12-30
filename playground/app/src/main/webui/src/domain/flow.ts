@@ -240,6 +240,9 @@ export interface Choice {
   options: { name: string; schema: Setting }[]
 }
 
+/** Whether a setting is the name of a secret, which is all that its record has. */
+export const isSecret = (setting: Setting): boolean => 'secret' in (setting.properties ?? {})
+
 /** The records that a setting is one of, if it is. */
 export function choiceOf({ oneOf = [] }: Setting): Choice | null {
   const by = Object.entries(oneOf[0]?.properties ?? {}).find(([, setting]) => setting.const !== undefined)?.[0]

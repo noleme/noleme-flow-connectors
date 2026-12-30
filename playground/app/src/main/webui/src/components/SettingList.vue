@@ -1,13 +1,12 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import MarkdownText from '@/components/MarkdownText.vue'
-import { choiceOf, type Setting } from '@/domain/flow'
+import { choiceOf, isSecret, type Setting } from '@/domain/flow'
 
 /** What can be set, to read. */
 const props = defineProps<{ schema: Setting }>()
 
 const choice = computed(() => choiceOf(props.schema))
-const isSecret = (setting: Setting) => 'secret' in (setting.properties ?? {})
 function values(setting: Setting): string {
   if (setting.enum)
     return setting.enum.join(' | ')
