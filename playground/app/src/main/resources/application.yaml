@@ -225,6 +225,8 @@ playground:
 quarkus:
   application:
     name: playground
+  banner:
+    path: banner.txt
   config:
     # A file with more settings, which compose.yaml has. Named from here, it comes after the variables: named by a variable, it would win over them
     locations: ${playground.settings:}
