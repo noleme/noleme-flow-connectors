@@ -28,7 +28,7 @@ _Note: This library is considered as "in beta" and as such significant API chang
 Try it with Docker, with samples on public data:
 
 ```
-docker run --rm -p 127.0.0.1:8190:8190 -e PLAYGROUND_DEMO=true noleme/flow-playground
+docker run --rm -p 127.0.0.1:8190:8190 -e PLAYGROUND_DEMO=true noleme/flow-playground:0.11.0-rc.3
 ```
 
 Then open <http://localhost:8190> and pick the workspace *Open data*. When it's time to share it, there is [a login with roles](doc/playground/team.md), and a setup for [Docker](doc/docker/README.md) and [Kubernetes](doc/kubernetes/README.md).

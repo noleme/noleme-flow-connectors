@@ -10,7 +10,7 @@ You need a cluster with an ingress controller, a namespace, a PostgreSQL databas
 In a Pulumi project:
 
 ```
-npm install @noleme/flow-playground-pulumi @pulumi/kubernetes @pulumi/pulumi
+npm install @noleme/flow-playground-pulumi@0.11.0-rc.3 @pulumi/kubernetes @pulumi/pulumi
 ```
 
 ```typescript
@@ -201,7 +201,7 @@ monitoring: { serviceMonitor: true, labels: { release: "prometheus" } },
 The package and the image are released together, with the same version. Update the package, then run `pulumi up`:
 
 ```
-npm install @noleme/flow-playground-pulumi@latest
+npm install @noleme/flow-playground-pulumi@0.11.0-rc.3
 ```
 
 The new version updates the database when it starts, and an older version may not be able to read it afterwards. Back up the database first.

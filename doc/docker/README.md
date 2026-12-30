@@ -32,7 +32,7 @@ docker compose --profile playground down -v      # stops it all, and deletes the
 ### By Itself
 
 ```
-docker run -d --name flow-playground -p 127.0.0.1:8190:8190 -v flow-playground:/deployments/db noleme/flow-playground
+docker run -d --name flow-playground -p 127.0.0.1:8190:8190 -v flow-playground:/deployments/db noleme/flow-playground:0.11.0-rc.3
 ```
 
 Then open <http://localhost:8190>. The volume keeps the flows and their runs when the container is replaced.
@@ -46,7 +46,7 @@ docker run -d --name flow-playground -p 127.0.0.1:8190:8190 \
   -v "$PWD/config:/deployments/config:ro" \
   -v "$PWD/secrets:/deployments/secrets:ro" \
   -v "$PWD/custom-modules:/deployments/custom-modules:ro" \
-  noleme/flow-playground
+  noleme/flow-playground:0.11.0-rc.3
 ```
 
 `-e PLAYGROUND_DEMO=true` adds [the samples](../14-playground.md#getting-started), but not the services that most of them use. Without these services, start with *Open data*: `velib-now`, `weather-of-the-towns`, `exchange-rates-by-month`, `largest-cities`, `life-expectancy`, `born-and-died`, `storms-of-a-year` and `who-influenced-whom` only need an internet connection.
@@ -70,7 +70,7 @@ Do it before the first start: a user can't change the database that another one 
 
 ### Updating
 
-Get the new image with `docker pull noleme/flow-playground`, or [build it](#building-the-image) again for `compose.yaml`, then replace the container. The new version updates the database when it starts, and an older version may not be able to read it afterwards: make a copy first, while the playground is stopped.
+Get the new image with `docker pull noleme/flow-playground:0.11.0-rc.3`, or [build it](#building-the-image) again for `compose.yaml`, then replace the container. The new version updates the database when it starts, and an older version may not be able to read it afterwards: make a copy first, while the playground is stopped.
 
 ```
 docker stop flow-playground
