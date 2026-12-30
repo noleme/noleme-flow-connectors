@@ -2,6 +2,8 @@
 
 [![Maven Build](https://github.com/noleme/noleme-flow-connectors/actions/workflows/maven-build.yml/badge.svg?branch=master)](https://github.com/noleme/noleme-flow-connectors/actions/workflows/maven-build.yml)
 [![Maven Central Version](https://img.shields.io/maven-central/v/com.noleme/noleme-flow-connect-parent)](https://central.sonatype.com/artifact/com.noleme/noleme-flow-connect-parent)
+[![Docker Image Version](https://img.shields.io/docker/v/noleme/flow-playground?label=docker)](https://hub.docker.com/r/noleme/flow-playground)
+[![NPM Version](https://img.shields.io/npm/v/%40noleme%2Fflow-playground-pulumi)](https://www.npmjs.com/package/@noleme/flow-playground-pulumi)
 ![GitHub](https://img.shields.io/github/license/noleme/noleme-flow-connectors)
 [![FOSSA Status](https://app.fossa.com/api/projects/git%2Bgithub.com%2Fnoleme%2Fnoleme-flow-connectors.svg?type=shield)](https://app.fossa.com/projects/git%2Bgithub.com%2Fnoleme%2Fnoleme-flow-connectors?ref=badge_shield)
 
