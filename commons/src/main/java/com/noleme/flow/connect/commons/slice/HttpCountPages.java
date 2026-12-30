@@ -7,6 +7,7 @@ import com.noleme.flow.Flow;
 import com.noleme.flow.FlowOut;
 import com.noleme.flow.actor.generator.Generator;
 import com.noleme.flow.actor.generator.Next;
+import com.noleme.flow.connect.commons.FlowHttp.HttpStatusException;
 import com.noleme.flow.connect.commons.HttpSession;
 import com.noleme.flow.connect.commons.internal.Filled;
 import com.noleme.flow.connect.module.item.Items;
@@ -20,7 +21,7 @@ import java.util.Map;
 import java.util.Optional;
 
 /**
- * Asks an API that answers in JSON for its pages by their number, until one has no items, and streams them: each is the list of its items.
+ * Asks an API that answers in JSON for its pages by their number, until one has no items or isn't there, and streams them: each is the list of its items.
  */
 public final class HttpCountPages extends Slice<Void, FlowOut<List<JsonNode>>>
 {
@@ -42,7 +43,7 @@ public final class HttpCountPages extends Slice<Void, FlowOut<List<JsonNode>>>
         @JsonPropertyDescription("The path of a page. `{}` is replaced with its number, as in `orders?page={}&size=100`") String path,
         @JsonPropertyDescription(JsonPages.ITEMS) Optional<String> items,
         @JsonPropertyDescription("The number of the first page. Use `0` for an API that counts items instead of pages, as in `orders?offset={}&limit=100`") @JsonProperty(defaultValue = "1") @Limits(min = 0) int first,
-        @JsonPropertyDescription("What to add for each page. For an API that counts items, use the size of a page, such as `100`") @JsonProperty(defaultValue = "1") @Limits(min = 1) int step,
+        @JsonPropertyDescription("For an API that counts items, the size of a page, such as `100`. If the server gives fewer, the next page starts after the ones it gave") @JsonProperty(defaultValue = "1") @Limits(min = 1) int step,
         @InputsOf("path") Map<String, Object> inputs
     )
     {
@@ -70,22 +71,29 @@ public final class HttpCountPages extends Slice<Void, FlowOut<List<JsonNode>>>
         @Override
         public Next<List<JsonNode>> next() throws Exception
         {
-            var items = HttpCountPages.this.read(this.number);
+            var items = this.read();
             if (items.isEmpty())
                 return Next.end();
             /* An API that ignores the number would be asked forever */
             if (items.equals(this.last))
                 throw new IllegalStateException("page " + this.number + " has the same items as the one before: is " + HttpCountPages.this.path + " how this API takes the number of a page?");
-            this.number += HttpCountPages.this.step;
+            /* A server may give fewer items than it's asked for: what it left out comes next */
+            this.number += HttpCountPages.this.step == 1 ? 1 : items.size();
             this.last = items;
             return Next.item(items);
         }
-    }
 
-    private List<JsonNode> read(long number) throws Exception
-    {
-        try (var answer = this.api.open(new Filled(this.path).asPath(number))) {
-            return JsonPages.items(Items.EXACT.readTree(answer), this.items);
+        private List<JsonNode> read() throws Exception
+        {
+            try (var answer = HttpCountPages.this.api.open(new Filled(HttpCountPages.this.path).asPath(this.number))) {
+                return JsonPages.items(Items.EXACT.readTree(answer), HttpCountPages.this.items);
+            }
+            catch (HttpStatusException e) {
+                /* How some APIs say that there are no more pages. For the first one, it's a wrong path */
+                if (e.status() == 404 && !this.last.isEmpty())
+                    return List.of();
+                throw e;
+            }
         }
     }
 }

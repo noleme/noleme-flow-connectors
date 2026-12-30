@@ -517,6 +517,10 @@ steps:
 
 `items` is the field with the items of a page. Leave it out when a page is the list itself.
 
+The last page is the one before an empty page, or before a 404. When an API counts items, a server that gives fewer than `step` loses none: the next page starts after the ones it gave.
+
+⚠️ Check the names in `items` and `next` on a first run. A page without the field `items` has no items, because many APIs leave it out when there are none, and a page without `next` is the last one.
+
 Both steps stream the pages, and each page is the list of its items. The steps after them run once per page:
 
 * to do something with each item, or to save a page at a time in a database, add `flow.each`

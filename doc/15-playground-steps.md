@@ -49,7 +49,7 @@ For a fixed value, use `flow.text`, `flow.number`, `flow.date` or `flow.list` in
 The expressions of tables and the paths of web addresses are safe too:
 
 * In `dflib` steps, write a text between quotes, as in `customer = '${name}'`, and the name of a column between backticks, as in `` `${column}` desc ``. A number needs neither.
-* In `http` steps, a value is encoded, so `orders?note=${note}` works with spaces and `&`. It stays one part of the path, even if it has a `/`. Alone, as in `path: "${path}"`, it's the whole path.
+* In `http` steps, a value is encoded, so `orders?note=${note}` works with spaces and `&`. It stays one part of the path, even if it has a `/`. A value that would lead to another address is refused: an empty one, `.` or `..`. Alone, as in `path: "${path}"`, it's the whole path.
 
 ### Variables
 
