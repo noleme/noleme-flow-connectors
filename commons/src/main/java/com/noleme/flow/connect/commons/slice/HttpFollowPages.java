@@ -78,7 +78,7 @@ public final class HttpFollowPages extends Slice<Void, FlowOut<List<JsonNode>>>
             var content = Items.EXACT.readTree(body);
             var next = this.next.isEmpty() ? linked(answer) : this.toldBy(content);
             if (next.filter(path::equals).isPresent())
-                throw new IllegalStateException("the page " + path + " says that it is the next one too");
+                throw new IllegalStateException("the page at " + this.api.shown(path) + " says that it is the next one too");
             return new Page(JsonPages.items(content, this.items), next);
         }
     }

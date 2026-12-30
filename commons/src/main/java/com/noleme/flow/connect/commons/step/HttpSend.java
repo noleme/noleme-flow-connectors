@@ -22,7 +22,7 @@ import java.util.stream.Collectors;
  */
 public record HttpSend<I>(
     HttpSession api,
-    @JsonPropertyDescription("Where to send it. `{}` is replaced with the value, and `{name}` with one of its fields, as in `orders/{id}`") String path,
+    @JsonPropertyDescription("Where to send it, under the address of the connection. By default, that address itself, as for a webhook. `{}` is replaced with the value, and `{name}` with one of its fields, as in `orders/{id}`") Optional<String> path,
     @JsonPropertyDescription("What the server is asked to do. Most APIs create with `POST`, replace with `PUT`, change with `PATCH` and remove with `DELETE`") @JsonProperty(defaultValue = "POST") Method method,
     @JsonPropertyDescription("What is sent: the value as `JSON`, its fields as those of a `FORM`, or `NOTHING` but the address. Texts and bytes are sent as they are. By default, `JSON`, and `NOTHING` with `DELETE`") Optional<Body> body,
     @JsonPropertyDescription("The type of what is sent, for a text or bytes that aren't JSON, such as `text/csv`. By default, that of `body`") Optional<String> contentType,
@@ -33,14 +33,14 @@ public record HttpSend<I>(
     public enum Method { POST, PUT, PATCH, DELETE }
     public enum Body { JSON, FORM, NOTHING }
 
-    public HttpSend(HttpSession api, String path, Method method, Optional<Body> body, Optional<String> contentType, Optional<List<Header>> headers)
+    public HttpSend(HttpSession api, Optional<String> path, Method method, Optional<Body> body, Optional<String> contentType, Optional<List<Header>> headers)
     {
         this(api, path, method, body, contentType, headers, Map.of());
     }
 
     public HttpSend
     {
-        path = Filled.withInputs(path, inputs);
+        path = path.map(written -> Filled.withInputs(written, inputs));
     }
 
     @Override
@@ -51,7 +51,7 @@ public record HttpSend<I>(
         if (body != Body.NOTHING)
             headers.put("Content-Type", this.contentType.orElse(body == Body.FORM ? "application/x-www-form-urlencoded" : "application/json"));
         this.headers.orElse(List.of()).forEach(header -> headers.put(header.name(), new Filled(header.value()).asText(value)));
-        return this.api.send(this.method.name(), new Filled(this.path).asPath(value), headers, bytes(body, value));
+        return this.api.send(this.method.name(), this.path.map(written -> new Filled(written).asPath(value)).orElse(""), headers, bytes(body, value));
     }
 
     private static byte[] bytes(Body body, Object value)

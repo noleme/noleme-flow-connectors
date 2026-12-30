@@ -6,6 +6,7 @@ import com.noleme.flow.connect.module.secret.SecretResolver;
 import com.noleme.flow.connect.module.settings.Secret;
 
 import java.net.URI;
+import java.net.URISyntaxException;
 import java.net.http.HttpClient;
 import java.net.http.HttpClient.Redirect;
 import java.nio.charset.StandardCharsets;
@@ -21,6 +22,7 @@ import java.util.TreeMap;
  */
 public record HttpApi(
     @JsonPropertyDescription("The base address. Steps then use paths under it and can't reach other addresses. If empty, steps use full addresses") Optional<URI> base,
+    @JsonPropertyDescription("The base address as a secret, instead of `base`. For a webhook: whoever knows its address can post there") Optional<Secret> address,
     @JsonPropertyDescription("Sent with each request as a bearer token") Optional<Secret> token,
     @JsonPropertyDescription("A user and a password, sent with each request (HTTP Basic)") Optional<Login> login,
     @JsonPropertyDescription("A key, sent with each request in a header of its own") Optional<Key> key,
@@ -41,11 +43,13 @@ public record HttpApi(
 
     public HttpApi
     {
-        if (base.isEmpty() && (token.isPresent() || login.isPresent() || key.isPresent()))
+        if (base.isPresent() && address.isPresent())
+            throw new IllegalArgumentException("base and address can't be used together: address is a base that is secret");
+        if (base.isEmpty() && address.isEmpty() && (token.isPresent() || login.isPresent() || key.isPresent()))
             throw new IllegalArgumentException("a token, a login or a key needs a base: it would be sent to any address");
         if (token.isPresent() && login.isPresent())
             throw new IllegalArgumentException("token and login can't be used together: both are sent in the same header");
-        if (base.isPresent() && !List.of("http", "https").contains(String.valueOf(base.get().getScheme())))
+        if (base.isPresent() && !isWeb(base.get()))
             throw new IllegalArgumentException("base starts with http:// or https://");
     }
 
@@ -53,8 +57,28 @@ public record HttpApi(
     public HttpSession open(SecretResolver secrets)
     {
         var headers = this.headers(secrets);
-        var client = HttpClient.newBuilder().connectTimeout(this.connectTimeout).followRedirects(this.base.isPresent() ? Redirect.NEVER : Redirect.NORMAL).build();
-        return new HttpSession(client, this.base, headers, this.timeout);
+        var base = this.base.or(() -> this.address.map(address -> read(address, secrets)));
+        var client = HttpClient.newBuilder().connectTimeout(this.connectTimeout).followRedirects(base.isPresent() ? Redirect.NEVER : Redirect.NORMAL).build();
+        return new HttpSession(client, base, this.address.isPresent(), headers, this.timeout);
+    }
+
+    /* What URI.create throws has the address in it */
+    private static URI read(Secret address, SecretResolver secrets)
+    {
+        try {
+            var read = new URI(secrets.require(address.secret()).strip());
+            if (isWeb(read) && read.getHost() != null)
+                return read;
+        }
+        catch (URISyntaxException _) {
+            /* The same as for one that isn't of the web */
+        }
+        throw new IllegalArgumentException("the secret " + address.secret() + " isn't an address that starts with http:// or https://");
+    }
+
+    private static boolean isWeb(URI address)
+    {
+        return List.of("http", "https").contains(String.valueOf(address.getScheme()));
     }
 
     Map<String, String> headers(SecretResolver secrets)

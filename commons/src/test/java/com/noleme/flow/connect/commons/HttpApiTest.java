@@ -50,17 +50,17 @@ class HttpApiTest
 
         assertEquals(
             Map.of("User-Agent", "shop", "authorization", "Bearer the TOKEN", "X-Shop", "the KEY", "Accept", "text/csv", "X-Version", "2"),
-            new HttpApi(base, token, Optional.empty(), key, Optional.of("text/csv"), Optional.of(List.of(new Header("authorization", "mine"), new Header("X-Version", "2"))), "shop", LONG, LONG).headers(secrets)
+            new HttpApi(base, Optional.empty(), token, Optional.empty(), key, Optional.of("text/csv"), Optional.of(List.of(new Header("authorization", "mine"), new Header("X-Version", "2"))), "shop", LONG, LONG).headers(secrets)
         );
         /* As RFC 7617 writes "me:the PASSWORD" */
         assertEquals(
             Map.of("User-Agent", "shop", "Authorization", "Basic bWU6dGhlIFBBU1NXT1JE"),
-            new HttpApi(base, Optional.empty(), login, Optional.empty(), Optional.empty(), Optional.empty(), "shop", LONG, LONG).headers(secrets)
+            new HttpApi(base, Optional.empty(), Optional.empty(), login, Optional.empty(), Optional.empty(), Optional.empty(), "shop", LONG, LONG).headers(secrets)
         );
 
-        assertThrows(IllegalArgumentException.class, () -> new HttpApi(base, token, login, Optional.empty(), Optional.empty(), Optional.empty(), "shop", LONG, LONG));
+        assertThrows(IllegalArgumentException.class, () -> new HttpApi(base, Optional.empty(), token, login, Optional.empty(), Optional.empty(), Optional.empty(), "shop", LONG, LONG));
         /* It would be sent to any address */
-        assertThrows(IllegalArgumentException.class, () -> new HttpApi(Optional.empty(), Optional.empty(), Optional.empty(), key, Optional.empty(), Optional.empty(), "shop", LONG, LONG));
-        assertThrows(IllegalArgumentException.class, () -> new HttpApi(Optional.empty(), Optional.empty(), login, Optional.empty(), Optional.empty(), Optional.empty(), "shop", LONG, LONG));
+        assertThrows(IllegalArgumentException.class, () -> new HttpApi(Optional.empty(), Optional.empty(), Optional.empty(), Optional.empty(), key, Optional.empty(), Optional.empty(), "shop", LONG, LONG));
+        assertThrows(IllegalArgumentException.class, () -> new HttpApi(Optional.empty(), Optional.empty(), Optional.empty(), login, Optional.empty(), Optional.empty(), Optional.empty(), "shop", LONG, LONG));
     }
 }
