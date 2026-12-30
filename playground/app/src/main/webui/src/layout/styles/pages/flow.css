@@ -240,6 +240,9 @@ button.inner:is(:hover, :focus-visible) { border-color: var(--accent); border-to
 .panel-empty { font-size: 13px; color: var(--text-muted); }
 .problem { font-size: 13px; line-height: 1.7; }
 .problem code { font: 12px var(--mono); }
+.problem summary { width: fit-content; font-size: 12px; color: var(--text-muted); }
+/* It can have a whole item in it */
+.problem pre { max-height: 220px; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; }
 
 .results { display: grid; gap: 16px; }
 .results:has(.result-fold) { gap: 6px; }
