@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest'
 import type { Setting, StepType } from '@/domain/flow'
-import { blank, givenAs, isInput, pathOf, settingsOf, takes, typed } from '@/pages/flow/model/settings'
+import { blank, gistOf, givenAs, isInput, isoOf, pathOf, settingsOf, shortOf, takes, typed } from '@/pages/flow/model/settings'
 
 const TEXT: Setting = { type: 'string' }
 
@@ -45,4 +45,19 @@ it('keeps what can’t be right, for the problems to tell', () => {
 it('reads what can be anything as the YAML would', () => {
   for (const [text, value] of [['3', 3], ['a few', 'a few'], ['true', true], ['[1, "a"]', [1, 'a']], ['', undefined], ['null', 'null']] as const)
     expect(typed({}, text, true)).toEqual(value)
+})
+
+it('says a duration in short, and leaves the rest as it is', () => {
+  const said = { PT30S: '30s', PT1M30S: '1m30s', 'PT0.2S': '0.2s', P1D: '1d', P1DT2H: '1d2h' }
+  expect(Object.keys(said).map(shortOf)).toEqual(Object.values(said))
+  expect(Object.values(said).map(isoOf)).toEqual(Object.keys(said))
+  expect(isoOf(' 1M 30 S ')).toBe('PT1M30S')
+  for (const other of ['', 'P', 'PT', '30', 'Paris', '${pause}', '5 minutes'])
+    expect([shortOf(other), isoOf(other)]).toEqual([other, other])
+  expect(isoOf('PT5M')).toBe('PT5M')
+})
+
+it('sums up a record on a line', () => {
+  expect(gistOf({ user: 'bob', maxCalls: 4, on: false, key: { secret: 'SHOP' }, columns: [{ name: 'a' }, {}], tags: ['x', 'y'], none: [], empty: null })).toBe('user: bob, max calls: 4, on: false, key: SHOP, columns: 2, tags: x, y')
+  expect(gistOf({})).toBe('')
 })

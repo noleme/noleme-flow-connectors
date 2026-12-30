@@ -1,5 +1,6 @@
 import { choiceOf, type Setting, type StepType } from '@/domain/flow'
 import type { Path } from '@/pages/flow/model/edit'
+import { isRecord } from '@/services/tools/isRecord'
 
 /** As the server names a setting in its problems. */
 export const pathOf = (path: Path): string => path.reduce<string>((text, key) => typeof key === 'number' ? `${text}[${key}]` : text ? `${text}.${key}` : key, '')
@@ -43,6 +44,8 @@ export function typed(schema: Setting, text: string, isRequired: boolean): unkno
   /* It can be anything: as YAML would read it */
   if (schema.type === undefined && !schema.enum)
     return text === '' ? undefined : parsed(text)
+  if (schema.format === 'duration' && text !== '')
+    return isoOf(text)
   const isNumber = schema.type === 'integer' || schema.type === 'number'
   if (text === '' && (isNumber || !isRequired))
     return undefined
@@ -102,3 +105,24 @@ export function exampleOf({ type, format, default: usual, examples, enum: names,
 
 /** A setting in a few words, to read. */
 export const toldOf = (value: unknown): string => typeof value === 'object' ? JSON.stringify(value) : String(value)
+
+/** `1m30s` for `PT1M30S`. What isn't a duration stays as it is. */
+export const shortOf = (value: unknown): string => String(value)
+  .replace(/^P(?=\d|T\d)(?:\d+D)?(?:T(?:\d+H)?(?:\d+M)?(?:[\d.]+S)?)?$/, iso => iso.replace(/[PT]/g, '').toLowerCase())
+
+/** `PT1M30S` for `1m30s` or `1m 30s`. What isn't a duration stays as it is. */
+export function isoOf(text: string): string {
+  const [, days = '', time = ''] = /^(\d+d)?((?:\d+h)?(?:\d+m)?(?:\d+(?:\.\d+)?s)?)$/i.exec(text.replace(/\s/g, '')) ?? []
+  return days || time ? `P${days}${time && `T${time}`}`.toUpperCase() : text
+}
+
+/** What a record or a list has, on a line: `user: bob, password: SHOP_PASSWORD`. Empty if there is nothing in it. */
+export function gistOf(value: unknown): string {
+  if (Array.isArray(value))
+    return value.some(isRecord) ? String(value.length) : value.join(', ')
+  if (!isRecord(value))
+    return String(value ?? '')
+  if ('secret' in value)
+    return gistOf(value.secret)
+  return Object.entries(value).map(([name, one]) => [titleOf(name), gistOf(one)]).filter(([, gist]) => gist).map(told => told.join(': ')).join(', ')
+}

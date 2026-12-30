@@ -1,4 +1,4 @@
-import { mount } from '@vue/test-utils'
+import { flushPromises, mount } from '@vue/test-utils'
 import { expect, it } from 'vitest'
 import type { Problem, Setting } from '@/domain/flow'
 import SettingField from '@/pages/flow/components/SettingField.vue'
@@ -79,7 +79,7 @@ it('tells a default from an example', () => {
   const hint = (schema: Setting) => field(schema, undefined).find('input').attributes('placeholder')
   expect(hint({ type: 'number', default: 100, examples: [5] })).toBe('default: 100')
   expect(hint({ type: 'number', examples: [100] })).toBe('e.g. 100')
-  expect(hint({ type: 'string', format: 'duration' })).toBe('e.g. PT1M30S')
+  expect(hint({ type: 'string', format: 'duration' })).toBe('e.g. 1m30s')
   expect(field({ type: 'string', enum: ['a', 'b'], default: 'b' }, undefined).find('option').text()).toBe('default: b')
   expect(field({ type: 'string', format: 'date', default: '2026-12-25' }, undefined).find('.setting-title').text()).toContain('default: 2026-12-25')
 })
@@ -97,9 +97,59 @@ it('tells what a list that is left out is', () => {
   expect([legend({ default: [35, 'a'] }), legend({ examples: [[75]] }), legend({})]).toEqual(['limits default: [35,"a"]', 'limits e.g. [75]', 'limits'])
 })
 
-it('shows what a switch is when it is left out', () => {
-  expect((field({ type: 'boolean', default: true }, undefined).find('input').element as HTMLInputElement).checked).toBe(true)
-  expect((field({ type: 'boolean', default: true }, false).find('input').element as HTMLInputElement).checked).toBe(false)
+it('shows what a switch is when it is left out', async () => {
+  const options = (one: ReturnType<typeof field>) => [one.find('select').element.value, ...one.findAll('option').map(option => option.text())]
+  const usual = field({ type: 'boolean', default: true }, undefined)
+  expect(options(usual)).toEqual(['true', 'true (default)', 'false'])
+  expect(options(field({ type: 'boolean', default: true }, false))[0]).toBe('false')
+  await usual.find('select').setValue('false')
+  await usual.find('select').setValue('true')
+  expect(usual.emitted('set')).toEqual([[['limits'], false], [['limits'], true]])
+  /* Without a default, false isn't the same as nothing */
+  expect(options(field({ type: 'boolean' }, undefined))).toEqual(['', 'Choose', 'true', 'false'])
+})
+
+const SECRET: Setting = { type: 'object', properties: { secret: { type: 'string' } }, required: ['secret'] }
+
+it('folds a record that can be left out, and tells what is in it', async () => {
+  const login: Setting = { type: 'object', description: 'Who connects', properties: { user: { type: 'string' }, password: SECRET }, required: ['user', 'password'] }
+  const optional = (value: unknown, problems: Problem[] = []) => mount(SettingField, { props: { path: ['login'], schema: login, value, isRequired: false, problems, isEditable: true } })
+  const seen = (one: ReturnType<typeof optional>) => [one.get('details').element.open, one.get('summary').text()]
+  expect(seen(optional(undefined))).toEqual([false, 'login Who connects'])
+  expect(optional(undefined).find('button').exists()).toBe(false)
+
+  const set = optional({ user: 'bob', password: { secret: 'SHOP' } })
+  expect(seen(set)).toEqual([false, 'login user: bob, password: SHOP'])
+  await set.get('button[aria-label="Clear login"]').trigger('click')
+  expect(set.emitted('set')).toEqual([[['login'], undefined]])
+
+  expect(seen(optional({ user: 'bob' }, [{ step: 'a', setting: 'login.password', message: 'is missing' }]))[0]).toBe(true)
+  expect(seen(optional({ user: 'bob' }, [{ step: 'a', setting: 'login-too.user', message: 'is missing' }]))[0]).toBe(false)
+  expect(field(login, undefined).find('details').exists()).toBe(false)
+})
+
+it('opens the record that was just added to a list', async () => {
+  const form = mount(SettingField, { props: { path: ['words'], schema: LIMITS.properties!.words!, value: [{ word: 'a' }], isRequired: true, problems: [], isEditable: true, onSet: (_: unknown, value: unknown) => form.setProps({ value }) }, attachTo: document.body })
+  await form.findAll('button').at(-1)!.trigger('click')
+  await flushPromises()
+  expect(form.findAll('details').map(one => one.element.open)).toEqual([false, true])
+  expect(document.activeElement).toBe(form.findAll('input')[2]!.element)
+  form.unmount()
+})
+
+it('has a single field for the name of a secret', async () => {
+  const form = mount(SettingField, { props: { path: ['token'], schema: SECRET, value: { secret: 'SHOP' }, isRequired: false, problems: [{ step: 'a', setting: 'token.secret', message: 'is unknown' }], isEditable: true } })
+  expect([form.find('fieldset').exists(), form.get('input').element.value, form.get('.setting-wrong').text()]).toEqual([false, 'SHOP', 'is unknown'])
+  await form.get('input').setValue('OTHER')
+  await form.get('input').setValue('')
+  expect(form.emitted('set')).toEqual([[['token', 'secret'], 'OTHER'], [['token', 'secret'], undefined]])
+})
+
+it('takes a duration as it is said', async () => {
+  const form = field({ type: 'string', format: 'duration', default: 'PT2M' }, 'PT1M30S')
+  expect([form.get('input').element.value, form.get('input').attributes('placeholder')]).toEqual(['1m30s', 'default: 2m'])
+  await form.get('input').setValue('2h 5m')
+  expect(form.emitted('set')).toEqual([[['limits'], 'PT2H5M']])
 })
 
 it('leaves what is being typed as it is', async () => {
