@@ -14,9 +14,11 @@ import tools.jackson.databind.JsonNode;
 
 import java.io.InputStream;
 import java.net.http.HttpResponse;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.regex.Pattern;
 
 /**
@@ -66,19 +68,27 @@ public final class HttpFollowPages extends Slice<Void, FlowOut<List<JsonNode>>>
     protected FlowOut<List<JsonNode>> define(Void none)
     {
         return Flow
-            .stream(() -> new PageGenerator<>(this.path, this::read, Page::next)).name("each page")
+            .stream(this::follow).name("each page")
             .pipe(Page::items).name("items")
         ;
     }
 
-    private Page read(String path) throws Exception
+    private PageGenerator<String, Page> follow()
     {
+        var known = new HashSet<String>();
+        return new PageGenerator<>(this.path, path -> this.read(path, known), Page::next);
+    }
+
+    /** @param known the pages so far: one that comes back would do so forever */
+    private Page read(String path, Set<String> known) throws Exception
+    {
+        known.add(path);
         var answer = this.api.answer(path);
         try (var body = answer.body()) {
             var content = Items.EXACT.readTree(body);
             var next = this.next.isEmpty() ? linked(answer) : this.toldBy(content);
-            if (next.filter(path::equals).isPresent())
-                throw new IllegalStateException("the page at " + this.api.shown(path) + " says that it is the next one too");
+            if (next.filter(known::contains).isPresent())
+                throw new IllegalStateException("the page at " + this.api.shown(path) + " says that the next one is " + this.api.shown(next.get()) + ", which was read already");
             return new Page(JsonPages.items(content, this.items), next);
         }
     }

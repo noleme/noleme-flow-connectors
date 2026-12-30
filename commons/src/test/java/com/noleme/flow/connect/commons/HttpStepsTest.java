@@ -75,7 +75,7 @@ class HttpStepsTest
         if (path.startsWith("linked"))
             exchange.getResponseHeaders().add("Link", path.endsWith("2") ? "</v1/linked>; rel=\"prev\"" : "</v1/linked>; rel=\"first\", <?page=2>; title=\"a\"; rel=\"next last\"");
         var answer = this.answers.getOrDefault(path, "{}").getBytes(StandardCharsets.UTF_8);
-        exchange.sendResponseHeaders(path.equals("refused") ? 422 : 200, answer.length);
+        exchange.sendResponseHeaders(path.equals("refused") ? 422 : path.startsWith("gone") && !this.answers.containsKey(path) ? 404 : 200, answer.length);
         exchange.getResponseBody().write(answer);
         exchange.close();
     }
@@ -151,6 +151,25 @@ class HttpStepsTest
         assertEquals(List.of("orders?note=a%20b%26n%3D3&n=1&id=x,y%2Cz", "orders/a%2F..%2Fb%3Fc/x", "orders?n=1", "%7Bid%7D/12"), this.paths());
     }
 
+    /* customers/../orders would be the orders of everybody, and orders/ all of them */
+    @Test
+    void aValueCantLeadToAnotherAddress() throws Exception
+    {
+        for (var id : List.of("", ".", ".."))
+        {
+            assertThrows(IllegalArgumentException.class, () -> new HttpGet(this.api, "customers/${id}/orders", Map.of("id", id)), id);
+            assertThrows(IllegalArgumentException.class, () -> new HttpGetEach<>(this.api, "customers/{}/orders").transform(id), id);
+            assertThrows(IllegalArgumentException.class, () -> this.send("orders/{id}", Method.DELETE, Optional.empty(), Optional.empty(), Optional.empty(), Map.of("id", id)), id);
+        }
+        assertThrows(IllegalArgumentException.class, () -> new HttpGet(this.api, "orders/${ids}", Map.of("ids", List.of())));
+        assertEquals(List.of(), this.asked);
+
+        /* In a query, they are values as any other */
+        for (var text : List.of("", ".."))
+            new HttpGetEach<>(this.api, "orders?note=${note}&q={}", Map.of("note", text)).transform(text).close();
+        assertEquals(List.of("orders?note=&q=", "orders?note=..&q=.."), this.paths());
+    }
+
     @Test
     void pagesAreFollowedHoweverTheyTellTheNextOne() throws Exception
     {
@@ -163,6 +182,11 @@ class HttpStepsTest
         assertEquals("[[1, 2], [3]]", this.pages(new HttpFollowPages(this.api, "cursor?size=${size}", Optional.of("data.orders"), Optional.of("paging.next"), Optional.of("cursor?size=${size}&after={}"), Map.of("size", 2))));
         assertEquals("[[1, 2], [3]]", this.pages(new HttpFollowPages(this.api, "linked", Optional.empty(), Optional.empty(), Optional.empty())));
         assertThrows(IllegalArgumentException.class, () -> new HttpFollowPages(this.api, "x", Optional.empty(), Optional.empty(), Optional.of("x?after={}")));
+
+        /* Some name one that was read, which would never end */
+        this.answers.putAll(Map.of("round", "{\"orders\":[1],\"next\":\"round?page=2\"}", "round?page=2", "{\"orders\":[2],\"next\":\"round\"}"));
+        assertThrows(Exception.class, () -> this.pages(new HttpFollowPages(this.api, "round", Optional.of("orders"), Optional.of("next"), Optional.empty())));
+        assertEquals(List.of("round", "round?page=2"), this.paths().subList(6, 8));
     }
 
     @Test
@@ -173,8 +197,25 @@ class HttpStepsTest
         assertEquals("[[1, 2], [3]]", this.pages(new HttpCountPages(this.api, "all?from={}", Optional.of("all"), 0, 2)));
         /* An API that ignores the number has no last page */
         assertThrows(Exception.class, () -> this.pages(new HttpCountPages(this.api, "same?page={}", Optional.empty(), 1, 1)));
-        assertEquals(List.of("orders?page=1", "orders?page=2", "orders?page=3", "all?from=0", "all?from=2", "all?from=4", "same?page=1", "same?page=2"), this.paths());
+        assertEquals(List.of("orders?page=1", "orders?page=2", "orders?page=3", "all?from=0", "all?from=2", "all?from=3", "same?page=1", "same?page=2"), this.paths());
         assertThrows(IllegalArgumentException.class, () -> new HttpCountPages(this.api, "orders", Optional.empty(), 1, 1));
+    }
+
+    @Test
+    void noItemIsLeftOutWhenPagesAreShort() throws Exception
+    {
+        /* Asked for 100 of them, some servers give 2 at most */
+        this.answers.putAll(Map.of("few?from=0", "[1,2]", "few?from=2", "[3,4]", "few?from=4", "[5]", "few?from=5", "[]"));
+        assertEquals("[[1, 2], [3, 4], [5]]", this.pages(new HttpCountPages(this.api, "few?from={}", Optional.empty(), 0, 100)));
+    }
+
+    @Test
+    void aPageThatIsntThereIsAfterTheLastOne() throws Exception
+    {
+        this.answers.putAll(Map.of("gone?page=1", "[1,2]", "gone?page=2", "[3]"));
+        assertEquals("[[1, 2], [3]]", this.pages(new HttpCountPages(this.api, "gone?page={}", Optional.empty(), 1, 1)));
+        /* The first one is a wrong path */
+        assertThrows(Exception.class, () -> this.pages(new HttpCountPages(this.api, "gone/x?page={}", Optional.empty(), 1, 1)));
     }
 
     private void send(String path, Method method, Optional<Body> body, Optional<String> type, Optional<List<Header>> headers, Object value) throws Exception

@@ -343,7 +343,7 @@ Reads from web servers and APIs, page after page when an API has several, and se
 | `http.numbered-pages` | **`path`** | The path of a page. `{}` is replaced with its number, as in `orders?page={}&size=100` |  |
 |  | `items` | The field with the items of a page, as in `results` or `data.orders`. By default, the page is the list itself |  |
 |  | `first` | The number of the first page. Use `0` for an API that counts items instead of pages, as in `orders?offset={}&limit=100` | `1` |
-|  | `step` | What to add for each page. For an API that counts items, use the size of a page, such as `100` | `1` |
+|  | `step` | For an API that counts items, the size of a page, such as `100`. If the server gives fewer, the next page starts after the ones it gave | `1` |
 
 ### Connections of `http`
 
