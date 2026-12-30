@@ -9,6 +9,10 @@ import io.quarkus.test.junit.TestProfile;
 import org.junit.jupiter.api.Test;
 
 import java.net.URI;
+import java.net.http.HttpClient;
+import java.net.http.HttpRequest;
+import java.net.http.HttpRequest.BodyPublishers;
+import java.net.http.HttpResponse.BodyHandlers;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -39,11 +43,23 @@ class DemoTest
             assertEquals("demo", eve.get("GET", "/api/me", "").path("home").asString());
             assertEquals(404, eve.ask("GET", "/api/flows?workspace=default", "").statusCode());
 
-            var flow = eve.get("GET", "/api/flows/named/invoices", "");
+            var flow = eve.get("GET", "/api/flows/named/sales-report", "");
             var one = "/api/flows/" + flow.path("id").asString();
             assertEquals(200, eve.ask("POST", one + "/activations", json(Map.of("yaml", flow.path("yaml").asString(), "inputs", Map.of()))).statusCode());
             assertEquals(403, eve.ask("PUT", one, json(Map.of("version", 1, "yaml", "steps: {}"))).statusCode());
             assertEquals(403, eve.ask("DELETE", one, "").statusCode());
+        }
+    }
+
+    /* They have no session, and don't say that they are the page */
+    @Test
+    void flowsReachTheShopWithoutSigningIn() throws Exception
+    {
+        try (var client = HttpClient.newHttpClient()) {
+            assertEquals(200, client.send(HttpRequest.newBuilder(this.address.resolve("/partner/products")).build(), BodyHandlers.discarding()).statusCode());
+            var said = HttpRequest.newBuilder(this.address.resolve("/demo/chat/orders")).header("Content-Type", "application/json").POST(BodyPublishers.ofString("{\"text\": \"Hello\"}"));
+            assertEquals(200, client.send(said.build(), BodyHandlers.discarding()).statusCode());
+            assertTrue(client.send(HttpRequest.newBuilder(this.address.resolve("/demo/")).build(), BodyHandlers.ofString()).body().contains("<p>Hello</p>"));
         }
     }
 

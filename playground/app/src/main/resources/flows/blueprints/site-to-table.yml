@@ -1,3 +1,6 @@
+# This runs on samples from the demo. To use it for real, provide your own:
+# - the address of a website
+# - folder: a files connection, for the CSV file
 description: Crawls a website, extracts the same fields from each product page and writes them to a CSV file
 
 steps:

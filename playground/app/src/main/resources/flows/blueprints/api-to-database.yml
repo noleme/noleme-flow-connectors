@@ -1,3 +1,6 @@
+# This runs on samples from the demo. To use it for real, provide your own:
+# - partner: an HTTP connection, to your API
+# - shop: a database connection, with a table products
 description: Reads a paginated API and keeps a database table up to date with its items
 
 connections:

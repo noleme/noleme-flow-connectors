@@ -1,0 +1,169 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The demo shop</title>
+<link rel="icon" type="image/svg+xml" href="/favicon.svg">
+<style>
+:root { color-scheme: light; --bg: #faf4ea; --card: #fffdf9; --text: #34291f; --muted: #75644f; --accent: #a8481f; --line: #eadfcd; --soft: #f6e6d3; }
+:root[data-theme="dark"] { color-scheme: dark; --bg: #1c1713; --card: #28211b; --text: #f1e7d9; --muted: #b8a690; --accent: #f2a56f; --line: #40352b; --soft: #3a2b20; }
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--text); font: 16px/1.55 system-ui, sans-serif; }
+main { max-width: 1040px; margin: 0 auto; padding: 32px 20px 56px; }
+h1, h2 { font-family: ui-serif, Georgia, serif; line-height: 1.2; margin: 0; }
+h1 { font-size: 38px; }
+h2 { font-size: 21px; }
+h3 { font-size: 15px; margin: 0 0 6px; }
+p { margin: 8px 0 0; }
+a { color: var(--accent); text-underline-offset: 3px; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 4px; }
+header { display: flex; align-items: center; gap: 28px; }
+header svg { width: 150px; flex: none; }
+header p { max-width: 34em; }
+.steps { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin: 28px 0; padding: 0; list-style: none; counter-reset: step; }
+.steps li { counter-increment: step; padding: 14px 16px; background: var(--soft); border-radius: 14px; }
+.steps li::before { content: counter(step) ". "; font-weight: 700; color: var(--accent); }
+.two { margin-top: 20px; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px; }
+.card { padding: 20px 22px; background: var(--card); border: 1px solid var(--line); border-radius: 18px; }
+section.card { margin-top: 20px; }
+.empty, .about { color: var(--muted); }
+.latest { max-height: 270px; overflow: auto; margin: 14px 0 0; padding: 0 12px 0 0; list-style: none; }
+.latest li { padding: 7px 2px; border-bottom: 1px solid var(--line); overflow-wrap: anywhere; }
+.latest p { margin: 2px 0 0; white-space: pre-wrap; }
+#chat li { margin-bottom: 10px; padding: 10px 14px; border: 0; background: var(--soft); border-radius: 4px 14px 14px 14px; }
+.amount { float: right; font-variant-numeric: tabular-nums; }
+.channel { font-size: 14px; font-weight: 600; }
+time { font-size: 13px; color: var(--muted); white-space: nowrap; }
+.groups { display: grid; grid-template-columns: repeat(auto-fit, minmax(270px, 1fr)); gap: 20px 32px; margin-top: 16px; }
+.groups .about { margin: 2px 0 0; font-size: 14px; }
+.about + .catalog { margin-top: 14px; }
+.catalog + h3 { margin-top: 18px; }
+.catalog { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px; margin: 0; padding: 0; list-style: none; font-size: 15px; }
+.catalog li { display: flex; align-items: center; gap: 10px; padding: 6px 10px; background: var(--soft); border-radius: 10px; }
+.catalog svg { width: 26px; height: 26px; flex: none; fill: none; stroke: var(--accent); stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+.price { display: block; font-size: 14px; }
+.price s { color: var(--muted); }
+.catalog code { display: block; font: 13px ui-monospace, Menlo, monospace; color: var(--muted); }
+@media (max-width: 720px) {
+  header svg { width: 84px; }
+  header { gap: 16px; }
+  h1 { font-size: 29px; }
+  .steps, .two { grid-template-columns: minmax(0, 1fr); }
+  .catalog { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .catalog li { gap: 6px; padding: 6px 8px; font-size: 14px; }
+  .catalog svg { width: 22px; height: 22px; }
+}
+</style>
+<script>
+  // That of the playground, which is light until someone changes it
+  try { document.documentElement.dataset.theme = localStorage.getItem('playground.theme') } catch { /* It isn't allowed to look */ }
+</script>
+</head>
+<body>
+<main>
+  <!-- What the shop sells, each in a square of 24 by 24 -->
+  <svg style="display: none">
+    <symbol id="Hammer" viewBox="0 0 24 24"><path d="M5 4h10l4 3v3H5zM10 10h3v11h-3z"/></symbol>
+    <symbol id="Saw" viewBox="0 0 24 24"><path d="M9 7H5a2 2 0 0 0-2 2v5a2 2 0 0 0 2 2h4zM6 10v3M9 8h12v5M21 13l-2 2-2-2-2 2-2-2-2 2-2-2"/></symbol>
+    <symbol id="Drill" viewBox="0 0 24 24"><path d="M3 6h11v6H3zM14 7.5h3v3h-3zM17 9h5M5 12v8h4l1-8"/></symbol>
+    <symbol id="Lamp" viewBox="0 0 24 24"><path d="M8 4h8l3 8H5zM12 12v8M8 20h8"/></symbol>
+    <symbol id="Rake" viewBox="0 0 24 24"><path d="M12 3v11M5 19v-5h14v5M8.5 14v5M12 14v5M15.5 14v5"/></symbol>
+    <symbol id="Shovel" viewBox="0 0 24 24"><path d="M9 3h6M12 3v9M7 12h10v4c0 3-3 5-5 5.5-2-.5-5-2.5-5-5.5z"/></symbol>
+    <symbol id="Ladder" viewBox="0 0 24 24"><path d="M8 3v18M16 3v18M8 7h8M8 11h8M8 15h8M8 19h8"/></symbol>
+    <symbol id="Bucket" viewBox="0 0 24 24"><path d="M4 9h16l-2 12H6zM5 9a7 6 0 0 1 14 0"/></symbol>
+    <symbol id="Brush" viewBox="0 0 24 24"><path d="M10.5 3h3v7h-3zM7 10h10v4H7zM7 14v6l2.5-1.5L12 21l2.5-2.5L17 20v-6"/></symbol>
+    <symbol id="Wrench" viewBox="0 0 24 24"><path d="M19.5 7.5l-3 3-3-3 3-3a5 5 0 0 0-6.3 6.4L4 17.1a2 2 0 0 0 2.9 2.9l6.2-6.2a5 5 0 0 0 6.4-6.3z"/></symbol>
+  </svg>
+  <header>
+    <svg viewBox="0 0 150 130" aria-hidden="true">
+      <rect x="18" y="46" width="114" height="76" rx="6" fill="#f3dcc0"/>
+      <path d="M12 22h126l8 28H4z" fill="#c8612f"/>
+      <path d="M37 22h25l-3 28H32zM88 22h25l5 28H91z" fill="#fbf1e2"/>
+      <path d="M4 50a14 12 0 0 0 28 0 14 12 0 0 0 28 0 14 12 0 0 0 30 0 14 12 0 0 0 28 0 14 12 0 0 0 28 0z" fill="#a8481f"/>
+      <rect x="28" y="74" width="50" height="32" rx="3" fill="#ffd98a"/>
+      <path d="M40 98V84m-6 0h12M63 98v-7m-5 7h10M59 82h8l3 8H56z" stroke="#7a4a26" stroke-width="3" fill="none" stroke-linecap="round"/>
+      <rect x="92" y="72" width="28" height="50" rx="3" fill="#7a4a26"/>
+      <circle cx="114" cy="98" r="2.5" fill="#ffd98a"/>
+      <path d="M0 122h150" stroke="#b99872" stroke-width="4" stroke-linecap="round"/>
+    </svg>
+    <div>
+      <h1>The demo shop</h1>
+      <p>A small tool shop that doesn't exist. It sells hammers and lamps, and flows do its daily work: they take the orders, follow the prices and write the reports.</p>
+    </div>
+  </header>
+
+  <ol class="steps">
+    <li>Pick one of the flows of the shop, below.</li>
+    <li>Run it in the playground. All of this is made up: there is nothing to break.</li>
+    <li>Come back to see what it did. This page updates by itself.</li>
+  </ol>
+
+  <section class="card">
+    <h2>What the shop does all day</h2>
+    <p class="about">Each of these is a flow of the workspace <a href="/w/demo/flows">Demo</a>.</p>
+    <div class="groups">
+      <div><h3><a href="flow:take-order">Take an order</a></h3>Saves it, and tells the team. A website can call this flow, as an API.<p class="about">See the orders and the chat</p></div>
+      <div><h3><a href="flow:live-orders">Follow the orders live</a></h3>Saves them as they come from the website, one per second, with a file each minute.<p class="about">See the orders and the files</p></div>
+      <div><h3><a href="flow:load-orders">Load the orders of a day</a></h3>Reads the files of three shops, and sets aside the orders that are wrong.<p class="about">See the orders and the files</p></div>
+      <div><h3><a href="flow:refresh-prices">Refresh the prices</a></h3>Reads the API of the partner, page after page.<p class="about">See the catalog</p></div>
+      <div><h3><a href="flow:sales-report">Report the sales</a></h3>Totals what each customer ordered, with a chart and a file.<p class="about">See the files</p></div>
+      <div><h3><a href="flow:night-run">Work at night</a></h3>Refreshes the prices, loads the orders of a day, then reports the sales.<p class="about">See all of it</p></div>
+    </div>
+  </section>
+
+  <div id="now">{now}</div>
+
+  <section class="card">
+    <h2>The partner</h2>
+    <p class="about">Another company that doesn't exist, which sells the same tools. Flows reach it as they would a real one.</p>
+    <div class="groups">
+      <div><h3><a href="/partner/products">An API</a></h3>Its products, ten at a time. It also takes the prices of the shop.</div>
+      <div><h3><a href="/partner/shop/">A website</a></h3>Shelves and products, for flows to crawl. Its prices aren't quite those of the API.</div>
+      <div><h3>An API on a bad day</h3>It refuses the first call for each product: a flow has to try again.</div>
+    </div>
+  </section>
+
+  <section class="card">
+    <h2>Beyond the shop</h2>
+    <div class="groups">
+      <div><h3><a href="/w/demo">Blueprints</a></h3>Common data tasks, to copy and adapt to your own data.</div>
+      <div><h3><a href="/w/open-data/flows">Open data</a></h3>The weather, storms, shared bikes or Wikipedia, with maps and charts. These need an internet connection.</div>
+      <div><h3><a href="/w/agents/flows">Agents</a></h3>Letters, invoices and issues that an AI model reads. These need a model of your choice.</div>
+    </div>
+  </section>
+</main>
+<script>
+  const now = document.getElementById('now')
+  const tellTimes = within => within.querySelectorAll('time').forEach(time => time.textContent = new Date(time.dateTime).toLocaleString([], { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' }))
+  const told = new Map()
+  /* Only what changed, or whoever reads a list would lose their place in it each time */
+  const refresh = async () => {
+    if (document.hidden)
+      return
+    try {
+      const answer = await fetch('/demo/now')
+      if (!answer.ok)
+        return
+      const next = document.createElement('div')
+      next.innerHTML = await answer.text()
+      for (const card of next.querySelectorAll('.card')) {
+        const html = card.innerHTML
+        if (told.get(card.id) === html)
+          continue
+        told.set(card.id, html)
+        const old = document.getElementById(card.id)
+        const from = old.querySelector('.latest')?.scrollTop ?? 0
+        tellTimes(card)
+        old.replaceWith(card)
+        const list = card.querySelector('.latest')
+        if (list)
+          list.scrollTop = from
+      }
+    } catch { /* The server is away: the next time may do */ }
+  }
+  tellTimes(now)
+  setInterval(refresh, 2000)
+</script>
+</body>
+</html>

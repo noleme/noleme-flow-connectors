@@ -17,6 +17,7 @@ import java.util.Optional;
 final class LocalRequests
 {
     private static final List<String> OWN_HEADERS = List.of("X-Requested-With", ApiKeyRequests.HEADER);
+    private static final List<String> CALLED = List.of(CallResource.PATH, "/demo/", "/partner/");
 
     @ServerRequestFilter(preMatching = true)
     Optional<Response> check(ContainerRequestContext request)
@@ -27,10 +28,10 @@ final class LocalRequests
         return Optional.of(Response.status(403).entity(Answer.error("This request doesn't come from the page of the playground", Map.of())).type("application/json").build());
     }
 
-    /** A program that calls a flow, whatever its headers are: only a browser tells which site a request comes from. A site can't send JSON either, unless this one agrees. */
+    /** A program that calls a flow, or a flow that calls the demo, whatever its headers are: only a browser tells which site a request comes from. A site can't send JSON either, unless this one agrees. */
     private static boolean isCall(ContainerRequestContext request)
     {
-        if (!request.getUriInfo().getPath().startsWith(CallResource.PATH))
+        if (CALLED.stream().noneMatch(request.getUriInfo().getPath()::startsWith))
             return false;
         var type = Optional.ofNullable(request.getMediaType());
         return request.getHeaderString("Origin") == null || type.filter(sent -> (sent.getType() + "/" + sent.getSubtype()).equalsIgnoreCase(MediaType.APPLICATION_JSON)).isPresent();

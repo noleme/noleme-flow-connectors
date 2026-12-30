@@ -1,0 +1,52 @@
+description: >-
+  Charts the issues and the pull requests of a GitHub project, by month. It follows the pages of GitHub, which allows 60 of them an hour
+  without a token: choose a project with fewer than 6,000 issues
+
+connections:
+  github:
+    type: http
+    config: { base: "https://api.github.com/", accept: application/vnd.github+json, headers: [{ name: X-GitHub-Api-Version, value: "2022-11-28" }] }
+
+steps:
+  owner:
+    type: flow.input-string
+    config: { key: owner, default: dflib }
+
+  project:
+    type: flow.input-string
+    config: { key: project, default: dflib, description: "The project, without its owner" }
+
+  # GitHub tells the next page in a header, and a page is the list itself: there is nothing else to set
+  page:
+    type: http.pages
+    connection: github
+    config: { path: "repos/${owner}/${project}/issues?state=all&per_page=100" }
+
+  table:
+    type: dflib.table
+    in: page
+
+  all:
+    type: dflib.concat
+    in: table
+
+  # GitHub lists pull requests as issues too: their address tells them apart
+  kinds:
+    type: dflib.select
+    in: all
+    config: { columns: "substr(created_at, 0, 7) as month, if(contains(html_url, '/pull/'), 'pull requests', 'issues') as kind" }
+
+  months:
+    type: dflib.query
+    in: kinds
+    config: { by: [month, kind], values: "month, kind, count() as opened", sort: month }
+
+  chart:
+    type: chart.bar
+    in: months
+    config: { x: month, y: [opened], color: kind, stacked: true, title: "Opened in ${owner}/${project}, by month" }
+
+  drawn:
+    type: flow.collect
+    in: chart
+    config: { name: chart }

@@ -1,4 +1,4 @@
--- The database of a made-up shop. PostgreSQL runs this the first time that it starts.
+-- The database of a made-up shop. The playground has it in an SQLite in memory, and the PostgreSQL of compose.yaml runs this the first time that it starts.
 
 -- Prices and amounts are in cents
 create table products (sku text primary key, name text not null, price integer not null, former_price integer, updated_at timestamptz);

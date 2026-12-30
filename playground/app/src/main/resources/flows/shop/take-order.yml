@@ -1,0 +1,54 @@
+description: >-
+  Takes an order: saves it, tells the team on the chat, and answers with it. Turn on its API for a website to call it
+
+connections:
+  chat:
+    type: http
+    config: { base: "http://localhost:8190/demo/chat/" }
+
+steps:
+  customer:
+    type: flow.input-string
+    config: { key: customer, default: ada }
+
+  sku:
+    type: flow.input-string
+    config: { key: sku, default: SKU-100, description: The product to order }
+
+  quantity:
+    type: flow.input-number
+    config: { key: quantity, default: 1, min: 1, max: 100 }
+
+  # The shop knows its prices: whoever orders doesn't give them. Nothing comes out for a product that it doesn't have
+  found:
+    type: jdbc.lookup
+    connection: shop
+    in: sku
+    config:
+      sql: >-
+        select lower(hex(randomblob(16))) as id, customer, price * quantity as amount, customer || ' ordered ' || quantity || ' x ' || name as text
+        from products, (select cast(${customer} as text) as customer, cast(${quantity} as integer) as quantity) as asked
+        where sku = :value
+
+  order:
+    type: flow.each
+    in: found
+
+  saved:
+    type: jdbc.write-each
+    connection: shop
+    in: order
+    config: { sql: "insert into orders (id, customer, amount, currency, at) values (:id, :customer, :amount, 'EUR', current_timestamp)" }
+
+  # The order is taken, even when the chat doesn't answer
+  told:
+    type: http.send
+    connection: chat
+    in: saved
+    nonFatal: true
+    config: { path: orders }
+
+  answer:
+    type: flow.collect-all
+    in: saved
+    config: { name: order }

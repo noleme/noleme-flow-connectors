@@ -1,4 +1,4 @@
-package com.noleme.flow.playground.sample.partner;
+package com.noleme.flow.playground.sample.demo;
 
 import jakarta.ws.rs.GET;
 import jakarta.ws.rs.NotFoundException;
@@ -10,6 +10,7 @@ import java.util.Collection;
 import java.util.stream.Collectors;
 
 /** The pages of that partner, for the sample flows to crawl: a page links to shelves, and a shelf to products. */
+@OnlyWithDemo
 @Path("partner/shop")
 public class PartnerSite
 {
@@ -17,7 +18,7 @@ public class PartnerSite
     @Produces("text/html;charset=UTF-8")
     public String home()
     {
-        var shelves = Product.ALL.stream().map(PartnerSite::shelfOf).distinct().map(shelf -> "<li><a href=\"shelves/" + shelf + "\">" + shelf + "</a></li>").collect(Collectors.joining());
+        var shelves = Product.ALL.stream().map(Product::kind).distinct().map(shelf -> "<li><a href=\"shelves/" + shelf + "\">" + shelf + "</a></li>").collect(Collectors.joining());
         return page("Partner", "<ul>" + shelves + "</ul><p><a href=\"feed.xml\">All of it, as XML</a>. <a href=\"https://example.com/about\">About us</a></p>");
     }
 
@@ -26,7 +27,7 @@ public class PartnerSite
     @Produces("text/html;charset=UTF-8")
     public String shelf(String shelf)
     {
-        var products = Product.ALL.stream().filter(product -> shelfOf(product).equals(shelf)).toList();
+        var products = Product.ALL.stream().filter(product -> product.kind().equals(shelf)).toList();
         if (products.isEmpty())
             throw new NotFoundException();
         return page(shelf, "<ul>" + products.stream().map(product -> "<li><a href=\"../products/" + product.sku() + "\">" + product.name() + "</a></li>").collect(Collectors.joining()) + "</ul><p><a href=\"..\">Home</a></p>");
@@ -38,7 +39,7 @@ public class PartnerSite
     public String product(String sku)
     {
         var product = Product.ALL.stream().filter(one -> one.sku().equals(sku)).findFirst().orElseThrow(NotFoundException::new);
-        return page(product.name(), "<article class=\"product\"><h1>" + product.name() + "</h1><p class=\"sku\">" + sku + "</p><p class=\"price\">" + price(product) + "</p></article><p><a href=\"../shelves/" + shelfOf(product) + "\">Others</a></p>");
+        return page(product.name(), "<article class=\"product\"><h1>" + product.name() + "</h1><p class=\"sku\">" + sku + "</p><p class=\"price\">" + price(product) + "</p></article><p><a href=\"../shelves/" + product.kind() + "\">Others</a></p>");
     }
 
     @GET
@@ -52,12 +53,6 @@ public class PartnerSite
     private static String each(Collection<Product> products)
     {
         return products.stream().map(product -> "<product sku=\"" + product.sku() + "\"><name>" + product.name() + "</name><price currency=\"EUR\">" + price(product) + "</price></product>").collect(Collectors.joining());
-    }
-
-    /** Hammer, for the Hammer mk 2. */
-    private static String shelfOf(Product product)
-    {
-        return product.name().split(" ")[0];
     }
 
     /** What anyone pays there: from 10% less to 10% more than what the API tells the shop. */

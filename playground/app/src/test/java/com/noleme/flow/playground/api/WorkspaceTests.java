@@ -124,9 +124,9 @@ abstract class WorkspaceTests extends RunningPlayground
     void onlyWhatTheDemoMadeIsForEveryone()
     {
         assertEquals(Set.of("demo", "open-data", "agents"), Set.copyOf(this.workspaceStore.demos()));
-        request().get("/api/workspaces/demo").then().body("payload.isDemo", equalTo(true)).body("payload.flows", equalTo(15));
+        request().get("/api/workspaces/demo").then().body("payload.isDemo", equalTo(true)).body("payload.flows", equalTo(6));
         request().get("/api/workspaces/{id}", this.workspace("")).then().body("payload.isDemo", equalTo(false));
-        assertEquals(Optional.empty(), this.workspaces.provision("demo", "Demo", "", Badge.NONE), "it's there since the start");
+        assertEquals(Optional.empty(), this.workspaces.provision("demo", "Demo", "", Badge.NONE, ""), "it's there since the start");
     }
 
     /* A flow of the default workspace is a step in any, with the connections of its own workspace */

@@ -5,7 +5,7 @@ import com.noleme.flow.playground.api.access.FakeProvider.Someone;
 import com.noleme.flow.playground.engine.access.Preferences;
 import com.noleme.flow.playground.engine.chat.Said;
 import com.noleme.flow.playground.engine.chat.assistant.Assistant;
-import com.noleme.flow.playground.sample.partner.PartnerResource;
+import com.noleme.flow.playground.sample.demo.PartnerResource;
 import io.quarkiverse.mcp.server.test.McpAssured;
 import io.quarkus.arc.Arc;
 import io.quarkus.test.common.http.TestHTTPResource;
@@ -243,7 +243,9 @@ class LoginTest
             assertEquals(302, sent.statusCode());
             assertTrue(sent.headers().firstValue("Location").orElseThrow().startsWith(this.provider + "/authorize?"), sent.toString());
             assertEquals(499, browser.ask("GET", "/api/me", "").statusCode(), "its script can't go there");
-            assertEquals(404, browser.go("/partner/nope").statusCode(), "flows read it");
+            assertEquals(404, browser.go("/partner/shop/").statusCode(), "the demo is off");
+            assertEquals(404, browser.go("/demo/").statusCode(), "the demo is off");
+            assertEquals(404, browser.ask("POST", "/demo/chat/orders", "{\"text\": \"Hello\"}").statusCode(), "the demo is off");
 
             browser.signIn(BOB);
             var me = browser.get("GET", "/api/me", "");
@@ -624,7 +626,7 @@ class LoginTest
         for (var bean : Arc.container().beanManager().getBeans(Object.class, Any.Literal.INSTANCE))
         {
             var type = bean.getBeanClass();
-            /* The samples read their made-up partner without signing in */
+            /* The samples read and write the demo without signing in */
             if (!type.getName().startsWith("com.noleme.flow.playground.") || !type.isAnnotationPresent(Path.class) || type.getPackage().equals(PartnerResource.class.getPackage()))
                 continue;
             for (var method : type.getDeclaredMethods())
@@ -659,7 +661,8 @@ class LoginTest
         public Map<String, String> getConfigOverrides()
         {
             return Map.of(
-                "playground.demo", "false",
+                /* However it is written */
+                "playground.demo", "FALSE",
                 "playground.workspaces.ours.name", "Ours",
                 "playground.workspaces.ours.flows", "src/test/resources/flows/ours.yml"
             );

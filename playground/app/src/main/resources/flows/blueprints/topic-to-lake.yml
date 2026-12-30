@@ -1,3 +1,6 @@
+# This runs on samples from the demo. To use it for real, provide your own:
+# - events: a Kafka connection, with a topic visits
+# - store: an S3 connection, with a bucket lake
 description: >-
   Archives a Kafka topic to object storage, with one compressed file per hour. Each run picks up where the last one stopped, and leaves
   the current hour for the next run

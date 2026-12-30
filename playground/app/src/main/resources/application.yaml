@@ -7,50 +7,45 @@ playground:
   databases:
     sqlite: { sqlite: true, postgresql: false }
     postgresql: { sqlite: false, postgresql: true }
-  # Workspaces full of samples, which everyone may open and run, with the module of the made-up shop that they are about
+  # Workspaces full of samples, which everyone may open and run, with the made-up shop that they are about: its page at /demo/, its database and
+  # its files, which are only in memory, the API and the site of its partner, and the module shop
   demo: false
   # What the first page offers to start from, in this order. A file is one from where the application starts, or one that it comes with
   blueprints:
-    - { title: Files into a database, file: flows/blueprints/files-to-database.yml }
+    - { title: Tell a channel, file: flows/blueprints/tell-a-channel.yml }
     - { title: An API into a database, file: flows/blueprints/api-to-database.yml }
-    - { title: A topic into a data lake, file: flows/blueprints/topic-to-lake.yml }
-    - { title: Database export, file: flows/blueprints/database-export.yml }
+    - { title: A database into an API, file: flows/blueprints/database-to-api.yml }
+    - { title: Files into a database, file: flows/blueprints/files-to-database.yml }
     - { title: One report from many files, file: flows/blueprints/report-from-files.yml }
-    - { title: One store into another, file: flows/blueprints/store-to-store.yml }
-    - { title: Rows into a topic, file: flows/blueprints/rows-to-topic.yml }
-    - { title: Rows enriched by an API, file: flows/blueprints/enrich-from-api.yml }
     - { title: A site into a table, file: flows/blueprints/site-to-table.yml }
+    - { title: Rows enriched by an API, file: flows/blueprints/enrich-from-api.yml }
+    - { title: Database export, file: flows/blueprints/database-export.yml }
+    - { title: A topic into a data lake, file: flows/blueprints/topic-to-lake.yml }
   # Workspaces to start with, by id. A start makes those that are enabled and aren't there, and changes nothing after that. With everyone, whoever
-  # signs in may open one and run its flows. A flow is named after its file, and one that others use comes before them
+  # signs in may open one and run its flows. A flow is named after its file, and one that others use comes before them.
+  # The file of connections has those that only this workspace has
   workspaces:
     demo:
       enabled: ${playground.demo}
       everyone: true
       name: Demo
-      description: What a made-up shop does every day, on the services that come with the playground
+      description: What a made-up shop does every day. Its database and its files are only in memory. Its page, /demo/, shows what the flows do
       badge: bag
+      connections: flows/shop/connections.yml
       flows:
-        - flows/shop/write-report.yml
-        - flows/shop/orders-of-the-day.yml
+        - flows/shop/take-order.yml
+        - flows/shop/live-orders.yml
         - flows/shop/load-orders.yml
         - flows/shop/refresh-prices.yml
-        - flows/shop/archive-web-orders.yml
-        - flows/shop/export-products.yml
         - flows/shop/sales-report.yml
-        - flows/shop/price-watch.yml
-        - flows/shop/send-events.yml
-        - flows/shop/load-if-clean.yml
         - flows/shop/night-run.yml
-        - flows/shop/invoices.yml
-        - flows/shop/careful-shipping.yml
-        - flows/shop/live-orders.yml
-        - flows/shop/live-orders-to-s3.yml
     open-data:
       enabled: ${playground.demo}
       everyone: true
       name: Open data
-      description: Sample flows on public data services that need no API key
+      description: Sample flows on public data services that need no API key. What they save goes to the database and the files of the demo shop, in memory
       badge: globe
+      connections: flows/shop/connections.yml
       flows:
         - flows/open-data/velib-now.yml
         - flows/open-data/earthquakes-to-database.yml
@@ -65,6 +60,7 @@ playground:
         - flows/open-data/life-expectancy.yml
         - flows/open-data/born-and-died.yml
         - flows/open-data/storms-of-a-year.yml
+        - flows/open-data/issues-by-month.yml
         - flows/open-data/morning-report.yml
     agents:
       # Its runs ask a model, which most providers bill. It needs a connection of the type agent, named model
@@ -265,6 +261,7 @@ quarkus:
       - /api/
       - /q/
       - /partner/
+      - /demo
       - /mcp
     dev-server:
       port: 5190

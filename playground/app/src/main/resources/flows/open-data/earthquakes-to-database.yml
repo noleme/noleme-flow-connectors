@@ -67,7 +67,7 @@ steps:
     in: saved
     config:
       sql: >-
-        select replace(trim(substring(place from '[^,]*$')), ' region', '') as region,
+        select replace(trim(replace(place, rtrim(place, replace(place, ',', '')), '')), ' region', '') as region,
         count(*) as earthquakes, max(magnitude) as strongest
         from earthquakes group by region order by earthquakes desc limit 15
 

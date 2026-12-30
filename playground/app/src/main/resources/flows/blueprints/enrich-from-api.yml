@@ -1,3 +1,6 @@
+# This runs on samples from the demo. To use it for real, provide your own:
+# - folder: a files connection, with the file sales/shop1.csv
+# - partner: an HTTP connection, to your API
 description: >-
   Looks up each row of a file in an API and adds the answer to the row. It makes four calls at a time and retries those that fail
 

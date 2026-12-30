@@ -37,8 +37,8 @@ final class Gate implements HttpSecurityPolicy
     /* What needs a role, unless it's about whoever asks */
     private final List<String> held;
 
-    /* The script of the page, which goes to sign in, what flows read as the site of a partner, where agents learn how to sign in, and the way out */
-    private static final List<String> OPEN = List.of("/assets/", "/favicon.svg", "/partner/", "/.well-known/", "/logout");
+    /* The script of the page, which goes to sign in, what flows read and write as the demo, where agents learn how to sign in, and the way out */
+    private static final List<String> OPEN = List.of("/assets/", "/favicon.svg", "/partner/", "/demo/", "/.well-known/", "/logout");
     private static final String ME = "/api/me";
     private static final Logger logger = LoggerFactory.getLogger(Gate.class);
 

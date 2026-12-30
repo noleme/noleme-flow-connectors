@@ -1,0 +1,45 @@
+# This runs on samples from the demo. To use it for real, provide your own:
+# - shop: a database connection, with a table products
+# - partner: an HTTP connection, to your API
+description: >-
+  Sends the products that changed to the API of a partner, four at a time. A call that fails is tried again, and sending a product twice
+  changes nothing
+
+connections:
+  partner:
+    type: http
+    config: { base: "http://localhost:8190/partner/" }
+
+steps:
+  since:
+    type: flow.input-date
+    config: { key: since, default: 2026-12-25, description: Sends what changed from that day on }
+
+  changed:
+    type: jdbc.lookup
+    connection: shop
+    in: since
+    config: { sql: "select sku, name, price from products where updated_at is null or updated_at >= :value order by sku" }
+
+  product:
+    type: flow.each
+    in: changed
+    maxParallelism: 4
+
+  # With PUT, a second attempt replaces the first one. With POST, it could create the product twice
+  sent:
+    type: http.send
+    connection: partner
+    in: product
+    config: { path: "listings/{sku}", method: PUT }
+    with:
+      resilience.retry: { attempts: 3, pause: PT0.5S }
+
+  answer:
+    type: commons.parse-json
+    in: sent
+
+  result:
+    type: flow.collect-all
+    in: answer
+    config: { name: listed }
