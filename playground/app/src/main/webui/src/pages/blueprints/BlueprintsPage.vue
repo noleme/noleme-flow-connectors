@@ -31,7 +31,7 @@ const cards = computed(() => (blueprints.value ?? []).map(blueprint => {
 
 /** The workspace of the samples, which isn't always there. */
 const DEMO = 'demo'
-const hasDemo = computed(() => workspaces.value.some(one => one.id === DEMO))
+const hasDemo = computed(() => workspaces.value.some(one => one.id === DEMO && one.isDemo))
 
 const { refused, isBusy, attempt } = useAttempt()
 /** Nothing to fill in: it can run at once, and saving it asks for its name. */

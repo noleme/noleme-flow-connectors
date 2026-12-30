@@ -17,7 +17,11 @@ it('opens a flow from a blueprint with one click', async () => {
   const page = mount(BlueprintsPage, { props: { workspace: 'team' }, global: { plugins: [router] } })
   await flushPromises()
   expect(page.text()).not.toContain('Demo')
-  workspaces.value = [{ id: 'demo', name: 'Demo' } as Workspace]
+  /* It stays once the demo is switched off, and its flows don't work any more */
+  workspaces.value = [{ id: 'demo', name: 'Demo', isDemo: false } as Workspace]
+  await flushPromises()
+  expect(page.text()).not.toContain('Demo')
+  workspaces.value = [{ id: 'demo', name: 'Demo', isDemo: true } as Workspace]
   await flushPromises()
   expect(page.get('.page-desc a').attributes('href')).toBe('/w/demo/flows')
   await page.get('.blueprint button').trigger('click')
