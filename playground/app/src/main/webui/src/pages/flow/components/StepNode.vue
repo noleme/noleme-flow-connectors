@@ -43,7 +43,7 @@ function open(event: MouseEvent, id: string) {
   <div class="step" :style="{ width: `${widthOf(step)}px`, margin: `${depth * FRAME.top}px ${depth * FRAME.side}px ${depth * FRAME.side}px` }" :class="[`of-${familyOf(step.type?.kind)}`, { wrong: step.problems.length, selected }]" :title="step.problems.join('\n') || step.type?.description">
     <button v-if="step.type?.kind === 'slice'" type="button" class="step-open nodrag" :aria-expanded="step.inside !== undefined" :aria-label="`What is in ${step.name}`" :title="step.inside ? 'Collapse' : 'Show what is inside'" @click.stop="data.toggle()"><AppIcon :name="step.inside ? 'less' : 'more'" /></button>
     <button v-if="step.inside && data.define" type="button" class="step-define nodrag" :title="`Go to the flow ${step.typeName}, to edit it`" @click.stop="data.define"><AppIcon name="goTo" />Open flow</button>
-    <PaceButtons v-if="data.pace" class="nodrag" :step="step.name" :pace="data.pace" @pace="data.setPace" />
+    <PaceButtons v-if="data.pace" class="nodrag" :step="step.name" :pace="data.pace" @pace="data.setPace" @dblclick.stop />
     <div class="step-title">
       <span class="step-kind" :title="`It ${kindOf(step.type?.kind).does}`"><KindIcon :kind="step.type?.kind" /></span>
       <b>{{ step.name }}</b>

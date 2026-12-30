@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { Background, Controls, Panel, VueFlow, type ConnectEndEvent, type Connection, type Edge, type Node, type VueFlowInstance } from '@xyflow/vue'
+import { Background, Controls, Panel, VueFlow, type ConnectEndEvent, type Connection, type Edge, type Node, type NodeMouseEvent, type VueFlowInstance } from '@xyflow/vue'
 import { computed, markRaw, nextTick, ref, watch } from 'vue'
 import AppIcon from '@/components/AppIcon.vue'
 import KindIcon from '@/components/KindIcon.vue'
@@ -28,6 +28,8 @@ const emit = defineEmits<{
   define: [name: string]
   /** One inside the first, or none for the first itself. */
   pick: [step: string, inner: string | undefined]
+  /** What was just picked, in its panel. */
+  open: []
   openFrame: [step: string, frame: string]
   unframe: [step: string, frame: string]
   pace: [step: string, pace: Pace]
@@ -155,6 +157,15 @@ function open(event: MouseEvent | TouchEvent, after: string | null = null) {
   emit('add', { x, y, after, at: after ? null : canvas!.screenToFlowPosition({ x, y }), link: null })
 }
 
+const innerOf = (event: MouseEvent | TouchEvent) => (event.target as HTMLElement).closest<HTMLElement>('[data-inner]')?.dataset.inner
+
+function openStep({ node, event }: NodeMouseEvent) {
+  emit('open')
+  /* To close the slice would take away the step inside that was picked */
+  if ((node.data.step as StepView).type?.kind === 'slice' && !innerOf(event))
+    emit('toggle', node.id)
+}
+
 const openBelow = (event: MouseEvent) => emit('add', { ...below(event), after: props.selected.length === 1 ? props.selected[0]! : null, at: null, link: null })
 
 function press(event: KeyboardEvent) {
@@ -217,13 +228,13 @@ defineExpose({ press, placeAt, center, recenter })
     @node-drag-stop="keep"
     @selection-drag-stop="keep"
     @selection-change="emit('select', $event.nodes.map((node: Node) => node.id))"
-    @node-click="emit('pick', $event.node.id, ($event.event.target as HTMLElement).closest<HTMLElement>('[data-inner]')?.dataset.inner)"
+    @node-click="emit('pick', $event.node.id, innerOf($event.event))"
     @connect="connect"
     @connect-end="letGo"
     @pane-context-menu="open($event)"
     @selection-context-menu="open($event.event)"
     @edge-context-menu="open($event.event)"
-    @node-double-click="($event.node.data.step as StepView).type?.kind === 'slice' && emit('toggle', $event.node.id)"
+    @node-double-click="openStep"
     @node-context-menu="open($event.event, $event.node.id)"
   >
     <Panel position="top-left" class="canvas-legend">

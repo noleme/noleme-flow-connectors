@@ -29,7 +29,7 @@ Editing the graph keeps the comments of the file.
 
 The color and the pictogram of a step show what it does with its values, such as starting a stream or joining two of them.
 
-To leave more room for the graph, collapse the panels on the right and at the bottom with their arrows. A green dot on a tab means that there is something new in it.
+To leave more room for the graph, collapse the panels on the right and at the bottom with their arrows. Double-click a step to open it in the right panel again. A green dot on a tab means that there is something new in it.
 
 *Save* creates a new version. The *Versions* tab compares any two of them, and restores an older one.
 
