@@ -10,6 +10,7 @@ import com.noleme.flow.connect.commons.step.HttpGetEach;
 import com.noleme.flow.connect.commons.step.HttpSend;
 import com.noleme.flow.connect.commons.step.HttpSend.Body;
 import com.noleme.flow.connect.commons.step.HttpSend.Method;
+import com.noleme.flow.connect.module.settings.Secret;
 import com.noleme.flow.slice.Slice;
 import com.noleme.flow.FlowOut;
 import com.sun.net.httpserver.HttpExchange;
@@ -37,6 +38,7 @@ import java.util.Map;
 import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -113,6 +115,28 @@ class HttpStepsTest
         assertEquals(1, this.asked.size());
     }
 
+    /* As with a webhook: whoever reads the error of a run must not learn where to post */
+    @Test
+    void anAddressCanBeSecret() throws Exception
+    {
+        var address = "http://localhost:" + this.server.getAddress().getPort() + "/v1/refused";
+        for (var known : List.of(address, address.replace("refused", "hooks/T0/s3cret")))
+        {
+            var webhook = new HttpApi(Optional.empty(), Optional.of(new Secret("WEBHOOK")), Optional.empty(), Optional.empty(), Optional.empty(), Optional.empty(), Optional.empty(), "shop", Duration.ofSeconds(20), Duration.ofSeconds(20));
+            try (var session = webhook.open(_ -> Optional.of(known + "\n"))) {
+                var send = new HttpSend<>(session, Optional.empty(), Method.POST, Optional.empty(), Optional.empty(), Optional.empty());
+                if (known.endsWith("s3cret"))
+                    send.transform("{}").close();
+                else
+                    assertTrue(assertThrows(HttpStatusException.class, () -> send.transform("{}")).getMessage().matches("POST http://localhost:\\d+/ returned 422: \\{}"));
+                for (var next : List.of(known + "/../../x", known + "/not one"))
+                    assertFalse(assertThrows(IOException.class, () -> session.open(next)).getMessage().contains("v1"));
+            }
+            assertFalse(assertThrows(IllegalArgumentException.class, () -> webhook.open(_ -> Optional.of("not one: s3cret"))).getMessage().contains("s3cret"));
+        }
+        assertEquals("POST hooks/T0/s3cret application/json null null {}", this.asked.getLast());
+    }
+
     /* Whoever calls a flow that is an API gives its inputs */
     @Test
     void anInputStaysOnePartOfAPath() throws Exception
@@ -155,7 +179,7 @@ class HttpStepsTest
 
     private void send(String path, Method method, Optional<Body> body, Optional<String> type, Optional<List<Header>> headers, Object value) throws Exception
     {
-        try (InputStream answer = new HttpSend<>(this.api, path, method, body, type, headers).transform(value)) {
+        try (InputStream answer = new HttpSend<>(this.api, Optional.of(path), method, body, type, headers).transform(value)) {
             answer.readAllBytes();
         }
     }

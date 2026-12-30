@@ -67,16 +67,20 @@ public final class FlowHttp
     /** Same as {@link #send(HttpClient)}, with properties of your own. */
     public static Transformer<HttpRequest, InputStream> send(HttpClient client, HttpProperties properties)
     {
-        return request -> answer(client, request, properties).body();
+        return request -> answer(client, request, properties, false).body();
     }
 
-    /** With its headers. Its body has to be closed. */
-    static HttpResponse<InputStream> answer(HttpClient client, HttpRequest request, HttpProperties properties) throws IOException, InterruptedException
+    /**
+     * With its headers. Its body has to be closed.
+     *
+     * @param isSecret whether a failure keeps the address for itself, apart from its server
+     */
+    static HttpResponse<InputStream> answer(HttpClient client, HttpRequest request, HttpProperties properties, boolean isSecret) throws IOException, InterruptedException
     {
         var response = client.send(request, HttpResponse.BodyHandlers.ofInputStream());
         if (response.statusCode() / 100 == 2)
             return response;
-        throw new HttpStatusException(request.method(), request.uri(), response.statusCode(), excerpt(response.body(), properties.longestReason()));
+        throw new HttpStatusException(request.method(), isSecret ? request.uri().resolve("/") : request.uri(), response.statusCode(), excerpt(response.body(), properties.longestReason()));
     }
 
     /**

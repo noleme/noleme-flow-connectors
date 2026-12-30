@@ -471,10 +471,11 @@ steps:
   result: { type: flow.collect, in: file, config: { name: file } }
 ```
 
-An [`http` connection](16-all-steps.md#connections-of-http) works in one of two ways:
+An [`http` connection](16-all-steps.md#connections-of-http) works in one of three ways:
 
 * with a `base`, steps have paths under that address, and can't reach any other. It can sign in with a `token`, a `login`, or a `key` in a header of its own. Redirections aren't followed, as they could lead anywhere
-* without a `base`, steps have whole addresses, and nothing is sent to sign in
+* with an `address`, a `base` that is a secret, as for a webhook: `address: { secret: CHAT_WEBHOOK }`. `http.send` then needs no `path`, and errors only tell the server
+* without any, steps have whole addresses, and nothing is sent to sign in
 
 Its `timeout` is for a whole response, 2 minutes by default: raise it for large downloads. Its `headers` are sent with each request, such as the version of the API that you want.
 
