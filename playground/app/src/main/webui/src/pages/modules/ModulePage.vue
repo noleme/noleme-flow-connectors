@@ -9,9 +9,11 @@ import TypeCards from '@/components/TypeCards.vue'
 import { errorText } from '@/services/api/client'
 import { listModules } from '@/services/api/flows'
 import { useAsync } from '@/services/tools/useAsync'
+import { useTitle } from '@/services/tools/useTitle'
 import { inWorkspace } from '@/services/tools/workspace'
 
 const props = defineProps<{ workspace: string; name: string }>()
+useTitle(() => props.name)
 const { data: modules, error, run: load } = useAsync(() => listModules(props.workspace))
 const module = computed(() => modules.value?.find(one => one.name === props.name))
 onMounted(load)

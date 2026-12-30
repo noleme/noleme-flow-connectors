@@ -14,9 +14,11 @@ import { mayChange, WHY_NOT_CHANGE } from '@/services/tools/me'
 import { openNew } from '@/services/tools/openNew'
 import { useAsync } from '@/services/tools/useAsync'
 import { useAttempt } from '@/services/tools/useAttempt'
+import { useTitle } from '@/services/tools/useTitle'
 import { inWorkspace, nameOf, workspaces } from '@/services/tools/workspace'
 
 const props = defineProps<{ workspace: string }>()
+useTitle(() => 'Blueprints')
 const router = useRouter()
 const { data: blueprints, error, run: load } = useAsync(listBlueprints)
 const { data: modules, error: modulesError, run: loadModules } = useAsync(() => listModules(props.workspace))

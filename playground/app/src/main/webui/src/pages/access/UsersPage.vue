@@ -8,7 +8,10 @@ import { giveRole, listUsers } from '@/services/api/people'
 import { dateText } from '@/services/format/time'
 import { useAsync } from '@/services/tools/useAsync'
 import { useAttempt } from '@/services/tools/useAttempt'
+import { useTitle } from '@/services/tools/useTitle'
 import { nameOf, settingsPageOf } from '@/services/tools/workspace'
+
+useTitle(() => 'Users')
 
 /** Who signed in, and the role that each has in the playground itself. */
 const { data: users, error, run: load } = useAsync(listUsers)

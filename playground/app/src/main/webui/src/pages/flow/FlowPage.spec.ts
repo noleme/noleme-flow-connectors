@@ -270,8 +270,10 @@ it('changes a step inside a flow for one use of it', async () => {
 it('gives another title to the flow, and tells what others use it by', async () => {
   const { page } = await open()
   const title = page.find<HTMLInputElement>('h1 input')
+  expect(document.title).toBe(`Flow playground · ${title.element.value}`)
   await title.setValue(' Orders ')
   await flushPromises()
+  expect(document.title).toBe('Flow playground · Orders')
   expect(sent.at(-1)).toEqual({ method: 'PUT', url: '/api/flows/f/title', body: { title: 'Orders' } })
   expect(title.element.value).toBe('Orders')
   expect(page.find('.flow-version').text()).toBe('flows.flow')

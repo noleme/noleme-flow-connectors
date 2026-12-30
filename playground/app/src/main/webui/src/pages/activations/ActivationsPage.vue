@@ -10,8 +10,10 @@ import { useFilters, useSort } from '@/services/tools/filters'
 import { me } from '@/services/tools/me'
 import { PAGE_SIZES } from '@/services/tools/pages'
 import { useAsync } from '@/services/tools/useAsync'
+import { useTitle } from '@/services/tools/useTitle'
 
 const props = defineProps<{ workspace: string }>()
+useTitle(() => 'Runs')
 const isLimits = ref(false)
 const { filters, isAny, set, clear } = useFilters(['flow', 'state', 'within', 'lasted'])
 const sort = useSort({ sort: 'STARTED', order: 'DESC' })

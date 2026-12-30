@@ -6,8 +6,10 @@ import WorkspaceBadge from '@/components/WorkspaceBadge.vue'
 import NewWorkspace from '@/pages/workspaces/NewWorkspace.vue'
 import { errorText } from '@/services/api/client'
 import { me } from '@/services/tools/me'
+import { useTitle } from '@/services/tools/useTitle'
 import { inWorkspace, loadWorkspaces, settingsPageOf, workspaces } from '@/services/tools/workspace'
 
+useTitle(() => 'Workspaces')
 const isNew = ref(false)
 const refused = ref('')
 
