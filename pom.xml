@@ -77,7 +77,7 @@
         <noleme-flow.version>0.20</noleme-flow.version>
         <agroal.version>3.2.1</agroal.version>
         <anthropic.version>3.27.0</anthropic.version>
-        <mcp.version>1.1.1</mcp.version>
+        <mcp.version>2.2.1</mcp.version>
         <aws.version>2.61.6</aws.version>
         <jackson.version>2.23.1</jackson.version>
         <jackson3.version>3.1.9</jackson3.version>
