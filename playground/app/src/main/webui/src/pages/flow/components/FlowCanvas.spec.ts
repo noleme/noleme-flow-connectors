@@ -5,6 +5,7 @@ import type { StepType } from '@/domain/flow'
 import FlowCanvas from '@/pages/flow/components/FlowCanvas.vue'
 import { framesOf } from '@/pages/flow/model/around'
 import { graphOf } from '@/pages/flow/model/graph'
+import { insideOf } from '@/pages/flow/model/inside'
 
 /* What only a browser that draws has */
 vi.stubGlobal('ResizeObserver', class { observe() {} unobserve() {} disconnect() {} })
@@ -65,6 +66,26 @@ it('puts something around the step that is selected, and takes it off', async ()
   expect(canvas.emitted('unframe')).toEqual([['b', 'x.retry']])
   await canvas.setProps({ isEditable: false })
   expect(canvas.findAll('.frame-add')).toHaveLength(0)
+  canvas.unmount()
+})
+
+it('opens the panel of a step that is clicked twice, and shows what is inside a slice', async () => {
+  const types = new Map([['x.go', TYPE], ['x.all', { ...TYPE, type: 'x.all', kind: 'slice' }]])
+  const inside = insideOf({ inputs: { value: 'in0' }, nodes: [{ id: 'n0', kind: 'pipe', label: 'go', at: 'x.go', slices: [], from: ['in0'], settings: [], step: { type: 'x.go' } }], outputs: { value: 'n0' } })
+  const canvas = canvasOf([])
+  await canvas.setProps({ graph: graphOf({ steps: { a: { type: 'x.go' }, b: { type: 'x.all', in: 'a' } } }, types, [], {}, { b: inside }), paces: { a: 'GO_ON' } })
+  await flushPromises()
+  const counts = () => [canvas.emitted('open')?.length ?? 0, canvas.emitted('toggle')?.length ?? 0]
+  await canvas.get('[data-id="a"] .step-title').trigger('dblclick')
+  expect(counts()).toEqual([1, 0])
+  await canvas.get('[data-id="b"] .step-title').trigger('dblclick')
+  expect(counts()).toEqual([2, 1])
+  /* The slice stays open for a step inside it */
+  await canvas.get('[data-inner="go"]').trigger('dblclick')
+  expect(counts()).toEqual([3, 1])
+  /* Someone who pauses and goes on at once doesn't ask for the panel */
+  await canvas.get('.pace button').trigger('dblclick')
+  expect(counts()).toEqual([3, 1])
   canvas.unmount()
 })
 

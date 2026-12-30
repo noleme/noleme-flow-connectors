@@ -576,7 +576,7 @@ onBeforeUnmount(() => {
         <FlowCanvas
           ref="canvas" :graph="graph" :given="run.given.value" :paces="run.paces.value" :is-running="run.activation.value?.state === 'RUNNING'" :selected="selected" :inner="isInside ? picked.split('/')[1] : undefined" :is-editable="isReadable && flow !== null" :is-moved="Object.keys(layout).length > 0" :history="history" :adding="adding"
           @select="choose" @move="move" @arrange="arrange({})" @link="connect" @remove="remove" @add="adding = $event" @undo="editor?.undo()" @redo="editor?.redo()" @toggle="toggle" @define="goToFlow"
-          @pick="touch" @open-frame="showFrame" @unframe="(step, id) => setFrame(step, id, false)" @pace="pace"
+          @pick="touch" @open="isOpen.side || showSide('step')" @open-frame="showFrame" @unframe="(step, id) => setFrame(step, id, false)" @pace="pace"
         />
       </div>
       <ResizeHandle v-if="isOpen.side && !isSmall" v-model="sideWidth" axis="x" :min="240" label="Width of the panel beside the graph" />

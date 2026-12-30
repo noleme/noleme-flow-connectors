@@ -19,7 +19,7 @@ const type = (name: string, inputs: string[]): StepType => ({
 const YAML = 'steps:\n  a: { type: x.start } # first\n  b: { type: x.go, in: a }\n  c: { type: x.go, in: b }\n'
 
 /* Stands for the drawing, which needs a real browser: it tells what someone does with the mouse */
-const FlowCanvas = defineComponent({ props: ['graph', 'selected', 'isEditable'], emits: ['select', 'move', 'arrange', 'link', 'remove', 'add', 'undo', 'redo', 'unframe', 'toggle', 'define', 'pick'], setup: (_, { expose }) => expose({ press, placeAt: (point: unknown) => point, center, recenter: () => {} }), template: '<i />' })
+const FlowCanvas = defineComponent({ props: ['graph', 'selected', 'isEditable'], emits: ['select', 'move', 'arrange', 'link', 'remove', 'add', 'undo', 'redo', 'unframe', 'toggle', 'define', 'pick', 'open'], setup: (_, { expose }) => expose({ press, placeAt: (point: unknown) => point, center, recenter: () => {} }), template: '<i />' })
 const press = vi.fn()
 const center = vi.fn()
 /* What needs a place on the screen, where nothing is drawn */
@@ -642,7 +642,13 @@ it('closes the panels around the graph, and opens them again with a tab or for w
   /* There is room for the panel, so someone who closed it wants it closed */
   await act('pick', 'b', undefined)
   expect(isOpen()).toEqual([false, false])
+  const pressed = () => page.findAll('.flow-side .flow-tab[aria-pressed="true"]').map(tab => tab.text())
+  await act('open')
+  expect(isOpen()).toEqual([true, false])
+  expect(pressed()).toEqual(['Step'])
   await page.findAll('.flow-tab').find(tab => tab.text() === 'YAML')!.trigger('click')
+  await act('open')
+  expect(pressed(), 'one that is open stays on what it shows').toEqual(['YAML'])
   await page.findAll('.flow-tab').find(tab => tab.text() === 'Runs')!.trigger('click')
   expect(isOpen()).toEqual([true, true])
 })
