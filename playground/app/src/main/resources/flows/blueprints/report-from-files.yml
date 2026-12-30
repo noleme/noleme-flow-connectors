@@ -1,3 +1,5 @@
+# This runs on samples from the demo. To use it for real, provide your own:
+# - folder: a files connection, with CSV files in sales/
 description: Combines the sales files of several shops, totals them by customer and writes the report
 
 steps:

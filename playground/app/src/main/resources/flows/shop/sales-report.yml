@@ -1,86 +1,53 @@
-description: >-
-  Combines the sales files of the shops, looks up product prices in the database and totals what each customer spent. Sales of unknown
-  products are listed separately
+description: Totals what each customer ordered, whoever saved the orders. It draws a chart, and writes a report as a CSV file
 
 steps:
-  which:
-    type: flow.input-string
-    config: { key: files, default: "sales/*.csv", description: "The files to read from the folder" }
+  day:
+    type: flow.input-date
+    config: { key: day, default: 2026-12-26, description: The date in the name of the report }
 
-  files:
-    type: files.open
-    connection: folder
-    config: { glob: "${files}" }
-
-  sales:
-    type: dflib.one-table
-    in: [files.name, files.content]
-    config: { nameColumn: shop }
-
-  checked:
-    type: dflib.require-columns
-    in: sales
-    config: { columns: [day, customer, sku, quantity] }
-
-  products:
-    type: jdbc.query
+  # It has no use for the day, but starts once it is there: a flow that has this one as a step can make it wait
+  totals:
+    type: jdbc.lookup
     connection: shop
-    config: { sql: "select sku, name, price from products" }
-
-  prices:
-    type: dflib.table-all
-    in: products
-
-  # LEFT keeps the sales without a price
-  priced:
-    type: dflib.join
-    in: [checked, prices]
-    config: { on: [sku], how: LEFT }
-
-  without-price:
-    type: dflib.query
-    in: priced
-    config: { where: price = null, columns: "shop, day, customer, sku, quantity" }
-
-  by-customer:
-    type: dflib.query
-    in: priced
+    in: day
     config:
-      where: price != null
-      columns: "customer, castAsInt(quantity) as quantity, castAsInt(quantity) * long(price) as cents"
-      by: [customer]
-      values: "customer, count() as sales, sum(int(quantity)) as items, scale(castAsDecimal(sum(long(cents))) / 100, 2) as spent"
-      sort: decimal(spent) desc
+      sql: >-
+        select customer, currency, count(*) as orders, sum(amount) / 100.0 as total
+        from orders group by customer, currency order by customer, currency
 
-  rows:
-    type: dflib.list
-    in: by-customer
-
-  report:
-    type: flows.write-report
-    in: rows
-    config: { name: customers }
+  table:
+    type: dflib.table
+    in: totals
 
   bars:
     type: chart.bar
-    in: by-customer
-    config:
-      title: What each customer spent
-      x: customer
-      y: [spent]
-      unit: €
-      tooltip: "**{customer}** {spent} €, {items} items in {sales} sales"
+    in: table
+    config: { title: Orders of each customer, x: customer, y: [orders], color: currency, stacked: true, tooltip: "**{customer}** {orders} orders, {total} {currency}" }
 
   look:
     type: flow.sample
     in: bars
     config: { name: chart, last: 1 }
 
+  csv:
+    type: dflib.write-csv
+    in: table
+
+  target:
+    type: s3.under
+    in: day
+    config: { bucket: reports, path: "sales-{}.csv" }
+
+  written:
+    type: s3.write
+    connection: store
+    in: [csv, target]
+
   customers:
     type: flow.collect
-    in: by-customer
+    in: totals
     config: { name: customers }
-  unknown:
+  report:
     type: flow.collect
-    in: without-price
-    config: { name: unknown }
+    in: written
+    config: { name: report }

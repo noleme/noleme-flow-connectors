@@ -1,3 +1,6 @@
+# This runs on samples from the demo. To use it for real, provide your own:
+# - shop: a database connection, with a table products
+# - store: an S3 connection, with a bucket exports
 description: Exports the rows of a query to a compressed file in object storage. Rows are streamed, so the table can be larger than memory
 
 steps:

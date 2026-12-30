@@ -1,4 +1,4 @@
-package com.noleme.flow.playground.sample.partner;
+package com.noleme.flow.playground.sample.demo;
 
 import java.util.List;
 import java.util.stream.IntStream;
@@ -15,4 +15,15 @@ record Product(String sku, String name, long price)
         .mapToObj(i -> new Product("SKU-" + (100 + i), THINGS.get(i % THINGS.size()) + (i < THINGS.size() ? "" : " mk " + (i / THINGS.size() + 1)), 1_050 + i * 350L))
         .toList()
     ;
+
+    /** Hammer, for the Hammer mk 2. */
+    String kind()
+    {
+        return kind(this.name);
+    }
+
+    static String kind(String name)
+    {
+        return name.split(" ")[0];
+    }
 }

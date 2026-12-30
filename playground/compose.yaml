@@ -1,4 +1,5 @@
-# What the flows of the playground read and write. Only the server that runs them can reach them. It starts with the data of a made-up shop, which is in services/.
+# Real services to try the connectors on, which only the server that runs them can reach. The samples need none of them. They start with the data of
+# the made-up shop, from app/src/main/resources/demo and services/.
 #   docker compose up --wait     starts it all
 #   docker compose down -v       stops it, and forgets what the flows wrote
 # With --profile playground after docker compose, the playground itself runs there too: see doc/docker/README.md
@@ -67,7 +68,7 @@ services:
       POSTGRES_DB: shop
     volumes:
       - postgres-data:/var/lib/postgresql
-      - ./services/shop.sql:/docker-entrypoint-initdb.d/shop.sql:ro
+      - ./app/src/main/resources/demo/shop.sql:/docker-entrypoint-initdb.d/shop.sql:ro
       - ./services/playground.sql:/docker-entrypoint-initdb.d/playground.sql:ro
     healthcheck:
       # The server that fills the database the first time doesn't listen there
@@ -85,10 +86,11 @@ services:
     environment:
       AWS_ACCESS_KEY_ID: playground
       AWS_SECRET_ACCESS_KEY: playground
-      S3_BUCKET: orders,reports,exports,replica,lake
+      S3_BUCKET: orders,reports,exports,lake
     volumes:
       - store-data:/data
-      - ./services:/services:ro
+      - ./services/fill-store.sh:/services/fill-store.sh:ro
+      - ./app/src/main/resources/demo/store:/services/store:ro
     post_start:
       - command: sh /services/fill-store.sh
 

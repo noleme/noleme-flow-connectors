@@ -53,13 +53,13 @@ public final class Workspaces
     public Workspace create(String name, String description)
     {
         var id = idOf(name);
-        return this.store.create(id, name, description, Badge.NONE, false).orElseThrow(() -> new Conflict("There is already a workspace " + id));
+        return this.store.create(id, name, description, Badge.NONE, "", false).orElseThrow(() -> new Conflict("There is already a workspace " + id));
     }
 
-    /** Makes one that the configuration describes. Empty if there is one with that id. */
-    public Optional<Workspace> provision(String id, String name, String description, Badge badge)
+    /** Makes one that the configuration describes, with its connections. Empty if there is one with that id. */
+    public Optional<Workspace> provision(String id, String name, String description, Badge badge, String yaml)
     {
-        return this.store.create(id, name, description, badge, true);
+        return this.store.create(id, name, description, badge, yaml, true);
     }
 
     /**

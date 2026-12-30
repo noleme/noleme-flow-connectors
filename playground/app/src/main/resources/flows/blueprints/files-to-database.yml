@@ -1,3 +1,6 @@
+# This runs on samples from the demo. To use it for real, provide your own:
+# - store: an S3 connection, with a bucket orders
+# - shop: a database connection, with a table orders
 description: >-
   Loads new files from object storage into a database table. Each file is loaded in one transaction, and loading it twice changes nothing
 

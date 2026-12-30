@@ -1,6 +1,8 @@
+# This one needs a Kafka broker of yours: in the settings of the workspace, add a connection of the type kafka, called events
 description: >-
-  Follows edits to Wikipedia and its sister sites as they happen. Every ten seconds, it shows the busiest sites and sends the edits to a
-  topic. To finish and get the totals, click **End** on the `edits` step. After an hour the run is stopped without totals
+  Needs a Kafka broker of yours: add a connection called *events* to the workspace. This flow follows edits to Wikipedia and its sister
+  sites as they happen. Every ten seconds, it shows the busiest sites and sends the edits to a topic. To finish and get the totals, click
+  **End** on the `edits` step. After an hour the run is stopped without totals
 
 connections:
   wikimedia:

@@ -12,7 +12,7 @@ playground:
     store: http://localhost:8334
     postgresql: localhost:5433
     kafka: localhost:9092
-  # What the samples read and write there
+  # For all workspaces, except those of the samples, which have their own shop and store
   connections:
     store:
       type: s3

@@ -50,6 +50,7 @@ public final class SampleWorld implements AutoCloseable
 
     /* From the module app, where the tests run */
     private static final Path SERVICES = Path.of("../services");
+    private static final Path SHOP = Path.of("src/main/resources/demo");
     private static final Path DATA = Path.of("../data");
     private static final int PARTITIONS = 2;
     private static final Duration SILENCE = Duration.ofMillis(200);
@@ -78,7 +79,6 @@ public final class SampleWorld implements AutoCloseable
         this.folder = Files.createTempDirectory("playground-folder-");
         /* Not what the flows of someone wrote there */
         copy(DATA.resolve("sales"), this.folder.resolve("sales"));
-        this.fillTopic("web-orders");
         this.fillTopic("visits");
     }
 
@@ -158,7 +158,7 @@ public final class SampleWorld implements AutoCloseable
     /** A folder for each bucket. */
     private void fillStore() throws IOException
     {
-        var from = SERVICES.resolve("store");
+        var from = SHOP.resolve("store");
         try (var files = Files.walk(from)) {
             for (var file : files.filter(Files::isRegularFile).map(from::relativize).filter(file -> file.getNameCount() > 1).toList())
                 this.store.bucket(file.getName(0).toString()).put(file.subpath(1, file.getNameCount()).toString(), Files.readAllBytes(from.resolve(file)));
@@ -171,7 +171,7 @@ public final class SampleWorld implements AutoCloseable
             statement.execute("create database " + this.database);
         }
         try (var connection = Server.POSTGRES.getDatabase("postgres", this.database).getConnection(); var statement = connection.createStatement()) {
-            statement.execute(Files.readString(SERVICES.resolve("shop.sql")));
+            statement.execute(Files.readString(SHOP.resolve("shop.sql")));
         }
     }
 

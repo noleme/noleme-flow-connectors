@@ -33,6 +33,9 @@ public interface ProvisionedWorkspaces
         /** One or two letters, or the name of a pictogram. By default, the letters of its name. */
         Optional<String> badge();
 
+        /** The YAML file of the connections that only it has, as a flow writes them. */
+        Optional<String> connections();
+
         /** The YAML file of each. A flow has the name of its file, and one that others use comes before them. */
         List<String> flows();
     }

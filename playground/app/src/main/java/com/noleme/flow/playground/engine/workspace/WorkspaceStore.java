@@ -47,9 +47,9 @@ public class WorkspaceStore
      *
      * @param isProvisioned whether the configuration describes it, which then tells who may open it. One that someone made stays theirs, whatever its id
      */
-    public Optional<Workspace> create(String id, String name, String description, Badge badge, boolean isProvisioned)
+    public Optional<Workspace> create(String id, String name, String description, Badge badge, String yaml, boolean isProvisioned)
     {
-        return this.database.update("insert into workspaces (id, name, description, badge, version, yaml, is_demo) values (?, ?, ?, ?, 1, '', ?) on conflict (id) do nothing", id, name, description, badge.told(), isProvisioned ? 1L : 0L) == 0
+        return this.database.update("insert into workspaces (id, name, description, badge, version, yaml, is_demo) values (?, ?, ?, ?, 1, ?, ?) on conflict (id) do nothing", id, name, description, badge.told(), yaml, isProvisioned ? 1L : 0L) == 0
             ? Optional.empty()
             : this.find(id);
     }

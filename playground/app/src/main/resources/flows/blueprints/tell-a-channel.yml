@@ -1,0 +1,44 @@
+# This runs on samples from the demo. To use it for real, provide your own:
+# - shop: a database connection, with the tables outbox and products
+# - chat: an HTTP connection, to the webhook of your chat
+description: >-
+  Tells a channel of a chat about the prices that changed in a day
+
+connections:
+  # For Slack, Teams or another chat, give the address of its webhook as a secret, and remove the path below:
+  #   config: { address: { secret: CHAT_WEBHOOK } }
+  chat:
+    type: http
+    config: { base: "http://localhost:8190/demo/chat/" }
+
+steps:
+  # In a schedule that runs each morning, give it ${yesterday}: each change is told once
+  day:
+    type: flow.input-date
+    config: { key: day, default: 2026-12-26, description: The day of the changes }
+
+  # Each row has the field that a chat reads
+  changes:
+    type: jdbc.lookup
+    connection: shop
+    in: day
+    config:
+      sql: >-
+        select 'The price of ' || name || ' is now ' || round(outbox.price / 100.0, 2) || ' EUR' as text
+        from outbox join products using (sku)
+        where event = 'price-changed' and substr(cast(at as text), 1, 10) = cast(:value as text) order by at
+
+  message:
+    type: flow.each
+    in: changes
+
+  sent:
+    type: http.send
+    connection: chat
+    in: message
+    config: { path: prices }
+
+  result:
+    type: flow.collect-all
+    in: message
+    config: { name: messages }

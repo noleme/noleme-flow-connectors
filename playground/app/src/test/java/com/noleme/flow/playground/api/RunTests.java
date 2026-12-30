@@ -197,7 +197,7 @@ abstract class RunTests extends RunningPlayground
     @Test
     void goesOnWithoutWhatFailed() throws Exception
     {
-        var yaml = new String(RunTests.class.getResourceAsStream("/flows/shop/careful-shipping.yml").readAllBytes(), StandardCharsets.UTF_8);
+        var yaml = new String(RunTests.class.getResourceAsStream("/careful-shipping.yml").readAllBytes(), StandardCharsets.UTF_8);
         this.check(yaml).body("payload.problems.size()", equalTo(0));
         var run = this.run(this.flow(yaml), yaml, Map.of("orders", "2000"));
         this.awaitState(run, State.SUCCEEDED);

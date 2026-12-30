@@ -1,19 +1,53 @@
 description: >-
-  Loads one day of orders into the database and writes the invalid ones to a report for someone to check. You can load the same day again
-  safely
+  Loads the orders of a day from the files of three shops. The invalid ones go to a file for someone to check. You can load the same day
+  again safely
 
 steps:
   day:
     type: flow.input-date
-    config: { key: day, default: 2026-12-25, description: The day to load }
+    config: { key: day, default: 2026-12-25, description: The day to load. There are files for December 24 and 25 }
+
+  where:
+    type: s3.under
+    in: day
+    config: { bucket: orders, path: "{}/" }
+
+  files:
+    type: s3.open
+    connection: store
+    in: where
+    config: { atOnce: 3 }
+
+  text:
+    type: commons.gunzip
+    in: files.content
+
+  lines:
+    type: commons.json-values
+    in: text
+
+  of-a-file:
+    type: dflib.table-all
+    in: lines
+
+  # A file that has another format fails here, before anything is loaded
+  checked:
+    type: dflib.require-columns
+    in: of-a-file
+    config: { columns: [id, customer, amount, currency, at] }
 
   orders:
-    type: flows.orders-of-the-day
-    in: day
+    type: dflib.concat
+    in: checked
+
+  right:
+    type: dflib.where
+    in: orders
+    config: { condition: long(amount) > 0 }
 
   rows:
     type: dflib.rows
-    in: orders.right
+    in: right
 
   # In one transaction: the day is loaded, or it isn't
   saved:
@@ -25,33 +59,30 @@ steps:
         insert into orders (id, customer, amount, currency, at) values (:id, :customer, :amount, :currency, :at)
         on conflict (id) do update set customer = excluded.customer, amount = excluded.amount, currency = excluded.currency, at = excluded.at
 
+  loaded:
+    type: flow.collect
+    in: saved
+    config: { name: loaded }
+
   wrong:
-    type: dflib.list
-    in: orders.wrong
+    type: dflib.where
+    in: orders
+    config: { condition: amount = null or long(amount) <= 0 }
+
+  csv:
+    type: dflib.write-csv
+    in: wrong
+
+  target:
+    type: s3.under
+    in: day
+    config: { bucket: reports, path: "wrong-orders-{}.csv" }
 
   set-aside:
-    type: flows.write-report
-    in: wrong
-    config: { name: "wrong-orders-${day}" }
+    type: s3.write
+    connection: store
+    in: [csv, target]
 
-  # What the database has for that day, once it is loaded
-  loaded:
-    type: flow.wait-for
-    in: [day, saved]
-
-  of-the-day:
-    type: jdbc.lookup
-    connection: shop
-    in: loaded
-    config:
-      sql: >-
-        select currency, count(*) as orders, sum(amount) / 100.0 as total from orders
-        where cast(at at time zone 'UTC' as date) = cast(:value as date) group by currency order by orders desc
-
-  totals:
-    type: flow.collect
-    in: of-the-day
-    config: { name: totals }
   aside:
     type: flow.collect
     in: wrong

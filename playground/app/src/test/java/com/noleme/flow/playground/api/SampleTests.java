@@ -3,35 +3,40 @@ package com.noleme.flow.playground.api;
 import com.noleme.flow.playground.engine.activation.Activation;
 import com.noleme.flow.playground.engine.activation.Activation.State;
 import com.noleme.flow.playground.engine.flow.SavedFlow;
+import com.noleme.flow.playground.engine.workspace.Workspace;
 import org.junit.jupiter.api.Test;
 import tools.jackson.databind.JsonNode;
 
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
-import java.util.Optional;
 import java.util.Set;
 import java.util.TreeMap;
+import java.util.UUID;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
+import static io.restassured.RestAssured.given;
+import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.equalTo;
 import static org.hamcrest.Matchers.everyItem;
+import static org.hamcrest.Matchers.not;
 import static org.hamcrest.Matchers.startsWith;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /** The flows that the playground comes with: blueprints, and the workspaces of the demo. */
 abstract class SampleTests extends RunningPlayground
 {
     /* Each after those whose results it reads */
-    private static final List<String> SHOP = List.of("archive-web-orders", "night-run", "load-orders", "orders-of-the-day", "refresh-prices", "export-products", "sales-report", "price-watch", "write-report", "send-events", "load-if-clean", "invoices", "careful-shipping");
+    private static final List<String> SHOP = List.of("night-run", "refresh-prices", "load-orders", "sales-report", "take-order");
 
     /* They read open data: only what the check tells is known without a network */
     @Test
     void theSamplesHaveNoProblem()
     {
-        for (var workspace : Map.of("demo", 15, "open-data", 14).entrySet())
+        for (var workspace : Map.of("demo", 6, "open-data", 15).entrySet())
         {
             List<String> samples = request().get("/api/flows?workspace=" + workspace.getKey()).then().statusCode(200).extract().path("payload.items.id");
             assertEquals(workspace.getValue(), samples.size());
@@ -48,7 +53,7 @@ abstract class SampleTests extends RunningPlayground
         var yamls = new ArrayList<>(request().get("/api/blueprints").then().statusCode(200).extract().<List<String>>path("payload.yaml"));
         this.flows.all().stream().filter(flow -> Set.of("demo", "open-data").contains(flow.workspace())).map(SavedFlow::yaml).forEach(yamls::add);
 
-        assertEquals(9 + 15 + 14, yamls.size());
+        assertEquals(9 + 6 + 15, yamls.size());
         for (var yaml : yamls)
             request().body(Map.of("yaml", yaml)).post("/api/check?workspace={id}", other).then().statusCode(200)
                 /* The other flows of its workspace aren't there */
@@ -59,69 +64,73 @@ abstract class SampleTests extends RunningPlayground
     @Test
     void theSamplesOfTheShopRun() throws Exception
     {
-        for (var flow : this.shop())
-            assertTrue(this.flows.save(flow.id(), flow.version(), flow.yaml().replace("localhost:8190", address().getAuthority())).isPresent());
-        /* The totals are those of the table, where a blueprint puts orders that aren't right too */
-        this.outcomeOfText("steps: { all: { type: flow.text, config: { text: all } }, none: { type: jdbc.write-each, in: all, config: { sql: delete from orders } } }");
-
+        this.leadHere();
+        /* A blueprint may have set the prices already */
+        this.outcomeIn(this.likeTheDemo(), "steps: { all: { type: flow.text, config: { text: all } }, none: { type: jdbc.write-each, in: all, config: { sql: update products set price = 1000 } } }");
         var first = this.runTheShop();
         var again = this.runTheShop();
 
-        for (var night : List.of(first.get("night-run"), again.get("night-run")))
-            assertEquals("{\"day\":\"2026-12-25\",\"products\":25}", night.at("/summary/value/export").toString());
-        assertEquals(3, first.get("archive-web-orders").at("/archived/seen").asInt());
-        assertEquals("2026-12-26T08", first.get("archive-web-orders").at("/by-hour/value/0/hour").asString());
-        for (var loaded : List.of(first.get("load-orders"), again.get("load-orders")))
-            assertEquals(120, loaded.at("/aside/seen").asInt() + loaded.at("/totals/value").valueStream().mapToInt(currency -> currency.path("orders").asInt()).sum());
-        assertEquals(120, first.get("orders-of-the-day").at("/right/seen").asInt() + first.get("orders-of-the-day").at("/wrong/seen").asInt());
+        for (var results : List.of(first, again))
+        {
+            assertEquals("sales-2026-12-25.csv", results.get("night-run").at("/report/value/key").asString());
+            assertEquals(120, results.get("load-orders").at("/aside/seen").asInt() + results.get("load-orders").at("/loaded/value").asInt());
+            assertEquals("sales-2026-12-26.csv", results.get("sales-report").at("/report/value/key").asString());
+            /* The price that the partner gives, which an earlier flow wrote */
+            assertEquals("1050", results.get("take-order").at("/order/value/0/amount").toString());
+        }
+        assertTrue(first.get("refresh-prices").at("/changes/seen").asInt() >= 10, first.toString());
+        assertEquals(6, first.get("sales-report").at("/customers/value").valueStream().map(total -> total.path("customer").asString()).distinct().count());
 
-        var invoices = first.get("invoices");
-        assertEquals(60, invoices.at("/invoices/seen").asInt() + invoices.at("/refused/seen").asInt());
-        assertEquals(invoices.at("/invoices/seen").asInt(), invoices.at("/customers/value").valueStream().mapToInt(customer -> customer.path("orders").asInt()).sum());
-
-        assertEquals("SKU-999", first.get("sales-report").at("/unknown/value/0/sku").asString());
-        assertEquals(90, first.get("sales-report").at("/customers/value").valueStream().mapToInt(customer -> customer.path("sales").asInt()).sum());
-        /* Once the prices are those of the API, the site still has its own */
-        assertEquals(10, again.get("price-watch").at("/differences/seen").asInt());
-        assertTrue(again.get("price-watch").at("/differences/value").valueStream().allMatch(product -> product.path("difference").asDouble() != 0));
-
-        /* What was sent, archived or copied isn't again */
-        assertEquals("[0,0]", List.of(again.get("send-events").at("/sent/value"), again.get("send-events").at("/waiting/value/0/events")).toString().replace(" ", ""));
-        assertEquals(0, again.get("archive-web-orders").at("/archived/seen").asInt());
-        /* 5 of the 120 are wrong: with the limit of 10%, all the others are loaded */
-        var clean = first.get("load-if-clean");
-        assertEquals(clean.at("/verdict/value/0/valid").asInt(), clean.at("/loaded/value").asInt());
-        assertEquals(120, clean.at("/loaded/value").asInt() + clean.at("/invalid/seen").asInt());
-        var ifClean = this.shop().stream().filter(flow -> flow.name().equals(Optional.of("load-if-clean"))).findFirst().orElseThrow();
-        var stopped = this.outcomeWith(ifClean, ifClean.yaml().replace("default: 10,", "default: 1,"), Map.of()).path("results");
-        assertEquals("0", stopped.at("/loaded/value").toString());
-        assertTrue(stopped.at("/verdict/value/0/stopped").asBoolean(), stopped.toString());
+        /* All of them show on the page */
+        request().get("/demo/now").then().statusCode(200)
+            .body(containsString("reports/sales-2026-12-26.csv"), containsString("reports/wrong-orders-2026-12-25.csv"), containsString("<s>10.00</s>"), containsString("<b>ada</b>"), not(containsString("refresh the prices")))
+        ;
     }
 
-    /* With seconds for minutes. Nothing comes after the last order, and its file is written all the same */
+    /* With seconds for minutes */
     @Test
-    void theLiveOrdersAreArchivedAsTheyCome() throws Exception
+    void theLiveOrdersAreSavedAsTheyCome()
     {
+        this.leadHere();
         var orders = this.demo("live-orders");
-        this.outcomeWith(orders, orders.yaml().replace("PT1S", "PT0.1S").replace("100000", "12"), Map.of());
-        var archive = this.demo("live-orders-to-s3");
-        this.save(archive, 1, archive.yaml().replace("PT1M", "PT1S").replace("PT5S", "PT0S"));
-        this.schedule(archive, ALWAYS, Map.of(), true).statusCode(200);
+        this.save(orders, orders.version(), orders.yaml().replace("PT10S", "PT1S").replace("PT1M", "PT2S").replace("late: PT1S", "late: PT0S"));
+        this.schedule(orders, ALWAYS, Map.of(), true).statusCode(200);
 
-        var archived = """
-            steps:
-              at:    { type: s3.at, config: { bucket: lake, key: live-orders/ } }
-              files: { type: s3.open, connection: store, in: at }
-              texts: { type: commons.gunzip, in: files.content }
-              lines: { type: commons.lines, in: texts }
-              found: { type: flow.count, in: lines }
-              kept:  { type: flow.collect-all, in: found, config: { name: orders } }
-            """;
-        this.await(() -> this.outcomeOfText(archived).at("/results/orders/value").valueStream().mapToInt(JsonNode::asInt).sum() == 12);
-        var run = this.runs(archive, State.RUNNING).getFirst();
-        assertEquals(12, this.scheduler.outcome(run.id()).orElseThrow().samples().get("latest orders").seen());
-        request().delete("/api/flows/{id}/schedule", archive.id()).then().statusCode(204);
+        this.await(() -> request().get("/demo/now").then().statusCode(200).extract().asString().contains("/demo/store/lake/live-orders/"));
+        var run = this.runs(orders, State.RUNNING).getFirst();
+        var samples = this.scheduler.outcome(run.id()).orElseThrow().samples();
+        assertTrue(samples.get("latest orders").seen() >= 2);
+        assertTrue(samples.get("chart").seen() >= 1);
+        request().delete("/api/flows/{id}/schedule", orders.id()).then().statusCode(204);
         this.awaitState(run.id(), State.STOPPED);
+    }
+
+    /* What the store of the demo understands, asked by the client of S3 */
+    @Test
+    void theStoreOfTheDemoTakesWhatTheStepsSend() throws Exception
+    {
+        var results = this.outcomeIn(this.likeTheDemo(), """
+            steps:
+              words: { type: flow.input-list, config: { key: words, default: [one, two] } }
+              bytes: { type: commons.json-lines, in: words }
+              at:    { type: s3.at, config: { bucket: tests, key: "a b/é&<1>.txt" } }
+              put:   { type: s3.write, connection: store, in: [bytes, at] }
+              again: { type: s3.write, connection: store, in: [bytes, put], config: { ifAbsent: true } }
+              moved: { type: s3.move, connection: store, in: again, config: { bucket: tests, prefix: "moved " } }
+              read:  { type: s3.read, connection: store, in: moved }
+              lines: { type: commons.lines, in: read }
+              found: { type: flow.collect-all, in: lines, config: { name: lines } }
+            """).path("results");
+        assertEquals("[\"\\\"one\\\"\",\"\\\"two\\\"\"]", results.at("/lines/value").toString());
+        given().get("/demo/store/tests").then().statusCode(200).body(containsString("<Key>moved a b/é&amp;&lt;1&gt;.txt</Key>"), not(containsString("<Key>a b")));
+        given().body(new byte[1024 * 1024 + 1]).contentType("application/octet-stream").put("/demo/store/tests/large").then().statusCode(400);
+        given().body("<script>").contentType("text/html").put("/demo/store/tests/page.html").then().statusCode(200);
+        given().get("/demo/store/tests/page.html").then().statusCode(200).header("Content-Disposition", "attachment").contentType("application/octet-stream");
+        given().get("/demo/store/tests/none").then().statusCode(404).body(containsString("NoSuchKey"));
+        for (int i = 0; i < 201; i++)
+            given().body("a").contentType("text/plain").put("/demo/store/tests/many-" + i).then().statusCode(200);
+        given().get("/demo/store/tests/page.html").then().statusCode(404);
+        given().get("/demo/store/orders?prefix=2026-12-25/").then().statusCode(200).body(containsString("shop1_2026-12-25.jsonl.gz"));
     }
 
     /* What the first page offers has to run as it is */
@@ -139,14 +148,53 @@ abstract class SampleTests extends RunningPlayground
         assertEquals("visits/2026-12-26T08:00:00Z.jsonl.gz", results.get("topic-to-lake").at("/written/value/0/key").asString());
         assertEquals("products.jsonl.gz", results.get("database-export").at("/written/value/key").asString());
         assertEquals(91, results.get("report-from-files").at("/customers/value").valueStream().mapToInt(customer -> customer.path("sales").asInt()).sum());
-        assertEquals(3, results.get("store-to-store").at("/copied/seen").asInt());
-        /* What was copied isn't again */
-        var again = blueprints.stream().filter(blueprint -> blueprint.get("name").equals("store-to-store")).findFirst().orElseThrow();
-        assertEquals(0, this.outcomeOfText(again.get("yaml")).at("/results/copied/seen").asInt());
-        assertEquals("24", results.get("rows-to-topic").at("/sent/value").toString());
+        assertEquals(14, results.get("tell-a-channel").at("/messages/seen").asInt());
+        int listed = results.get("database-to-api").at("/listed/seen").asInt();
+        assertTrue(listed >= 10, "listed: " + listed);
+        /* What they sent is on the page of the demo, for whoever looks */
+        request().get("/demo/now").then().statusCode(200).body(containsString("The price of Hammer is now"), containsString("<b>Wrench</b>"));
         assertEquals(30, results.get("enrich-from-api").at("/sales/seen").asInt());
         assertTrue(results.get("enrich-from-api").at("/sales/value").valueStream().allMatch(sale -> sale.path("price").isNumber()));
         assertEquals(25, results.get("site-to-table").at("/products/seen").asInt());
+    }
+
+    /* On the database and the files that are in memory. The others need a broker or a folder */
+    @Test
+    void theBlueprintsRunInTheDemoToo() throws Exception
+    {
+        var demo = this.likeTheDemo();
+        List<Map<String, String>> blueprints = request().get("/api/blueprints").then().statusCode(200).extract().path("payload");
+        for (var blueprint : blueprints)
+            if (!Set.of("topic-to-lake", "report-from-files").contains(blueprint.get("name")))
+                this.outcomeIn(demo, blueprint.get("yaml"));
+    }
+
+    /* Anyone can write there. Another site can't, not even through the browser of someone who has the playground open */
+    @Test
+    void theDemoTakesShortMessagesAndShowsThemAsText()
+    {
+        given().contentType("application/json").body(Map.of("text", "<img src=x onerror=alert(1)>")).post("/demo/chat/tests").then().statusCode(200);
+        request().get("/demo/now").then().body(containsString("&lt;img src=x onerror=alert(1)&gt;"), not(containsString("<img")));
+        given().contentType("application/json").body(Map.of("text", "x".repeat(2_001))).post("/demo/chat/tests").then().statusCode(400);
+        given().header("Origin", "https://elsewhere.example").contentType("text/plain").body("{\"text\": \"Hello\"}").post("/demo/chat/tests").then().statusCode(403);
+        given().contentType("application/json").body(Map.of("price", 100)).put("/partner/listings/SKU-9999").then().statusCode(404);
+
+        for (int i = 0; i < 101; i++)
+            given().contentType("application/json").body(Map.of("text", "one of many")).post("/demo/chat/tests").then().statusCode(200);
+        request().get("/demo/now").then().body(not(containsString("&lt;img")));
+    }
+
+    @Test
+    void thePageOfTheDemoLeadsToEachOfItsFlows()
+    {
+        var page = request().get("/demo/").then().statusCode(200).extract().asString();
+        for (var flow : this.flows.all().stream().filter(flow -> flow.workspace().equals("demo")).toList())
+            assertTrue(page.contains("/flows/" + flow.id()), flow.name().toString());
+        assertTrue(page.contains("<code>SKU-100</code> Hammer<") && page.contains("<code>SKU-124</code>"), page);
+        for (var tool : List.of("Hammer", "Saw", "Drill", "Lamp", "Rake", "Shovel", "Ladder", "Bucket", "Brush", "Wrench"))
+            assertTrue(page.contains("<symbol id=\"" + tool + "\"") && page.contains("<use href=\"#" + tool + "\"/>"), tool);
+        for (var unfilled : List.of("\"flow:", "{now}"))
+            assertFalse(page.contains(unfilled), unfilled);
     }
 
     /** What the workspace of the demo starts with, in the order of {@link #SHOP}. */
@@ -168,11 +216,36 @@ abstract class SampleTests extends RunningPlayground
         return results;
     }
 
+    /** The flows and the connections of the demo name the port that the playground usually has. */
+    private void leadHere()
+    {
+        var demo = this.workspaces.get("demo");
+        this.workspaces.save(demo.id(), demo.version(), demo.name(), demo.description(), demo.badge(), here(demo.yaml()));
+        for (var flow : this.flows.all().stream().filter(flow -> flow.workspace().equals("demo")).toList())
+            assertTrue(this.flows.save(flow.id(), flow.version(), here(flow.yaml())).isPresent());
+    }
+
+    /** Another workspace on the same database and files: that of the demo keeps the flows that it came with. */
+    private String likeTheDemo()
+    {
+        return this.workspace(here(this.workspaces.get("demo").yaml()));
+    }
+
+    private static String here(String yaml)
+    {
+        return yaml.replace("localhost:8190", address().getAuthority());
+    }
+
     private JsonNode outcomeOfText(String text) throws Exception
     {
-        var yaml = text.replace("localhost:8190", address().getAuthority());
-        this.check(yaml).body("payload.problems", equalTo(List.of()));
-        var run = this.run(this.flow(yaml), yaml, Map.of());
+        return this.outcomeIn(Workspace.DEFAULT, text);
+    }
+
+    private JsonNode outcomeIn(String workspace, String text) throws Exception
+    {
+        var yaml = here(text);
+        request().body(Map.of("yaml", yaml)).post("/api/check?workspace={id}", workspace).then().statusCode(200).body("payload.problems", equalTo(List.of()));
+        var run = this.run(this.flows.create(workspace, "flow " + UUID.randomUUID(), yaml), yaml, Map.of());
         this.await(() -> this.state(run).isOver());
         var outcome = this.activations.detail(run).flatMap(Activation.Detail::outcome).orElseThrow();
         assertEquals(State.SUCCEEDED, this.state(run), outcome.toString());

@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, onMounted } from 'vue'
-import { useRouter } from 'vue-router'
+import { RouterLink, useRouter } from 'vue-router'
 import AppIcon from '@/components/AppIcon.vue'
 import ModuleIcon from '@/components/ModuleIcon.vue'
 import type { Blueprint } from '@/domain/flow'
@@ -14,6 +14,7 @@ import { mayChange, WHY_NOT_CHANGE } from '@/services/tools/me'
 import { openNew } from '@/services/tools/openNew'
 import { useAsync } from '@/services/tools/useAsync'
 import { useAttempt } from '@/services/tools/useAttempt'
+import { inWorkspace, nameOf, workspaces } from '@/services/tools/workspace'
 
 const props = defineProps<{ workspace: string }>()
 const router = useRouter()
@@ -26,6 +27,10 @@ const cards = computed(() => (blueprints.value ?? []).map(blueprint => {
   return { blueprint, sketch, description: definition.description, modules: [...new Set(sketch.steps.flatMap(step => types.value.get(step.type)?.module ?? []))] }
 }))
 
+/** The workspace of the samples, which isn't always there. */
+const DEMO = 'demo'
+const hasDemo = computed(() => workspaces.value.some(one => one.id === DEMO))
+
 const { refused, isBusy, attempt } = useAttempt()
 /** Nothing to fill in: it can run at once, and saving it asks for its name. */
 const use = (blueprint: Blueprint) => attempt(() => openNew(router, props.workspace, blueprint.yaml, blueprint.name, true))
@@ -37,7 +42,10 @@ onMounted(() => Promise.all([load(), loadModules()]))
   <main class="main">
     <div class="page-head">
       <h1 class="page-title">Blueprints</h1>
-      <p class="page-desc">Ready-made flows for common data tasks. Pick one, run it on the sample data, then adapt it to your own.</p>
+      <p class="page-desc">Ready-made flows for common data tasks.
+        Their databases, tables, files and APIs are only samples: put your own in their place.
+        <template v-if="hasDemo">To try flows that already work, open the workspace <RouterLink :to="inWorkspace('/flows', DEMO)">{{ nameOf(DEMO) }}</RouterLink>.</template>
+      </p>
     </div>
     <p v-if="refused || error || modulesError" class="form-error" role="alert">{{ refused || errorText(error ?? modulesError) }}</p>
 

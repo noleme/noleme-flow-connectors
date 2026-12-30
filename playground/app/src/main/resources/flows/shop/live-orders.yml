@@ -1,29 +1,88 @@
 description: >-
-  Sends a made-up order to a Kafka topic every second, for `live-orders-to-s3` to read. Set its schedule to *Always active*
+  Follows the orders of the website as they come, in an answer that never ends. It saves each one at once, shows what sold in the last 10
+  seconds, and writes a compressed file each minute. Set its schedule to *Always active*. Orders that come while it's stopped are lost
+
+connections:
+  website:
+    type: http
+    config: { base: "http://localhost:8190/demo/", accept: application/x-ndjson, timeout: PT1H }
 
 steps:
-  how-many:
-    type: flow.number
-    config: { number: 100000 }
+  # One per second, for an hour at most. The schedule then starts it again
+  live:
+    type: http.get
+    connection: website
+    config: { path: orders/live }
+
+  arrived:
+    type: commons.json-values
+    in: live
 
   orders:
-    type: shop.make-orders
-    in: how-many
-    config: { seed: 7 }
+    type: flow.timed
+    in: arrived
+    config: { field: at, late: PT1S }
 
-  slowly:
-    type: flow.slow-down
+  saved:
+    type: jdbc.write-each
+    connection: shop
     in: orders
-    config: { each: PT1S }
+    config: { sql: "insert into orders (id, customer, amount, currency, at) values (:id, :customer, :amount, :currency, :at)" }
 
-  # The first one creates the topic
-  sent:
-    type: kafka.send
-    connection: events
-    in: slowly
-    config: { topic: live-orders }
+  moments:
+    type: flow.per-period
+    in: orders
+    config: { every: PT10S }
+
+  table:
+    type: dflib.table
+    in: moments.items
+
+  sold:
+    type: dflib.query
+    in: table
+    config: { by: [product], values: "product, sum(int(quantity)) as items", sort: "items desc, product" }
+
+  bars:
+    type: chart.bar
+    in: sold
+    config: { title: Sold in the last 10 seconds, x: product, y: [items] }
 
   look:
     type: flow.sample
-    in: slowly
+    in: bars
+    config: { name: chart, last: 1 }
+
+  minutes:
+    type: flow.per-period
+    in: orders
+    config: { every: PT1M }
+
+  lines:
+    type: commons.json-lines
+    in: minutes.items
+
+  packed:
+    type: commons.gzip
+    in: lines
+
+  target:
+    type: s3.under
+    in: minutes.start
+    config: { bucket: lake, path: "live-orders/{}.jsonl.gz" }
+
+  # Started again within the same minute, it doesn't replace the file of the first time
+  written:
+    type: s3.write
+    connection: store
+    in: [packed, target]
+    config: { ifAbsent: true }
+
+  latest:
+    type: flow.sample
+    in: saved
     config: { name: latest orders }
+  files:
+    type: flow.sample
+    in: written
+    config: { name: latest files }

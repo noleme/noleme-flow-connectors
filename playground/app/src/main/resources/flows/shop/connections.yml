@@ -1,0 +1,9 @@
+# The database and the files of the made-up shop. The playground has them in memory: they start afresh each time that it does.
+# The one is an SQLite, with the tables orders, products and outbox. The other answers as an S3-compatible store does
+connections:
+  shop:
+    type: jdbc
+    config: { url: "jdbc:sqlite:file:/demo-shop?vfs=memdb&busy_timeout=10000&transaction_mode=IMMEDIATE&max_page_count=5000" }
+  store:
+    type: s3
+    config: { endpoint: "http://localhost:8190/demo/store" }
