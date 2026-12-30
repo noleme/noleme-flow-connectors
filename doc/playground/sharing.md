@@ -200,7 +200,7 @@ If your project needs what these steps do, you can either:
 
 The steps of [your own modules](modules.md#your-own-modules) aren't comments: add the JAR of the module to your project, as you do for the connectors.
 
-A flow that only has steps like these, such as `invoices` in *Demo*, can't be written in Java.
+A flow that only has steps like these can't be written in Java.
 
 ### Good to Know
 

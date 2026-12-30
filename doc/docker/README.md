@@ -9,9 +9,9 @@ This page explains how to run it in a container, from the image [`noleme/flow-pl
 
 ## How to Run
 
-### With the Services of the Samples
+### With Real Services
 
-`playground/compose.yaml` starts the playground with a PostgreSQL database, an S3-compatible store and a Kafka broker, [filled with the data of the samples](../14-playground.md#where-the-data-goes). [Package the application](#building-the-image) with Maven first, then:
+`playground/compose.yaml` starts the playground with a PostgreSQL database, an S3-compatible store and a Kafka broker, [to try the connectors on](../14-playground.md#real-services). [Package the application](#building-the-image) with Maven first, then:
 
 ```
 cd playground

@@ -19,8 +19,8 @@ A few rules make schedules predictable:
 * **Missed turns are caught up once.** If the playground was off, it makes a single run at the next start, for the last turn that was missed.
 * An **always active** flow can't be started by hand. It waits 5 seconds before it restarts, and longer after each failure, up to 5 minutes. Stopping its run disables the schedule.
 
-An always active flow can process data as it arrives. In the workspace *Demo*, `live-orders` sends an order to a Kafka topic every second, and `live-orders-to-s3` writes them to the store, with one file per minute.
-To try them, set the schedule of both to *Always active*, starting with `live-orders`. The first file appears after a minute or two, in <http://localhost:8889/buckets/lake/live-orders/>.
+An always active flow can process data as it arrives. In the workspace *Demo*, `live-orders` follows [the orders of a website](demo.md#following-the-orders-live): it saves each one, and writes a file per minute.
+To try it, set its schedule to *Always active*. The orders and the files appear on the page of the shop, <http://localhost:8190/demo/>.
 
 ## Calling a Flow from a Program
 
