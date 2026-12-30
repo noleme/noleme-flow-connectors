@@ -6,22 +6,16 @@ Use a tag with three numbers, such as `v0.11.0`. The workflow [`playground-publi
 
 To try it first, publish a **prerelease**, such as `v0.11.0-rc.1`. It doesn't go to Maven Central, nor become `latest`: npm has it as `next`.
 
-## Setting It Up
-
-This is only needed once.
+## The Accounts
 
 **Docker Hub**
 
-1. Create the organization `noleme`, and the public repository `flow-playground`.
-2. Create an access token that can read, write and delete there: updating the page of the repository needs it.
-3. In the settings of the GitHub repository, add the secrets `DOCKERHUB_USERNAME` and `DOCKERHUB_TOKEN`.
+The secrets `DOCKERHUB_USERNAME` and `DOCKERHUB_TOKEN` of the GitHub repository are a Docker ID that can write in `noleme/flow-playground`, and its access token. The token can read, write and delete: updating the page of the repository needs it.
+
+> 🚨 Once `noleme` is converted to an organization, nobody can log in as `noleme` and its tokens stop working. Before the next release, replace both secrets with the Docker ID of an owner of the organization, and a token of theirs.
 
 **npm**
 
-1. Create the organization `noleme`.
-2. npm can only trust a workflow for a package that exists, so the first version needs a token. On npmjs.com, create a granular access token that expires in a few days, with *Bypass two-factor authentication*, and *Read and write (publish and stage)* on the scope `@noleme`.
-3. In the settings of the GitHub repository, add it as the secret `NPM_TOKEN`.
-4. Publish a prerelease.
-5. In the settings of the package on npmjs.com, add a trusted publisher: GitHub Actions, `noleme/noleme-flow-connectors`, the workflow `playground-publish.yml`, and allow `npm publish`.
-6. Delete the secret `NPM_TOKEN`, and the token on npmjs.com.
-7. Publish another prerelease or a release **within 2 days**: npm forgets a trusted publisher that wasn't used by then.
+There is no token: the package `@noleme/flow-playground-pulumi` has a trusted publisher, set in its settings on npmjs.com. It is GitHub Actions, with the organization `noleme`, the repository `noleme-flow-connectors`, the workflow `playground-publish.yml`, no environment, and `npm publish` allowed.
+
+If the workflow or the repository is renamed, delete the trusted publisher and add a new one, then publish a release or a prerelease **within 2 days**: npm forgets a trusted publisher that wasn't used by then. When a value is wrong, `npm publish` fails with `ENEEDAUTH`.

@@ -111,7 +111,7 @@ jobs:
     timeout-minutes: 10
     permissions:
       contents: read
-      # npm trusts this workflow: there is no token after the first version
+      # npm trusts this workflow: there is no token
       id-token: write
     defaults:
       run:
@@ -130,5 +130,3 @@ jobs:
       - run: npm publish --tag "$NPM_TAG"
         env:
           NPM_TAG: ${{ github.event.release.prerelease && 'next' || 'latest' }}
-          # Only there for the first version: npm can't trust a workflow for a package that doesn't exist yet
-          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
