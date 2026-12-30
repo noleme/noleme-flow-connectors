@@ -33,13 +33,27 @@ A step only needs to name its connection when there are several of the same type
 
 Passwords and keys never go in a flow, which only has the name of a secret. For `STORE_KEY`, set the environment variable `PLAYGROUND_SECRET_STORE_KEY`, or create the file `secrets/STORE_KEY`.
 
+### A Webhook
+
+Whoever knows the address of a webhook can post there, so it is a secret too. `http.send` then needs no path:
+
+```yaml
+connections:
+  chat: { type: http, config: { address: { secret: CHAT_WEBHOOK } } }
+steps:
+  message: { type: flow.text, config: { text: '{ "text": "The report is ready" }' } }
+  said:    { type: http.send, connection: chat, in: message }
+```
+
+The address isn't in the errors of a run: they only tell its server.
+
 ## Connection Settings
 
 | Type | How it signs in | Other settings |
 |---|---|---|
 | `jdbc` | `user` and `password` | `maxConnections`, `timeout`, and `initialSql` to run on each new connection. Settings of the driver go in the `url`, such as `?sslmode=require` |
 | `s3` | `accessKey` and `secretKey`, with a `sessionToken` for temporary keys | `endpoint`, `region` and `timeout` |
-| `http` | a `token`, a `login`, or a `key` in a header of its own | `base`, `accept`, `agent` and `timeout` |
+| `http` | a `token`, a `login`, or a `key` in a header of its own. For a webhook, `address` in place of `base`: a base address that is a secret | `base`, `headers`, `accept`, `agent` and `timeout` |
 | `kafka` | a `login` (PLAIN or SCRAM), or the client's own certificate | `tls`, `certificates`, `timeout`, `compression` and `clientId` |
 | `files` | | `path` |
 | `wikidata` | | the `language` of the names, an `agent` that tells how to contact you, `timeout`, and [a few limits](../18-wikidata.md#settings). For another server than Wikidata's, `queries` and `search` |
@@ -54,7 +68,7 @@ steps:
   orders:
     type: kafka.available
     connection: events
-    config: { topic: web-orders, group: my-totals, start: LATEST, limit: 1000 }
+    config: { topic: visits, group: my-totals, start: LATEST, limit: 1000 }
 ```
 
 Kafka remembers what each group has read. Give each flow its own group. Flows that share one also share the records, so each only gets some of them.
@@ -97,6 +111,7 @@ playground:
       name: Finance
       description: Monthly reports
       badge: bank
+      connections: config/flows/finance-connections.yml
       flows:
         - config/flows/invoices.yml
         - config/flows/monthly-report.yml
@@ -104,6 +119,7 @@ playground:
 
 The playground creates the workspace at its next start, if there is none with this id. After that, it's like any other: change its flows in the page, as the files aren't read again.
 
+* `connections` is optional: a file with the connections that only this workspace has, under `connections:` as in a flow.
 * `enabled: false` leaves a workspace out.
 * `everyone: true` makes everyone who signs in an operator of the workspace. Otherwise, only admins and [members](team.md) can open it.
 

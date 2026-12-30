@@ -8,7 +8,8 @@ The home page has nine ready-made flows for common data tasks.
 
 ![The first blueprints](../images/playground/blueprints.webp)
 
-Choose *Use it* to open a copy in the current workspace. It runs right away on the data of the shop, and you name it when you save it.
+Choose *Use it* to open a copy in the current workspace. You name it when you save it.
+The databases, tables, files and APIs of a blueprint are only samples, listed at the top of its YAML: put your own in their place. Most blueprints also run as they are in the workspace *Demo*, on the data of [the demo shop](demo.md).
 If you leave without changing anything, the copy is discarded.
 
 You can also start from *New flow*, in *Flows*: from a small example, or by importing YAML or JSON.

@@ -5,12 +5,12 @@ A small web application to build, run and schedule flows described in YAML. A re
 **[The documentation](../doc/14-playground.md) explains how to use it.** This page is for working on its code.
 
     cp app/src/main/resources/application-dev.yaml.dist app/src/main/resources/application-dev.yaml     # the first time: your own settings
-    docker compose up --wait     # PostgreSQL, an S3-compatible store and Kafka, with the data of the samples
     mvn                          # starts the playground on http://localhost:8190, in the dev mode of Quarkus
+    docker compose up --wait     # only to try the connectors on real services: PostgreSQL, an S3-compatible store and Kafka
 
 Reload the page to see your changes, whether to the server, the page or the connectors.
 
-It needs Java 27, as `JAVA_HOME`, Node 26 and Docker. It can also [run in Docker itself](../doc/docker/README.md).
+It needs Java 27, as `JAVA_HOME`, and Node 26. The services need Docker. It can also [run in Docker itself](../doc/docker/README.md).
 
 ## Layout
 
@@ -21,7 +21,7 @@ It needs Java 27, as `JAVA_HOME`, Node 26 and Docker. It can also [run in Docker
   - `engine`: flows, runs, schedules, flows that are APIs, workspaces, people and their roles, the assistant, and the modules of the folder `custom-modules` (`engine.library`). `PlaygroundConfig` puts them together.
   - `module`: the modules that only the playground has, `chart` and `shop`, with a package each.
   - `storage`: the database, in SQL that both SQLite and PostgreSQL run.
-  - `sample`: the flows that the configuration names, which a start reads. `sample.partner` is only for them: the API and the website of a made-up partner.
+  - `sample`: the flows that the configuration names, which a start reads. `sample.demo` is only for them, and only there with `playground.demo`: the made-up shop, with its page, its database and its files in memory, and the API and the website of its partner.
   - `src/main/resources`: the `flows` that the playground comes with, with a directory for each set, the database migrations and `application.yaml`. `application-dev.yaml` has the settings of one developer: git ignores it, and `application-dev.yaml.dist` is what it starts as.
   - `src/main/webui`: the page, in Vue.
   - `src/main/docker`: the image. It only has what Maven packaged, which `.dockerignore` lets through. Its `README.md` is the page on Docker Hub.

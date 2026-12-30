@@ -190,6 +190,7 @@ A small web application to build, run and schedule flows, from this repository:
   * [In a Java Project](doc/playground/sharing.md#in-a-java-project)
 * [Workspaces & Connections](doc/playground/connections.md)
 * [The Assistant](doc/playground/assistant.md)
+* [The Demo Shop](doc/playground/demo.md)
 * [Steps & Settings](doc/15-playground-steps.md)
   * [Charts, Maps & Networks](doc/15-playground-steps.md#charts)
   * [Wikidata](doc/15-playground-steps.md#wikidata)

@@ -12,7 +12,7 @@ Git ignores the last two. `application-dev.yaml.dist` is the template for `appli
 |---|---|
 | `playground.database` | `sqlite` (the default) or `postgresql` |
 | `playground.database-file` | the file of `sqlite`, `playground.db` by default |
-| `playground.demo` | whether to add the workspaces of [the samples](../14-playground.md#getting-started), and the module `shop` that some of them use. Off by default, and on in `application-dev.yaml` and `compose.yaml` |
+| `playground.demo` | whether to add the workspaces of [the samples](../14-playground.md#getting-started), [the demo shop](demo.md), which anyone who reaches the playground can open and write to, and [the module `shop`](modules.md). Off by default, and on in `application-dev.yaml` and `compose.yaml` |
 | `playground.login` | who can use the playground: see [Setting Up a Playground for a Team](team.md) |
 | `playground.login.keys.max-validity` | how long an API key can work, at most: `365D` by default |
 | `quarkus.management.port` | the port of the health (`/q/health/ready`) and of the metrics for Prometheus (`/q/metrics`): `9190` by default. It has no login, and only listens on `localhost` unless `quarkus.management.host` says otherwise |
