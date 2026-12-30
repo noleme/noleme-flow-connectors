@@ -30,8 +30,8 @@ public class CallResource
 
     /** What comes before the id of a flow. */
     static final String PATH = "/api/flows/run/";
-    /** The id of the run that made the answer. */
-    private static final String RUN = "X-Run-Id";
+    /** The id of the run that made the answer, or that failed to. */
+    static final String RUN = "X-Run-Id";
     /** Of an answer that was made for another call, in seconds. */
     private static final String AGE = "Age";
 

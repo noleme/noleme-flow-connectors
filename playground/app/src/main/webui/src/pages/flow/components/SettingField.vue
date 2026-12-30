@@ -133,7 +133,7 @@ const control = computed(() => ({ 'disabled': !props.isEditable, 'aria-label': l
       <!-- A field for a date shows its own format, and never a placeholder -->
       <span v-if="title" class="setting-title">{{ title }} <small v-if="schema.format === 'date' && isLeftOut">{{ hint }}</small></span>
       <select v-if="schema.enum" v-bind="control" :value="text" @change="set(($event.target as HTMLSelectElement).value || undefined)">
-        <option value="" :disabled="isRequired">{{ byDefault || (isRequired ? 'Choose' : 'None') }}</option>
+        <option value="" :disabled="isRequired">{{ byDefault || (isRequired ? 'Choose' : 'Not set') }}</option>
         <option v-if="text && !schema.enum.includes(text)" :value="text">{{ text }}</option>
         <option v-for="item in schema.enum" :key="item" :value="item">{{ item }}</option>
       </select>

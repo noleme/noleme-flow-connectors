@@ -134,8 +134,9 @@ abstract class CallTests extends RunningPlayground
         this.call(flow, "{\"text\": \"5\"}").statusCode(200);
         this.await(() -> this.world.areOpen(topic).equals(List.of(false, false, true)));
         /* A run can fail for a connection that broke */
-        var run = this.call(flow, "{\"text\": \"not JSON\"}").statusCode(502).body("status.message", equalTo("The flow failed: its run shows why")).extract().<String>path("status.metadata.run");
-        assertEquals(State.FAILED, this.state(run));
+        var run = this.call(flow, "{\"text\": \"not JSON\"}").statusCode(502).body("status.message", equalTo("The flow failed: its run shows why")).extract();
+        assertEquals(State.FAILED, this.state(run.header("X-Run-Id")));
+        assertEquals(run.header("X-Run-Id"), run.path("status.metadata.run"));
         this.await(() -> this.world.areOpen(topic).equals(List.of(false, false, false)));
         this.call(flow, "{\"text\": \"6\"}").statusCode(200);
         request().delete("/api/flows/{id}/endpoint", flow.id()).then().statusCode(204);

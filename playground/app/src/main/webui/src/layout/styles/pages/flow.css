@@ -186,8 +186,9 @@ button.inner:is(:hover, :focus-visible) { border-color: var(--accent); border-to
 .setting-item > .setting { flex: 1; }
 .setting-item > .setting:not(:has(> fieldset)) { max-width: 320px; }
 /* Beside its field, and below a list */
-.setting.offered { grid-template-columns: minmax(0, 320px) auto; justify-content: start; column-gap: 6px; }
-.setting.offered:has(> label > textarea) { grid-template-columns: minmax(0, 1fr) auto; }
+/* The width of the menu: with auto, the words under the field would widen its column */
+.setting.offered { grid-template-columns: minmax(0, 320px) 68px; justify-content: start; column-gap: 6px; }
+.setting.offered:has(> label > textarea) { grid-template-columns: minmax(0, 1fr) 68px; }
 .setting.offered > :is(p, fieldset) { grid-column: 1 / -1; }
 .setting > select.setting-inputs { align-self: end; justify-self: start; width: 68px; padding: 0 22px 0 8px; background-position: right 12px center, right 7px center; font: 12px var(--mono); color: var(--text-muted); }
 .setting-taken { display: flex; align-items: center; gap: 8px; min-height: var(--control); }
