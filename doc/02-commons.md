@@ -479,6 +479,17 @@ An [`http` connection](16-all-steps.md#connections-of-http) works in one of thre
 
 Its `timeout` is for a whole response, 2 minutes by default: raise it for large downloads. Its `headers` are sent with each request, such as the version of the API that you want.
 
+An answer that never ends, such as a feed of orders, always reaches its `timeout`. The run then fails, and what [`flow.per-period`](16-all-steps.md#flow) had of the current period is lost. With `onTimeout: END`, `http.get` takes the answer as over instead, and the run goes on to its end with what came until then:
+
+```yaml
+live: { type: http.get, config: { path: orders/live, onTimeout: END } }
+```
+
+* The last period is then given with only a part of its items, and the next run gives the rest: put `${now.time}` in the name of its file, or the second one replaces the first, or is left out with `ifAbsent`.
+* Any other failure, such as a connection that is lost, still fails the run.
+* A server that stops sending without closing the connection looks the same as an answer that ends. For a download, which has to be whole, keep `FAIL`.
+* This needs Java 26 or later: before, the `timeout` doesn't apply once the answer has started.
+
 ### Sending
 
 `http.send` sends each value that it gets, as JSON by default. This flow tells a chat about large orders, as `{"text": "Large order 12: 1800 EUR"}`, and marks each of them in the shop:

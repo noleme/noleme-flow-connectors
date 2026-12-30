@@ -328,6 +328,7 @@ Reads from web servers and APIs, page after page when an API has several, and se
 | Step | Setting | What it is | Default |
 |---|---|---|---|
 | `http.get` | **`path`** | A path under the connection's base address, such as `rates`, or a full address if it has none |  |
+|  | `onTimeout` | What to do if the time limit of the connection comes while the answer is being read. `FAIL` stops the run. `END` takes the answer as over, for one that never ends: the run goes on with what came until then | `FAIL` |
 | `http.get-each` | `path` | The path to request. `{}` is replaced with the value, as in `products/{}`, and `{name}` with one of its fields, as in `map?x={place.x}`. For a table or a list, `{name}` becomes all its values, as in `12,15,18`, so watch the length of the address | `{}` |
 | `http.send` | `path` | Where to send it, under the address of the connection. By default, that address itself, as for a webhook. `{}` is replaced with the value, and `{name}` with one of its fields, as in `orders/{id}` |  |
 |  | `method` | What the server is asked to do. Most APIs create with `POST`, replace with `PUT`, change with `PATCH` and remove with `DELETE` | `POST` |
