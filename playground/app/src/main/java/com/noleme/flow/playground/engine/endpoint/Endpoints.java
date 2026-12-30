@@ -230,7 +230,8 @@ public class Endpoints
         over.thenRun(this.places::release);
         try {
             var ready = this.ready(flow, endpoint);
-            over.thenRun(ready::close);
+            /* It can take time, which the answer doesn't wait for */
+            over.thenRunAsync(ready::close, Thread::startVirtualThread);
             var inputs = inputs(ready.flow().inputs(), endpoint, given);
             var now = ZonedDateTime.now();
             var run = ready.flow().forRun(inputs, flow.at(now));
