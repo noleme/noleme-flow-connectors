@@ -18,8 +18,6 @@ public final class JdbcQueryEach<I, O> extends Slice<FlowOut<I>, FlowOut<O>>
     private final FlowJdbc.Binding<I> binding;
     private final FlowJdbc.Row<O> row;
 
-    private record Asked<I>(I value, Connection connection) {}
-
     public JdbcQueryEach(DataSource database, String sql, FlowJdbc.Binding<I> binding, FlowJdbc.Row<O> row)
     {
         super("query each");
@@ -38,4 +36,6 @@ public final class JdbcQueryEach<I, O> extends Slice<FlowOut<I>, FlowOut<O>>
             .stream(FlowJdbc.rows(this.row))
         ;
     }
+
+    private record Asked<I>(I value, Connection connection) {}
 }

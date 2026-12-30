@@ -15,20 +15,7 @@ public record TablesawSummarizeRows(
     @JsonPropertyDescription("The columns to group by. If empty, the result is a single row") List<String> by,
     @JsonPropertyDescription("The columns to add up") List<String> of,
     List<Function> functions
-) implements Transformer<Table, Table>
-{
-    public enum Function
-    {
-        SUM(AggregateFunctions.sum), MEAN(AggregateFunctions.mean), MEDIAN(AggregateFunctions.median), MIN(AggregateFunctions.min), MAX(AggregateFunctions.max), COUNT(AggregateFunctions.countNonMissing);
-
-        private final AggregateFunction<?, ?> function;
-
-        Function(AggregateFunction<?, ?> function)
-        {
-            this.function = function;
-        }
-    }
-
+) implements Transformer<Table, Table> {
     public TablesawSummarizeRows
     {
         by = List.copyOf(by);
@@ -41,5 +28,17 @@ public record TablesawSummarizeRows(
     {
         var summary = table.summarize(this.of, this.functions.stream().map(function -> function.function).toArray(AggregateFunction<?, ?>[]::new));
         return this.by.isEmpty() ? summary.apply() : summary.by(this.by.toArray(String[]::new));
+    }
+
+    public enum Function
+    {
+        SUM(AggregateFunctions.sum), MEAN(AggregateFunctions.mean), MEDIAN(AggregateFunctions.median), MIN(AggregateFunctions.min), MAX(AggregateFunctions.max), COUNT(AggregateFunctions.countNonMissing);
+
+        private final AggregateFunction<?, ?> function;
+
+        Function(AggregateFunction<?, ?> function)
+        {
+            this.function = function;
+        }
     }
 }

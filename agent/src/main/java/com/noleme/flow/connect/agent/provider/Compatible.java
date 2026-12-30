@@ -24,8 +24,7 @@ public record Compatible(
     @JsonPropertyDescription("The API key, if the server needs one") Optional<Secret> key,
     @JsonPropertyDescription("The time limit for each turn of the model") @JsonProperty(defaultValue = "PT10M") Duration timeout,
     @JsonPropertyDescription("How many times to ask before giving up, when the server is too busy") @JsonProperty(defaultValue = "3") @Limits(min = 1) int attempts
-) implements Provider
-{
+) implements Provider {
     @Override
     public AgentModel open(SecretResolver secrets)
     {

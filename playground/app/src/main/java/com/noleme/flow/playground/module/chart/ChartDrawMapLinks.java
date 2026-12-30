@@ -27,8 +27,7 @@ public record ChartDrawMapLinks(
     @JsonPropertyDescription(ChartSettings.TITLE) Optional<String> title,
     @JsonPropertyDescription(ChartSettings.TOOLTIP) Optional<String> tooltip,
     @JsonPropertyDescription(ChartSettings.TOOLTIP_IMAGES) Optional<Images> tooltipImages
-) implements Transformer<DataFrame, Chart>
-{
+) implements Transformer<DataFrame, Chart> {
     private static final String FROM = "(from|source|start|origin)";
     private static final String TO = "(to|target|end|destination)";
     private static final String LATITUDE = "_?(lat|latitude)";

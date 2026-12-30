@@ -22,9 +22,6 @@ final class Sparql
 
     private Sparql() {}
 
-    /** @param by what the rows are sorted by */
-    record Order(String property, boolean isDescending) {}
-
     static String requireItem(String written)
     {
         if (!ITEM.matcher(written).matches())
@@ -122,4 +119,7 @@ final class Sparql
     {
         return '"' + text.replace("\\", "\\\\").replace("\"", "\\\"").replace("\n", "\\n").replace("\r", "\\r") + '"';
     }
+
+    /** @param by what the rows are sorted by */
+    record Order(String property, boolean isDescending) {}
 }

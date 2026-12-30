@@ -38,13 +38,6 @@ public final class NodeBuilder
     private NodeBuilder() {}
 
     /**
-     * What a flow makes when it is a step.
-     *
-     * @param nodes of its steps: a run has to know of those that lead to no output
-     */
-    private record Made(Map<String, Object> outputs, List<Object> nodes) {}
-
-    /**
      * @throws InvalidFlow with everything that is wrong, by step
      */
     public static Node[] build(CheckedFlow flow, Resources resources)
@@ -202,4 +195,11 @@ public final class NodeBuilder
             default -> throw new IllegalStateException("nonFatal is for a step that makes one node, which can fail");
         }
     }
+
+    /**
+     * What a flow makes when it is a step.
+     *
+     * @param nodes of its steps: a run has to know of those that lead to no output
+     */
+    private record Made(Map<String, Object> outputs, List<Object> nodes) {}
 }

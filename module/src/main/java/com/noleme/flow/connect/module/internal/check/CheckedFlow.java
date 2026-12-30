@@ -41,23 +41,7 @@ public record CheckedFlow(
     Set<String> connections,
     List<Problem> problems,
     List<Problem> awaited
-)
-{
-    /** @param step the first that asks for it */
-    public record Asked(String step, FlowInput input) {}
-
-    /** @param setting where the key is in the step, as a problem tells it */
-    public record Taken(String key, String setting) {}
-
-    /** @param step the one that keeps it */
-    public record Result(String step, Link value) {}
-
-    /** @param name what comes before it tells which flow it is for: {@code orders/shop}, for the step {@code orders} */
-    public record Used(String name, Shared shared) {}
-
-    /** A connection of a flow. Another flow that has the same one, under the same name, shares it. */
-    public record Shared(String name, FlowDefinition.Connection connection) {}
-
+) {
     /** What it takes and gives when it is a step. */
     public Ports ports()
     {
@@ -154,4 +138,19 @@ public record CheckedFlow(
     {
         return connection.replace(Changes.OUTSIDE, "");
     }
+
+    /** @param step the first that asks for it */
+    public record Asked(String step, FlowInput input) {}
+
+    /** @param setting where the key is in the step, as a problem tells it */
+    public record Taken(String key, String setting) {}
+
+    /** @param step the one that keeps it */
+    public record Result(String step, Link value) {}
+
+    /** @param name what comes before it tells which flow it is for: {@code orders/shop}, for the step {@code orders} */
+    public record Used(String name, Shared shared) {}
+
+    /** A connection of a flow. Another flow that has the same one, under the same name, shares it. */
+    public record Shared(String name, FlowDefinition.Connection connection) {}
 }

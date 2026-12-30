@@ -28,11 +28,7 @@ public record HttpSend<I>(
     @JsonPropertyDescription("The type of what is sent, for a text or bytes that aren't JSON, such as `text/csv`. By default, that of `body`") Optional<String> contentType,
     @JsonPropertyDescription("Other headers, such as an `Idempotency-Key` that keeps a second attempt from creating twice. `{name}` in a value is replaced with a field of what is sent. They aren't for passwords, which go in the connection") Optional<List<Header>> headers,
     @InputsOf("path") Map<String, Object> inputs
-) implements Transformer<I, InputStream>
-{
-    public enum Method { POST, PUT, PATCH, DELETE }
-    public enum Body { JSON, FORM, NOTHING }
-
+) implements Transformer<I, InputStream> {
     public HttpSend(HttpSession api, Optional<String> path, Method method, Optional<Body> body, Optional<String> contentType, Optional<List<Header>> headers)
     {
         this(api, path, method, body, contentType, headers, Map.of());
@@ -77,4 +73,7 @@ public record HttpSend<I>(
             .collect(Collectors.joining("&"))
         ;
     }
+
+    public enum Method { POST, PUT, PATCH, DELETE }
+    public enum Body { JSON, FORM, NOTHING }
 }

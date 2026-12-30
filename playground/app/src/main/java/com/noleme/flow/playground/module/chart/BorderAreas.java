@@ -22,9 +22,6 @@ import java.util.stream.Stream;
  */
 final class BorderAreas
 {
-    /** @param also other names and codes */
-    record Area(String code, String name, List<String> also) {}
-
     private static final Pattern ACCENTS = Pattern.compile("\\p{M}+");
     private static final Pattern BETWEEN_WORDS = Pattern.compile("[^\\p{L}\\p{N}]+");
     private static final Map<Borders, Map<String, Area>> AREAS = Map.of(
@@ -76,4 +73,7 @@ final class BorderAreas
         var letters = ACCENTS.matcher(Normalizer.normalize(name, Normalizer.Form.NFD)).replaceAll("");
         return BETWEEN_WORDS.matcher(letters).replaceAll(" ").strip().toLowerCase(Locale.ROOT);
     }
+
+    /** @param also other names and codes */
+    record Area(String code, String name, List<String> also) {}
 }

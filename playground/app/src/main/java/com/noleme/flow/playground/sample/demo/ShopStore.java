@@ -27,15 +27,6 @@ final class ShopStore
     private static final int MOST_FILES = 200;
     private static final long MOST_BYTES = 20 * 1024 * 1024;
 
-    /** @param isSample whether it was there from the start */
-    record Stored(String bucket, String key, byte[] content, Instant at, boolean isSample)
-    {
-        String path()
-        {
-            return this.bucket + "/" + this.key;
-        }
-    }
-
     ShopStore() throws IOException
     {
         ClassPathUtils.consumeAsPaths("demo/store", root -> {
@@ -101,6 +92,15 @@ final class ShopStore
         }
         catch (IOException e) {
             throw new UncheckedIOException(e);
+        }
+    }
+
+    /** @param isSample whether it was there from the start */
+    record Stored(String bucket, String key, byte[] content, Instant at, boolean isSample)
+    {
+        String path()
+        {
+            return this.bucket + "/" + this.key;
         }
     }
 }

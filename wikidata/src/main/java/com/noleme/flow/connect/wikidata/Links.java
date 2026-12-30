@@ -20,8 +20,6 @@ record Links(Wikidata wikidata, WikidataTrail trail)
 {
     private static final Logger logger = LoggerFactory.getLogger(Links.class);
 
-    private record Link(String from, String link, String to) {}
-
     List<Map<String, Object>> from(Collection<String> items) throws IOException, InterruptedException
     {
         var seen = new LinkedHashSet<>(items);
@@ -72,4 +70,6 @@ record Links(Wikidata wikidata, WikidataTrail trail)
             return (Map<String, Object>) row;
         }).toList();
     }
+
+    private record Link(String from, String link, String to) {}
 }

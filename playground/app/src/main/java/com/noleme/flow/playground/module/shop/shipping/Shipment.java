@@ -11,8 +11,6 @@ public record Shipment(String order, String customer, Carrier carrier, LocalDate
     /* Who lives on an island, where only the post goes */
     private static final String ISLANDER = "farid";
 
-    public record Routed(FlowOut<Order> courier, FlowOut<Order> post) {}
-
     /** Fails if the carrier doesn't go there. */
     public static Shipment of(Order order, Carrier by)
     {
@@ -42,4 +40,6 @@ public record Shipment(String order, String customer, Carrier carrier, LocalDate
             case POST -> true;
         };
     }
+
+    public record Routed(FlowOut<Order> courier, FlowOut<Order> post) {}
 }

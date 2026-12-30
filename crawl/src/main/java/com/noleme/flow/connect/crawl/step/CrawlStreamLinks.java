@@ -19,13 +19,10 @@ public final class CrawlStreamLinks implements Transformer<WebPage, Generator<St
     private final Transformer<WebPage, List<URI>> all;
     private final Links links;
 
-    public enum Links { ALL, SAME_SITE, OTHER_SITES }
-
     public CrawlStreamLinks(
         @JsonPropertyDescription("A CSS selector for the elements with links, such as `nav a[href]` or `img[src]`") @JsonProperty(defaultValue = "a[href]") String select,
         @JsonPropertyDescription("Which links to keep, by where they lead") @JsonProperty(defaultValue = "ALL") Links links
-    )
-    {
+    ) {
         this.all = FlowCrawl.links(select);
         this.links = links;
     }
@@ -49,4 +46,6 @@ public final class CrawlStreamLinks implements Transformer<WebPage, Generator<St
     {
         return address.getRawAuthority().equalsIgnoreCase(String.valueOf(URI.create(page.address()).getRawAuthority()));
     }
+
+    public enum Links { ALL, SAME_SITE, OTHER_SITES }
 }

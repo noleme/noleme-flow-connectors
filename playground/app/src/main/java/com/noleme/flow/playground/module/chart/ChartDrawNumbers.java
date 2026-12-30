@@ -17,8 +17,7 @@ public record ChartDrawNumbers(
     @JsonPropertyDescription("The columns with the numbers. By default, all numeric columns") Optional<List<String>> y,
     @JsonPropertyDescription(ChartSettings.TITLE) Optional<String> title,
     @JsonPropertyDescription(ChartSettings.UNIT) Optional<String> unit
-) implements Transformer<DataFrame, Chart>
-{
+) implements Transformer<DataFrame, Chart> {
     public ChartDrawNumbers
     {
         Series.requireColumns(y);

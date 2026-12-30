@@ -18,17 +18,10 @@ public final class FilesWriteItems extends Slice<FilesWriteItems.Lines, FlowOut<
     private final FilesFolder folder;
     private final boolean gzip;
 
-    /**
-     * @param lines the items, each of which makes a line
-     * @param name that of the file, in the folder
-     */
-    public record Lines(FlowOut<?> lines, FlowOut<?> name) {}
-
     public FilesWriteItems(
         FilesFolder folder,
         @JsonPropertyDescription("Compresses the file with gzip") @JsonProperty(defaultValue = "false") boolean gzip
-    )
-    {
+    ) {
         super("write items");
         this.folder = folder;
         this.gzip = gzip;
@@ -43,4 +36,10 @@ public final class FilesWriteItems extends Slice<FilesWriteItems.Lines, FlowOut<
             .pipe(new FilesWriteLines(file, this.gzip ? GZIPOutputStream::new : out -> out))
         ;
     }
+
+    /**
+     * @param lines the items, each of which makes a line
+     * @param name that of the file, in the folder
+     */
+    public record Lines(FlowOut<?> lines, FlowOut<?> name) {}
 }

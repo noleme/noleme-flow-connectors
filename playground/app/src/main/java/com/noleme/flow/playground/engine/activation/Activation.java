@@ -23,8 +23,7 @@ public record Activation(
     Optional<Instant> startedAt,
     Optional<Instant> stopAskedAt,
     Optional<Instant> endedAt
-)
-{
+) {
     /**
      * @param yaml the text that it runs, whether or not that was saved
      * @param outcome an {@link Outcome}: up to now while it runs. A lost one has none, nor has one that was stopped before its turn

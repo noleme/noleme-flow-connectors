@@ -33,8 +33,7 @@ public final class S3MoveObjects extends Slice<FlowOut<S3Location>, FlowOut<S3Lo
         S3Client client,
         String bucket,
         @JsonPropertyDescription("Text added before the key of each object") String prefix
-    )
-    {
+    ) {
         this(client, from -> new S3Location(bucket, prefix + from.key()));
     }
 

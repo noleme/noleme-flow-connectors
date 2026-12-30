@@ -18,8 +18,7 @@ public record CallsModule() implements FlowModule<None>
     public record Greeting(
         @JsonPropertyDescription("Who is called") String name,
         @JsonPropertyDescription("How many times") @JsonProperty(defaultValue = "1") int times
-    ) implements Extractor<String>
-    {
+    ) implements Extractor<String> {
         @Override
         public String extract()
         {

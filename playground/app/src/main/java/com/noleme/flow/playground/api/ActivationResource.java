@@ -43,9 +43,6 @@ public class ActivationResource
     private final Access access;
     private final PageProperties properties;
 
-    /** @param step as in {@code orders/split} for one of a flow that is a step */
-    public record Paced(String step, Pace pace) {}
-
     ActivationResource(Scheduler scheduler, ActivationStore store, Access access, PageProperties properties)
     {
         this.scheduler = scheduler;
@@ -71,8 +68,7 @@ public class ActivationResource
         @RestQuery @DefaultValue("DESC") Page.Order order,
         @RestQuery @DefaultValue("1") int page,
         @RestQuery @DefaultValue("25") int size
-    )
-    {
+    ) {
         var isOfOne = flow.isPresent();
         flow.ifPresentOrElse(one -> this.access.flow(Role.VIEWER, one), () -> this.access.check(Role.VIEWER, workspace));
         return Answer.of(this.store.some(
@@ -179,4 +175,7 @@ public class ActivationResource
         this.access.flow(role, activation.flow());
         return activation;
     }
+
+    /** @param step as in {@code orders/split} for one of a flow that is a step */
+    public record Paced(String step, Pace pace) {}
 }

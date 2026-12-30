@@ -21,18 +21,6 @@ final class KeptAnswers
 {
     private final AsyncCache<Asked, Made> answers;
 
-    /** What an answer is for. Nothing has to forget the answers of a flow that is saved, or whose endpoint is set again: no call asks for them anymore. */
-    record Asked(Endpoint endpoint, Stamp stamp, ObjectNode given)
-    {
-        /** About how many bytes it takes: a caller chooses what it gives, so it counts as much as the answer. */
-        private long size()
-        {
-            return 500 + 100L * this.stamp.usable().size() + 2L * this.given.toString().length();
-        }
-    }
-
-    private record Made(Answered answered, Instant at) {}
-
     /** @param maxBytes of all of them. Those that are asked for the least go first */
     KeptAnswers(long maxBytes)
     {
@@ -77,4 +65,16 @@ final class KeptAnswers
             throw e;
         }
     }
+
+    /** What an answer is for. Nothing has to forget the answers of a flow that is saved, or whose endpoint is set again: no call asks for them anymore. */
+    record Asked(Endpoint endpoint, Stamp stamp, ObjectNode given)
+    {
+        /** About how many bytes it takes: a caller chooses what it gives, so it counts as much as the answer. */
+        private long size()
+        {
+            return 500 + 100L * this.stamp.usable().size() + 2L * this.given.toString().length();
+        }
+    }
+
+    private record Made(Answered answered, Instant at) {}
 }

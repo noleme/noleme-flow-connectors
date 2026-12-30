@@ -51,8 +51,7 @@ public record KafkaProperties(
     Duration farAhead,
     Duration onItsWay,
     Duration betweenTimes
-)
-{
+) {
     public static final KafkaProperties DEFAULT = new KafkaProperties(
         Duration.ofSeconds(1),
         1000,

@@ -21,8 +21,6 @@ public final class FakeWeb implements AutoCloseable
     private final List<Request> requests = new CopyOnWriteArrayList<>();
     private final HttpServer server;
 
-    public record Request(String method, String uri, Map<String, List<String>> headers, String body) {}
-
     public FakeWeb() throws IOException
     {
         this.server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
@@ -98,4 +96,6 @@ public final class FakeWeb implements AutoCloseable
     {
         this.server.stop(0);
     }
+
+    public record Request(String method, String uri, Map<String, List<String>> headers, String body) {}
 }

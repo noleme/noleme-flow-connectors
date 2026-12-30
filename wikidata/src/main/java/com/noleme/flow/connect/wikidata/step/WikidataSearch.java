@@ -18,8 +18,7 @@ public record WikidataSearch<I>(
     Wikidata wikidata,
     @JsonPropertyDescription("What to look for: `ITEMS`, such as people and places, or `PROPERTIES`, such as `influenced by`") @JsonProperty(defaultValue = "ITEMS") Among among,
     @JsonPropertyDescription("How many to return at most. Items with that exact name come first, and the best known before the others") @JsonProperty(defaultValue = "5") @Limits(min = 1, max = 50) int first
-) implements Transformer<I, Collection<Map<String, Object>>>
-{
+) implements Transformer<I, Collection<Map<String, Object>>> {
     @Override
     public Collection<Map<String, Object>> transform(I name) throws Exception
     {

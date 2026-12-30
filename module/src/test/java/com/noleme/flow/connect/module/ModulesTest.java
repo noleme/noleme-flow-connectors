@@ -89,15 +89,6 @@ class ModulesTest
     /** Of someone else. */
     public record Contacts() implements FlowModule<None>
     {
-        public record Contact(String name, @JsonProperty(defaultValue = ";") char separator) implements Extractor<String>
-        {
-            @Override
-            public String extract()
-            {
-                return this.name + ", by " + this.separator;
-            }
-        }
-
         @Override
         public ModuleName name()
         {
@@ -120,6 +111,15 @@ class ModulesTest
         public List<NodeType<None, ?>> types()
         {
             return List.of(NodeType.of("contact", "A contact", Contact.class));
+        }
+
+        public record Contact(String name, @JsonProperty(defaultValue = ";") char separator) implements Extractor<String>
+        {
+            @Override
+            public String extract()
+            {
+                return this.name + ", by " + this.separator;
+            }
         }
     }
 

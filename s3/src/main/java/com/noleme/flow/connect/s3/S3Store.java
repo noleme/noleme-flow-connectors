@@ -26,8 +26,7 @@ public record S3Store(
     Optional<Secret> secretKey,
     @JsonPropertyDescription("The session token that comes with temporary keys") Optional<Secret> sessionToken,
     @JsonPropertyDescription("The time limit for a request, with its retries. No limit if empty") Optional<Duration> timeout
-)
-{
+) {
     public S3Store
     {
         if (accessKey.isPresent() != secretKey.isPresent())

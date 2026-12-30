@@ -15,8 +15,7 @@ import java.util.Map;
 public record DflibFilterRows(
     @JsonPropertyDescription("The rows to keep, as in `long(amount) > 1000 and customer = 'ada'`" + Expressions.TYPED) String condition,
     @InputsOf("condition") Map<String, Object> inputs
-) implements Transformer<DataFrame, DataFrame>
-{
+) implements Transformer<DataFrame, DataFrame> {
     public DflibFilterRows(String condition)
     {
         this(condition, Map.of());

@@ -28,8 +28,7 @@ public final class ResilienceRetry implements Wrapper
         @JsonPropertyDescription("How many attempts to make, including the first one") @JsonProperty(defaultValue = "3") @Limits(min = 2, max = 20) int attempts,
         @JsonPropertyDescription("About how long to wait before the second attempt") @JsonProperty(defaultValue = "PT0.5S") Duration pause,
         @JsonPropertyDescription("How much longer each wait is than the previous one: `2` doubles it") @JsonProperty(defaultValue = "2") @Limits(min = 1, max = 10) double slower
-    )
-    {
+    ) {
         var retry = Retry.of("step", RetryConfig.custom()
             .maxAttempts(attempts)
             .intervalFunction(IntervalFunction.ofExponentialRandomBackoff(pause, slower))

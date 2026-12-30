@@ -19,8 +19,7 @@ public final class ShopCheckOrders extends Slice<FlowOut<Order>, Checked>
     public ShopCheckOrders(
         @JsonPropertyDescription("In cents: a smaller order is rejected") @JsonProperty(defaultValue = "0") @Limits(min = 0) long minAmount,
         @JsonPropertyDescription("Orders in any other currency are rejected") List<Currency> currencies
-    )
-    {
+    ) {
         super("check orders");
         this.check = new OrderCheck(minAmount, currencies);
     }

@@ -24,10 +24,7 @@ public record FlowJoinLists<I extends Collection<?>, J extends Collection<?>>(
     @JsonPropertyDescription("The field to match on, for `KEYED`, `KEYED_LEFT` and `EXCEPT`") Optional<String> on,
     @JsonPropertyDescription("The name of this field in the other list, if it differs") Optional<String> otherOn,
     @JsonPropertyDescription("The maximum number of pairs, for `CROSS`: they are all in memory") @JsonProperty(defaultValue = "1000000") @Limits(min = 1) int most
-) implements BiTransformer<I, J, Collection<Object>>
-{
-    public enum How { KEYED, KEYED_LEFT, EXCEPT, CONCATENATE, ZIP, CROSS }
-
+) implements BiTransformer<I, J, Collection<Object>> {
     public FlowJoinLists
     {
         boolean isKeyed = switch (how) {
@@ -82,4 +79,6 @@ public record FlowJoinLists<I extends Collection<?>, J extends Collection<?>>(
         var fields = others.stream().map(Items::fields).toList();
         return items.stream().map(Items::fields).<Object>flatMap(item -> fields.stream().map(other -> Items.merged(item, other))).toList();
     }
+
+    public enum How { KEYED, KEYED_LEFT, EXCEPT, CONCATENATE, ZIP, CROSS }
 }

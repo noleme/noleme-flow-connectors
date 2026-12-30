@@ -18,10 +18,6 @@ import java.util.Optional;
  */
 public record SavedFlow(String id, Optional<String> name, String title, String workspace, long version, String yaml, Instant updatedAt, Map<String, Place> layout)
 {
-    public record Place(double x, double y) {}
-
-    public record Version(long version, Instant savedAt) {}
-
     public SavedFlow
     {
         layout = Map.copyOf(layout);
@@ -32,4 +28,8 @@ public record SavedFlow(String id, Optional<String> name, String title, String w
     {
         return new RunContext(Optional.of(this.id), this.name, Optional.of(this.title), time);
     }
+
+    public record Place(double x, double y) {}
+
+    public record Version(long version, Instant savedAt) {}
 }

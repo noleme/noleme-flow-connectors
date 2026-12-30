@@ -51,17 +51,6 @@ public final class Broker
     private volatile boolean isReadFromTheEnd;
     private volatile Duration waited = Duration.ZERO;
 
-    private record Entry(Optional<String> key, String text, long timestamp, BooleanSupplier ready) {}
-
-    private static final class Partition
-    {
-        final List<Entry> entries = new CopyOnWriteArrayList<>();
-        final List<Long> delivered = new CopyOnWriteArrayList<>();
-        volatile long committed;
-        volatile boolean isLost;
-        volatile boolean isCommittedLately;
-    }
-
     public Broker topic(String name, int partitions)
     {
         this.topics.put(name, IntStream.range(0, partitions).mapToObj(_ -> new Partition()).toList());
@@ -274,6 +263,17 @@ public final class Broker
     private void add(String topic, int partition, Entry entry)
     {
         this.topics.get(topic).get(partition).entries.add(entry);
+    }
+
+    private record Entry(Optional<String> key, String text, long timestamp, BooleanSupplier ready) {}
+
+    private static final class Partition
+    {
+        final List<Entry> entries = new CopyOnWriteArrayList<>();
+        final List<Long> delivered = new CopyOnWriteArrayList<>();
+        volatile long committed;
+        volatile boolean isLost;
+        volatile boolean isCommittedLately;
     }
 
     /**

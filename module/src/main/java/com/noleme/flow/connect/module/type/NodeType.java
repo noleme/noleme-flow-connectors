@@ -46,8 +46,7 @@ public record NodeType<R, C extends Record>(
     Class<C> settings,
     Binding<R, C> binding,
     Optional<StepClass> step
-)
-{
+) {
     public NodeType(String name, String description, Kind kind, List<Port> inputs, List<Port> outputs, Class<C> settings, Binding<R, C> binding)
     {
         this(name, description, kind, inputs, outputs, settings, binding, Optional.empty());
@@ -73,54 +72,6 @@ public record NodeType<R, C extends Record>(
     public Object bind(R resource, C settings, List<Object> inputs, Supplier<Pace> pace)
     {
         return this.binding instanceof Paced<R, C> paced ? paced.bind(resource, settings, inputs, pace) : this.binding.bind(resource, settings, inputs);
-    }
-
-    public record Port(String name, Class<?> type)
-    {
-        /** An {@code Object} may be anything: only the run tells. */
-        public boolean accepts(Port from)
-        {
-            return this.type.isAssignableFrom(from.type()) || from.type() == Object.class;
-        }
-    }
-
-    /** Creates its nodes, bound to those it is given. */
-    @FunctionalInterface
-    public interface Binding<R, C>
-    {
-        Object bind(R resource, C settings, List<Object> inputs);
-    }
-
-    /** Starts a stream that a run can hold back. */
-    private sealed interface Paced<R, C> extends Binding<R, C>
-    {
-        Object bind(R resource, C settings, List<Object> inputs, Supplier<Pace> pace);
-
-        @Override
-        default Object bind(R resource, C settings, List<Object> inputs)
-        {
-            return this.bind(resource, settings, inputs, () -> Pace.GO_ON);
-        }
-    }
-
-    private record Streaming<R, C>(BiFunction<R, C, Transformer<Object, Generator<Object>>> actor) implements Paced<R, C>
-    {
-        @Override
-        public Object bind(R resource, C settings, List<Object> inputs, Supplier<Pace> pace)
-        {
-            var streams = this.actor.apply(resource, settings);
-            return node(inputs, 0).stream(value -> Held.of(streams.transform(value), pace));
-        }
-    }
-
-    private record StreamingSlice<R, O, S extends Slice<?, ?>>(StepClass step, BiFunction<S, UnaryOperator<Generator<O>>, S> through, boolean isEndless) implements Paced<R, Arguments>
-    {
-        @Override
-        public Object bind(R resource, Arguments settings, List<Object> inputs, Supplier<Pace> pace)
-        {
-            var slice = this.through.apply((S) this.step.made().make(resource, settings), items -> Held.of(items, pace));
-            return applied(slice, this.step, inputs);
-        }
     }
 
     /**
@@ -225,6 +176,54 @@ public record NodeType<R, C extends Record>(
         }
         catch (ReflectiveOperationException e) {
             throw new IllegalStateException(e);
+        }
+    }
+
+    public record Port(String name, Class<?> type)
+    {
+        /** An {@code Object} may be anything: only the run tells. */
+        public boolean accepts(Port from)
+        {
+            return this.type.isAssignableFrom(from.type()) || from.type() == Object.class;
+        }
+    }
+
+    /** Creates its nodes, bound to those it is given. */
+    @FunctionalInterface
+    public interface Binding<R, C>
+    {
+        Object bind(R resource, C settings, List<Object> inputs);
+    }
+
+    /** Starts a stream that a run can hold back. */
+    private sealed interface Paced<R, C> extends Binding<R, C>
+    {
+        Object bind(R resource, C settings, List<Object> inputs, Supplier<Pace> pace);
+
+        @Override
+        default Object bind(R resource, C settings, List<Object> inputs)
+        {
+            return this.bind(resource, settings, inputs, () -> Pace.GO_ON);
+        }
+    }
+
+    private record Streaming<R, C>(BiFunction<R, C, Transformer<Object, Generator<Object>>> actor) implements Paced<R, C>
+    {
+        @Override
+        public Object bind(R resource, C settings, List<Object> inputs, Supplier<Pace> pace)
+        {
+            var streams = this.actor.apply(resource, settings);
+            return node(inputs, 0).stream(value -> Held.of(streams.transform(value), pace));
+        }
+    }
+
+    private record StreamingSlice<R, O, S extends Slice<?, ?>>(StepClass step, BiFunction<S, UnaryOperator<Generator<O>>, S> through, boolean isEndless) implements Paced<R, Arguments>
+    {
+        @Override
+        public Object bind(R resource, Arguments settings, List<Object> inputs, Supplier<Pace> pace)
+        {
+            var slice = this.through.apply((S) this.step.made().make(resource, settings), items -> Held.of(items, pace));
+            return applied(slice, this.step, inputs);
         }
     }
 }

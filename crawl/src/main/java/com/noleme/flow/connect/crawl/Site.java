@@ -38,16 +38,6 @@ final class Site
 
     private static final HttpClient CLIENT = HttpClient.newBuilder().followRedirects(Redirect.NEVER).build();
 
-    sealed interface Answer
-    {
-        record Found(WebPage page) implements Answer {}
-        record Moved(URI to) implements Answer {}
-        /** There is nothing to read there, and why. */
-        record Nothing(String reason) implements Answer {}
-        /** The site didn't give it, or not in time: it may be down. */
-        record Silence(String reason) implements Answer {}
-    }
-
     /** @param address of any of its pages */
     Site(URI address, CrawlProperties properties)
     {
@@ -208,5 +198,15 @@ final class Site
         catch (IllegalArgumentException _) {
             return false;
         }
+    }
+
+    sealed interface Answer
+    {
+        record Found(WebPage page) implements Answer {}
+        record Moved(URI to) implements Answer {}
+        /** There is nothing to read there, and why. */
+        record Nothing(String reason) implements Answer {}
+        /** The site didn't give it, or not in time: it may be down. */
+        record Silence(String reason) implements Answer {}
     }
 }

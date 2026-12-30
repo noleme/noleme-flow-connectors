@@ -34,14 +34,6 @@ final class ShopDatabase
         begin delete from orders where rowid = (select min(rowid) from orders); end;
         """;
 
-    record Order(String customer, BigDecimal amount, String currency, Optional<String> at) {}
-    record Priced(String sku, String name, BigDecimal price, Optional<BigDecimal> before) {}
-
-    private interface Row<T>
-    {
-        T of(ResultSet row) throws SQLException;
-    }
-
     ShopDatabase(@ConfigProperty(name = "playground.demo") boolean isDemo) throws SQLException, IOException
     {
         this.connection = isDemo ? Optional.of(filled()) : Optional.empty();
@@ -98,5 +90,13 @@ final class ShopDatabase
             statement.executeUpdate(ONLY_THE_LATEST);
         }
         return connection;
+    }
+
+    record Order(String customer, BigDecimal amount, String currency, Optional<String> at) {}
+    record Priced(String sku, String name, BigDecimal price, Optional<BigDecimal> before) {}
+
+    private interface Row<T>
+    {
+        T of(ResultSet row) throws SQLException;
     }
 }

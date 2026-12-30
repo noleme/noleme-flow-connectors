@@ -20,8 +20,7 @@ public final class FilesOpenFolder extends Slice<Void, Contents>
         FilesFolder folder,
         @JsonPropertyDescription("Which files to read: `*.csv` in the folder itself, or `**.csv` in subfolders too") @JsonProperty(defaultValue = "**") String glob,
         @JsonPropertyDescription("Maximum number of files open at the same time") @JsonProperty(defaultValue = "1") @Limits(min = 1, max = 64) int atOnce
-    )
-    {
+    ) {
         super("open folder");
         this.folder = folder;
         this.glob = glob;

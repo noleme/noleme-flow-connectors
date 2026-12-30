@@ -16,8 +16,7 @@ public record HttpGet(
     HttpSession api,
     @JsonPropertyDescription("A path under the connection's base address, such as `rates`, or a full address if it has none") String path,
     @InputsOf("path") Map<String, Object> inputs
-) implements Extractor<InputStream>
-{
+) implements Extractor<InputStream> {
     public HttpGet(HttpSession api, String path)
     {
         this(api, path, Map.of());

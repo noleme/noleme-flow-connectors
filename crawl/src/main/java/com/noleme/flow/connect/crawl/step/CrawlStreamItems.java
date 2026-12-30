@@ -21,8 +21,7 @@ public final class CrawlStreamItems implements Transformer<WebPage, Generator<Ma
     public CrawlStreamItems(
         @JsonPropertyDescription("A CSS selector for the elements to extract, such as `li.product`. Each one becomes an item") String each,
         @JsonPropertyDescription("The fields to extract from each element") List<CrawlField> fields
-    )
-    {
+    ) {
         this.extract = FlowCrawl.extractEach(each, fields);
     }
 

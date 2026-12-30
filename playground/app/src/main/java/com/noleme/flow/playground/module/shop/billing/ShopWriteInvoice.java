@@ -12,8 +12,7 @@ import com.noleme.flow.playground.module.shop.order.Order;
 public record ShopWriteInvoice(
     @JsonPropertyDescription("The VAT rate, in percent. Order amounts already include it") @JsonProperty(defaultValue = "20") @Limits(min = 0, max = 100) int vat,
     @JsonPropertyDescription("How many days the customer has to pay") @JsonProperty(defaultValue = "30") @Limits(min = 0) int days
-) implements Transformer<Order, Invoice>
-{
+) implements Transformer<Order, Invoice> {
     @Override
     public Invoice transform(Order order)
     {

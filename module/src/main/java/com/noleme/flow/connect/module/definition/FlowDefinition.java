@@ -133,8 +133,7 @@ public record FlowDefinition(Optional<String> description, Map<String, Connectio
         Optional<Boolean> nonFatal,
         Map<String, ObjectNode> with,
         Map<String, Change> inside
-    )
-    {
+    ) {
         public Step
         {
             connection = connection == null ? Optional.empty() : connection;
@@ -162,8 +161,7 @@ public record FlowDefinition(Optional<String> description, Map<String, Connectio
         Optional<Boolean> nonFatal,
         Optional<Map<String, ObjectNode>> with,
         Map<String, Change> inside
-    )
-    {
+    ) {
         private static final Change NONE = new Change(null, null, null, null, null, null);
 
         public Change

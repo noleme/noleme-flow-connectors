@@ -29,14 +29,6 @@ public class ModuleResource
     private final VariableRegistry variables;
     private final Access access;
 
-    public record Text(String yaml) {}
-    record Part(String yaml, String step) {}
-    /**
-     * @param name what the class is named after
-     * @param flow the id of the one that it is the text of
-     */
-    record Named(String yaml, String name, Optional<String> flow) {}
-
     ModuleResource(Flows flows, VariableRegistry variables, Access access)
     {
         this.flows = flows;
@@ -85,4 +77,12 @@ public class ModuleResource
         this.access.check(Role.VIEWER, workspace);
         return Answer.of(this.flows.inside(workspace, part.yaml(), part.step()));
     }
+
+    public record Text(String yaml) {}
+    record Part(String yaml, String step) {}
+    /**
+     * @param name what the class is named after
+     * @param flow the id of the one that it is the text of
+     */
+    record Named(String yaml, String name, Optional<String> flow) {}
 }

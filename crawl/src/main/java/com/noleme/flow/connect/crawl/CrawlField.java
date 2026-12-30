@@ -21,8 +21,7 @@ public record CrawlField(
     @JsonPropertyDescription("Reads this attribute, such as `href`, instead of the text. Relative links become full addresses") Optional<String> attribute,
     @JsonPropertyDescription("Returns every match as a list, instead of the first one only") @JsonProperty(defaultValue = "false") boolean all,
     @JsonPropertyDescription("Skips items without this field, such as pages that aren't about a product") @JsonProperty(defaultValue = "false") boolean required
-)
-{
+) {
     public CrawlField
     {
         select.ifPresent(CrawlField::requireSelector);

@@ -14,8 +14,7 @@ import java.util.Map;
 public record WikidataQuery(
     Wikidata wikidata,
     @JsonPropertyDescription("The query, in SPARQL. The usual prefixes, such as `wd:` and `wdt:`, are known. Add a `LIMIT` for it to stay small") String sparql
-) implements Extractor<Collection<Map<String, Object>>>
-{
+) implements Extractor<Collection<Map<String, Object>>> {
     @Override
     public Collection<Map<String, Object>> extract() throws Exception
     {

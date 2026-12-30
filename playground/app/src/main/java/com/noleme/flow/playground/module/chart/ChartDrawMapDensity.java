@@ -23,8 +23,7 @@ public record ChartDrawMapDensity(
     @JsonPropertyDescription(ChartSettings.SCALE) @JsonProperty(defaultValue = "LINEAR") Scale scale,
     @JsonPropertyDescription("The base color of the shades") @JsonProperty(defaultValue = "BLUE") Shades shades,
     @JsonPropertyDescription(ChartSettings.TITLE) Optional<String> title
-) implements Transformer<DataFrame, Chart>
-{
+) implements Transformer<DataFrame, Chart> {
     @Override
     public Chart transform(DataFrame table)
     {

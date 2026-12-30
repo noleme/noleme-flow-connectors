@@ -20,14 +20,6 @@ public final class Database
     private final Kind kind;
     private final DataSource source;
 
-    public enum Kind { SQLITE, POSTGRESQL }
-
-    @FunctionalInterface
-    public interface Row<T>
-    {
-        T read(ResultSet row) throws SQLException;
-    }
-
     public Database(Kind kind, DataSource source)
     {
         this.kind = Objects.requireNonNull(kind, "kind cannot be null");
@@ -69,5 +61,13 @@ public final class Database
         for (int i = 0; i < values.length; i++)
             statement.setObject(i + 1, values[i]);
         return statement;
+    }
+
+    public enum Kind { SQLITE, POSTGRESQL }
+
+    @FunctionalInterface
+    public interface Row<T>
+    {
+        T read(ResultSet row) throws SQLException;
     }
 }

@@ -50,24 +50,6 @@ public final class Wikidata implements AutoCloseable
 
     private static final Logger logger = LoggerFactory.getLogger(Wikidata.class);
 
-    public enum Among { ITEMS, PROPERTIES }
-
-    /** @param item that it is about */
-    private record Cell(String item, int column) {}
-
-    /**
-     * @param content what it tells in JSON, or else its text
-     * @param pause how long it asks to wait before the next question
-     */
-    private record Answer(int status, JsonNode content, Duration pause)
-    {
-        /** The search tells it in what is an answer like any other. */
-        boolean isBusy()
-        {
-            return List.of(429, 503).contains(this.status) || BUSY.matcher(this.content.at("/error/code").asString("")).find();
-        }
-    }
-
     /** Whoever opens one closes it. */
     public Wikidata(WikidataProperties properties)
     {
@@ -295,5 +277,23 @@ public final class Wikidata implements AutoCloseable
     public void close()
     {
         this.client.shutdownNow();
+    }
+
+    public enum Among { ITEMS, PROPERTIES }
+
+    /** @param item that it is about */
+    private record Cell(String item, int column) {}
+
+    /**
+     * @param content what it tells in JSON, or else its text
+     * @param pause how long it asks to wait before the next question
+     */
+    private record Answer(int status, JsonNode content, Duration pause)
+    {
+        /** The search tells it in what is an answer like any other. */
+        boolean isBusy()
+        {
+            return List.of(429, 503).contains(this.status) || BUSY.matcher(this.content.at("/error/code").asString("")).find();
+        }
     }
 }

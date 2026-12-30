@@ -37,17 +37,6 @@ public final class FlowCheck
 {
     private FlowCheck() {}
 
-    /**
-     * What has a flow as a step.
-     *
-     * @param config filled: a reference that is left in it has no value yet
-     * @param linked what each of its links gives before the run, in their order. Empty for one that is blank
-     */
-    private record User(ObjectNode config, List<Optional<Argument>> linked) {}
-
-    /** Steps that use a flow in the same way are looked at once: with two of them at each level, there are 65,536 sixteen levels down. */
-    private record Use(FlowDefinition flow, User user, List<String> within) {}
-
     /** Its references are checked with the default of each input, or else its example. Without any, they wait for a run. A variable has an example. */
     public static CheckedFlow of(FlowDefinition flow, Catalogue catalogue)
     {
@@ -237,4 +226,15 @@ public final class FlowCheck
         }
         return results;
     }
+
+    /**
+     * What has a flow as a step.
+     *
+     * @param config filled: a reference that is left in it has no value yet
+     * @param linked what each of its links gives before the run, in their order. Empty for one that is blank
+     */
+    private record User(ObjectNode config, List<Optional<Argument>> linked) {}
+
+    /** Steps that use a flow in the same way are looked at once: with two of them at each level, there are 65,536 sixteen levels down. */
+    private record Use(FlowDefinition flow, User user, List<String> within) {}
 }

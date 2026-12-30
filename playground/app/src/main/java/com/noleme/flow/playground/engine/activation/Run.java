@@ -76,36 +76,6 @@ final class Run
     private static final int REFUSALS = 3;
     private static final Logger logger = LoggerFactory.getLogger(Run.class);
 
-    /** Why it has to stop before its end. */
-    enum Reason { ASKED, TOO_LONG, SERVER }
-
-    /** Where it is written. */
-    record Stores(ActivationStore activations, MeasureStore measures) {}
-
-    /** @param longest how long it can take. Empty if it never has to end */
-    record Work(Asked asked, Callable<Ready> ready, Optional<Duration> longest) {}
-
-    /** A flow that is given its inputs, and the connections of its steps. Closing it closes what was opened for this run. */
-    record Ready(Checked flow, OpenConnections connections, AutoCloseable own) implements AutoCloseable
-    {
-        @Override
-        public void close() throws Exception
-        {
-            this.own.close();
-        }
-    }
-
-    /** @param output what the flow gave, whole. Empty unless it succeeded */
-    record Result(State state, Outcome outcome, Optional<Output> output, boolean isTooLong)
-    {
-        private static final Result STOPPED = new Result(State.STOPPED, Outcome.NONE, Optional.empty(), false);
-
-        private static Result unwritable(Throwable cause)
-        {
-            return new Result(State.FAILED, Outcome.NONE.because("What it did can't be written: " + InvalidFlow.firstLine(cause)), Optional.empty(), false);
-        }
-    }
-
     /** @param server is told of its steps too, for the metrics of all the runs */
     Run(Work work, Stores stores, Room room, SchedulerProperties properties, HistoryProperties history, FlowListener server)
     {
@@ -385,6 +355,36 @@ final class Run
         }
         finally {
             LogCapture.CURRENT.remove();
+        }
+    }
+
+    /** Why it has to stop before its end. */
+    enum Reason { ASKED, TOO_LONG, SERVER }
+
+    /** Where it is written. */
+    record Stores(ActivationStore activations, MeasureStore measures) {}
+
+    /** @param longest how long it can take. Empty if it never has to end */
+    record Work(Asked asked, Callable<Ready> ready, Optional<Duration> longest) {}
+
+    /** A flow that is given its inputs, and the connections of its steps. Closing it closes what was opened for this run. */
+    record Ready(Checked flow, OpenConnections connections, AutoCloseable own) implements AutoCloseable
+    {
+        @Override
+        public void close() throws Exception
+        {
+            this.own.close();
+        }
+    }
+
+    /** @param output what the flow gave, whole. Empty unless it succeeded */
+    record Result(State state, Outcome outcome, Optional<Output> output, boolean isTooLong)
+    {
+        private static final Result STOPPED = new Result(State.STOPPED, Outcome.NONE, Optional.empty(), false);
+
+        private static Result unwritable(Throwable cause)
+        {
+            return new Result(State.FAILED, Outcome.NONE.because("What it did can't be written: " + InvalidFlow.firstLine(cause)), Optional.empty(), false);
         }
     }
 }

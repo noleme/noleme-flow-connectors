@@ -175,9 +175,6 @@ public final class ClaudeCodeModel implements AgentModel
         }
     }
 
-    /** @param words what isn't an event */
-    private record Output(Optional<JsonNode> result, String words) {}
-
     /** Each line is an event. Without a listener, there is only the last one. */
     private Output read(BufferedReader from, Consumer<JsonNode> listener) throws IOException
     {
@@ -257,6 +254,9 @@ public final class ClaudeCodeModel implements AgentModel
             logger.warn("The folder of the conversations is left", e);
         }
     }
+
+    /** @param words what isn't an event */
+    private record Output(Optional<JsonNode> result, String words) {}
 
     @FunctionalInterface
     private interface Folder

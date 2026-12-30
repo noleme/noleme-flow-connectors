@@ -93,25 +93,6 @@ public class Scheduler
     private static final Duration GRACE = Duration.ofSeconds(1);
     private static final Logger logger = LoggerFactory.getLogger(Scheduler.class);
 
-    /**
-     * How a call ended.
-     *
-     * @param id that of its activation
-     * @param state {@code LOST} if the server is stopping
-     * @param isTooLong true if it took more than it could. A step that ignores its interruption may still run
-     * @param output what the flow gave, whole. Empty unless it succeeded
-     */
-    public record Called(String id, State state, boolean isTooLong, Optional<Output> output) {}
-
-    /** @param most how many can run at once */
-    public record Places(int most, int running, int waiting)
-    {
-        private static Places of(ThreadPoolExecutor pool)
-        {
-            return new Places(pool.getMaximumPoolSize(), pool.getActiveCount(), pool.getQueue().size());
-        }
-    }
-
     Scheduler(
         Flows flows,
         ActivationStore store,
@@ -123,8 +104,7 @@ public class Scheduler
         HistoryProperties history,
         ServerMeters meters,
         VariableRegistry variables
-    )
-    {
+    ) {
         this.flows = flows;
         this.store = store;
         this.schedules = schedules;
@@ -283,8 +263,7 @@ public class Scheduler
         ZonedDateTime moment,
         Duration longest,
         Runnable onceOver
-    )
-    {
+    ) {
         var given = given(checked.inputs(), inputs);
         var id = this.store.ask(flow.id(), flow.yaml(), given, Origin.CALL, moment);
         this.own.add(id);
@@ -498,5 +477,24 @@ public class Scheduler
         var flow = this.flows.read(saved.workspace(), asked.yaml()).forRun(Formats.JSON.readValue(asked.inputs(), new TypeReference<>() {}), saved.at(asked.moment()));
         var connections = this.flows.connect(flow);
         return new Ready(flow, connections, connections);
+    }
+
+    /**
+     * How a call ended.
+     *
+     * @param id that of its activation
+     * @param state {@code LOST} if the server is stopping
+     * @param isTooLong true if it took more than it could. A step that ignores its interruption may still run
+     * @param output what the flow gave, whole. Empty unless it succeeded
+     */
+    public record Called(String id, State state, boolean isTooLong, Optional<Output> output) {}
+
+    /** @param most how many can run at once */
+    public record Places(int most, int running, int waiting)
+    {
+        private static Places of(ThreadPoolExecutor pool)
+        {
+            return new Places(pool.getMaximumPoolSize(), pool.getActiveCount(), pool.getQueue().size());
+        }
     }
 }

@@ -35,9 +35,6 @@ public class DemoPage
     /* How the page names a flow in a link */
     private static final Pattern FLOW = Pattern.compile("(?<=\")flow:([a-z0-9-]+)");
 
-    /** Whatever else is sent with it is left out. */
-    public record Said(String text) {}
-
     DemoPage(Received received, ShopDatabase database, ShopStore store, Flows flows)
     {
         this.received = received;
@@ -131,4 +128,7 @@ public class DemoPage
     {
         return this.flows.named(flow).filter(one -> one.workspace().equals("demo")).map(one -> "/flows/" + one.id()).orElse("/w/demo/flows");
     }
+
+    /** Whatever else is sent with it is left out. */
+    public record Said(String text) {}
 }

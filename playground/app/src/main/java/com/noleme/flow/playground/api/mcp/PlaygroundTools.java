@@ -81,9 +81,6 @@ public final class PlaygroundTools
     private static final String TURN_INPUTS = "the inputs of each run by key, as texts. ${today} and ${yesterday} are the day of the turn and the one before, such as 2026-12-27, and the variables can be used too. Those that have a default can be left out";
     private static final String CONNECTIONS = "the whole text: connections:, and under it each one by its name, with its type, such as s3, and its config. What config takes is in the module of that type. For a password or a key, only the name of a secret, as in { secret: SHOP_PASSWORD }, and never its value: whoever runs the application sets it";
 
-    /** A module without the settings of its steps, which are long. */
-    public record About(String name, String description, Optional<String> connection, List<String> steps, List<String> wrappers) {}
-
     PlaygroundTools(ActivationResource activations, FlowResource flows, ModuleResource modules, BlueprintResource blueprints, WorkspaceResource workspaces, ScheduleResource schedules, EndpointResource endpoints, Look look, @ConfigProperty(name = "playground.mcp.max-value-bytes") int largestValue)
     {
         this.activations = activations;
@@ -107,8 +104,7 @@ public final class PlaygroundTools
     public List<Reachable> connections(
         @ToolArg(description = WORKSPACE, defaultValue = Workspace.DEFAULT) String workspace,
         @ToolArg(description = CONNECTIONS + ". The saved one when absent", required = false) String yaml
-    )
-    {
+    ) {
         var text = yaml == null ? this.workspaces.one(workspace).payload().yaml() : yaml;
         return this.workspaces.check(workspace, new WorkspaceResource.Text(text)).payload();
     }
@@ -118,8 +114,7 @@ public final class PlaygroundTools
         @ToolArg(description = WORKSPACE + ". default for all of them") String workspace,
         @ToolArg(description = "the version of the workspace that was changed, as workspaces tells it") long version,
         @ToolArg(description = CONNECTIONS + ". Keep the others, and the comments") String yaml
-    )
-    {
+    ) {
         var before = this.workspaces.one(workspace).payload();
         var saved = this.workspaces.save(workspace, new WorkspaceResource.Edited(version, before.name(), before.description(), Optional.of(before.badge()), yaml)).payload();
         return this.connections(workspace, saved.yaml());
@@ -144,8 +139,7 @@ public final class PlaygroundTools
     public ModuleDescription module(
         @ToolArg(description = "its name, such as s3") String name,
         @ToolArg(description = WORKSPACE, defaultValue = Workspace.DEFAULT) String workspace
-    )
-    {
+    ) {
         return this.modules.modules(workspace).payload().stream().filter(module -> module.name().equals(name)).findFirst().orElseThrow(Absent::new);
     }
 
@@ -178,8 +172,7 @@ public final class PlaygroundTools
         @ToolArg(description = "only those that a SCHEDULE runs, those that are an API, those with a schedule or an API that is PAUSED, or those with NONE of them. All flows when absent", required = false) Trigger trigger,
         @ToolArg(description = PAGE, defaultValue = "1") int page,
         @ToolArg(description = SIZE, defaultValue = "25") int size
-    )
-    {
+    ) {
         return this.flows.some(workspace, Optional.empty(), Optional.ofNullable(trigger), FlowStore.Sort.NAME, Page.Order.ASC, page, size).payload();
     }
 
@@ -193,8 +186,7 @@ public final class PlaygroundTools
     public Flows.CheckedText checkFlow(
         @ToolArg(description = YAML) String yaml,
         @ToolArg(description = WORKSPACE, defaultValue = Workspace.DEFAULT) String workspace
-    )
-    {
+    ) {
         return this.modules.check(workspace, new ModuleResource.Text(yaml)).payload();
     }
 
@@ -203,8 +195,7 @@ public final class PlaygroundTools
         @ToolArg(description = "letters, digits, spaces, dots, - and _") String name,
         @ToolArg(description = YAML) String yaml,
         @ToolArg(description = WORKSPACE, defaultValue = Workspace.DEFAULT) String workspace
-    )
-    {
+    ) {
         return this.flows.create(workspace, new FlowResource.NewFlow(Optional.of(name), Optional.empty(), yaml)).payload();
     }
 
@@ -214,8 +205,7 @@ public final class PlaygroundTools
         @ToolArg(description = "the one that was changed") long version,
         @ToolArg(description = YAML + ". Keep the comments, and what isn't part of the change") String yaml,
         @ToolArg(description = "only for one that has no name yet, whose version is 0: letters, digits, spaces, dots, - and _", required = false) String name
-    )
-    {
+    ) {
         return this.flows.save(id, new FlowResource.Edited(version, Optional.ofNullable(name), yaml)).payload();
     }
 
@@ -236,8 +226,7 @@ public final class PlaygroundTools
         @ToolArg(description = FLOW) String id,
         @ToolArg(description = "a text to run without saving it. The saved one when absent", required = false) String yaml,
         @ToolArg(description = "the inputs by key, as texts: a list is one in JSON, or has an item per line. Those that have a default can be left out", required = false) Map<String, String> inputs
-    )
-    {
+    ) {
         return this.flows.run(id, new FlowResource.Asked(Optional.ofNullable(yaml), inputs)).payload();
     }
 
@@ -247,8 +236,7 @@ public final class PlaygroundTools
         @ToolArg(description = WORKSPACE, defaultValue = Workspace.DEFAULT) String workspace,
         @ToolArg(description = PAGE, defaultValue = "1") int page,
         @ToolArg(description = SIZE, defaultValue = "25") int size
-    )
-    {
+    ) {
         return this.activations.some(Optional.ofNullable(flow), workspace, Optional.empty(), Optional.empty(), Optional.empty(), ActivationStore.Sort.STARTED, Page.Order.DESC, page, size).payload();
     }
 
@@ -285,8 +273,7 @@ public final class PlaygroundTools
         @ToolArg(description = FLOW) String id,
         @ToolArg(description = WHEN) Map<String, Object> when,
         @ToolArg(description = TURN_INPUTS, required = false) Map<String, String> inputs
-    )
-    {
+    ) {
         return this.schedules.check(id, new ScheduleResource.Wanted(when(when), Objects.requireNonNullElse(inputs, Map.of()), true)).payload();
     }
 
@@ -296,8 +283,7 @@ public final class PlaygroundTools
         @ToolArg(description = WHEN) Map<String, Object> when,
         @ToolArg(description = TURN_INPUTS, required = false) Map<String, String> inputs,
         @ToolArg(description = "false to set it paused", defaultValue = "true") boolean isOn
-    )
-    {
+    ) {
         return this.schedules.set(id, new ScheduleResource.Wanted(when(when), Objects.requireNonNullElse(inputs, Map.of()), isOn)).payload();
     }
 
@@ -361,8 +347,7 @@ public final class PlaygroundTools
         @ToolArg(description = "the values of the other inputs by key, as texts, and of those that a call may leave out. Those that have a default can be left out", required = false) Map<String, String> inputs,
         @ToolArg(description = "how long an answer is sent again to the calls that give the same inputs, without running the flow: from 1 to 86400 seconds. Each call runs it when absent", required = false) Integer cacheSeconds,
         @ToolArg(description = "false to set it paused: calls are refused then", defaultValue = "true") boolean isOn
-    )
-    {
+    ) {
         return this.endpoints.set(id, new EndpointResource.Wanted(result, format, asked, inputs, cacheSeconds, isOn)).payload();
     }
 
@@ -392,4 +377,7 @@ public final class PlaygroundTools
     {
         return this.activations.pace(id, new ActivationResource.Paced(step, pace)).payload();
     }
+
+    /** A module without the settings of its steps, which are long. */
+    public record About(String name, String description, Optional<String> connection, List<String> steps, List<String> wrappers) {}
 }

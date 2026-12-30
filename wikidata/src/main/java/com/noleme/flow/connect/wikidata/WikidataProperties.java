@@ -26,8 +26,7 @@ public record WikidataProperties(
     @JsonPropertyDescription("The largest answer to accept, in bytes") @Limits(min = 1) int largestAnswer,
     @JsonPropertyDescription("The width of pictures, in pixels") @Limits(min = 1) int imageWidth,
     @JsonPropertyDescription("How much to show of the reason when Wikidata refuses a query, in characters") @Limits(min = 1) int longestReason
-)
-{
+) {
     public static final WikidataProperties DEFAULT = new WikidataProperties(
         "en",
         "noleme-flow (https://github.com/noleme/noleme-flow-connectors)",

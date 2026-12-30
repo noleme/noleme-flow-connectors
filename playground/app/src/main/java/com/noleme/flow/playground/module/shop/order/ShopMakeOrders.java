@@ -13,8 +13,7 @@ import com.noleme.flow.connect.module.settings.Limits;
 public record ShopMakeOrders<N extends Number>(
     @JsonPropertyDescription("The same seed makes the same orders") @JsonProperty(defaultValue = "1") int seed,
     @JsonPropertyDescription("The maximum number of orders: they are all in memory") @JsonProperty(defaultValue = "100000") @Limits(min = 1) int most
-) implements Transformer<N, Generator<Order>>
-{
+) implements Transformer<N, Generator<Order>> {
     @Override
     public Generator<Order> transform(N howMany)
     {

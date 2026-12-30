@@ -47,8 +47,7 @@ final class Gate implements HttpSecurityPolicy
         @ConfigProperty(name = "quarkus.mcp.server.http.root-path") String tools,
         RoleMapping mapping,
         People people
-    )
-    {
+    ) {
         this.isLogin = isLogin;
         this.mapping = mapping;
         this.people = people;

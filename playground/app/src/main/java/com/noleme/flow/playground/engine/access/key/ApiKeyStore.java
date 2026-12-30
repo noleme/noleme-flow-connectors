@@ -27,14 +27,6 @@ public class ApiKeyStore
     /* The last use of a key is written that often, rather than at each request */
     private static final Duration USE_WRITTEN_EVERY = Duration.ofMinutes(1);
 
-    /**
-     * What a key that works tells.
-     *
-     * @param owner with the role that they had when they last came
-     * @param isLongAgo whether its former use has to be written again
-     */
-    public record Used(String ownerId, Person owner, Role role, Optional<String> workspace, boolean isLongAgo) {}
-
     ApiKeyStore(Database database)
     {
         this.database = database;
@@ -101,4 +93,12 @@ public class ApiKeyStore
             Optional.of(row.getLong("used_at")).filter(at -> at > 0).map(Instant::ofEpochMilli)
         );
     }
+
+    /**
+     * What a key that works tells.
+     *
+     * @param owner with the role that they had when they last came
+     * @param isLongAgo whether its former use has to be written again
+     */
+    public record Used(String ownerId, Person owner, Role role, Optional<String> workspace, boolean isLongAgo) {}
 }

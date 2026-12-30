@@ -23,16 +23,6 @@ public class ChatResource
     private final Chats chats;
     private final Access access;
 
-    public record Opened(String id) {}
-
-    /**
-     * @param workspace the one of the page
-     * @param flow the id of the one that the page shows
-     */
-    public record Message(String text, String workspace, Optional<String> flow) {}
-
-    public record Replied(Reply reply) {}
-
     ChatResource(Chats chats, Access access)
     {
         this.chats = chats;
@@ -80,4 +70,14 @@ public class ChatResource
             throw new Conflict("The assistant doesn't wait for this any more");
         return Answer.of(null);
     }
+
+    public record Opened(String id) {}
+
+    /**
+     * @param workspace the one of the page
+     * @param flow the id of the one that the page shows
+     */
+    public record Message(String text, String workspace, Optional<String> flow) {}
+
+    public record Replied(Reply reply) {}
 }

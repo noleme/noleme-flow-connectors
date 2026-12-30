@@ -30,8 +30,7 @@ public final class JdbcWriteItem<I> implements Transformer<I, I>
         DataSource database,
         @JsonPropertyDescription("The SQL to run for each item. Use `:name` for one of its fields, or `:value` for an item without fields") String sql,
         @InputsOf("sql") Map<String, Object> inputs
-    )
-    {
+    ) {
         this.database = database;
         this.sql = NamedSql.of(sql, inputs);
     }

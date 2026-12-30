@@ -34,8 +34,7 @@ record Method(
     Optional<String> record,
     String text,
     List<Problem> problems
-)
-{
+) {
     /**
      * Steps that links lead from one to another. A run finds the others from any of them, and it has to be given one.
      *

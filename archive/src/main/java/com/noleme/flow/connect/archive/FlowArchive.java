@@ -47,6 +47,11 @@ public final class FlowArchive
         return in -> new Files(new Zip(in), in, maxSize);
     }
 
+    private static IOException cut()
+    {
+        return new IOException("the archive is cut: it stops before its end");
+    }
+
     /**
      * Gives a file once it's known to be whole: a zip may only tell its checksum after it.
      */
@@ -120,11 +125,6 @@ public final class FlowArchive
         {
             this.archive.close();
         }
-    }
-
-    private static IOException cut()
-    {
-        return new IOException("the archive is cut: it stops before its end");
     }
 
     /**

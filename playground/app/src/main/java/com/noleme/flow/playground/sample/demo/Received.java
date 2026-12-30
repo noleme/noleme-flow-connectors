@@ -22,9 +22,6 @@ class Received
 
     private static final int MOST_MESSAGES = 100;
 
-    record Message(String channel, String text, Instant at) {}
-    record Offer(Product product, long price, Instant at) {}
-
     synchronized void say(String channel, String text)
     {
         this.messages.addFirst(new Message(channel, text, now()));
@@ -51,4 +48,7 @@ class Received
     {
         return Instant.now().truncatedTo(ChronoUnit.SECONDS);
     }
+
+    record Message(String channel, String text, Instant at) {}
+    record Offer(Product product, long price, Instant at) {}
 }

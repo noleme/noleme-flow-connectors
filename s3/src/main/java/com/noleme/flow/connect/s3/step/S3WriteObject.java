@@ -13,8 +13,7 @@ import software.amazon.awssdk.services.s3.S3Client;
 public record S3WriteObject(
     S3Client client,
     @JsonPropertyDescription("Keeps an existing object instead of replacing it") @JsonProperty(defaultValue = "false") boolean ifAbsent
-) implements BiTransformer<byte[], S3Location, S3Location>
-{
+) implements BiTransformer<byte[], S3Location, S3Location> {
     @Override
     public S3Location transform(byte[] bytes, S3Location to) throws Exception
     {

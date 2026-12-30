@@ -14,8 +14,7 @@ import java.util.Map;
 public record DflibSortRows(
     @JsonPropertyDescription("The sort order, as in `long(total) desc, customer`") String by,
     @InputsOf("by") Map<String, Object> inputs
-) implements Transformer<DataFrame, DataFrame>
-{
+) implements Transformer<DataFrame, DataFrame> {
     public DflibSortRows(String by)
     {
         this(by, Map.of());

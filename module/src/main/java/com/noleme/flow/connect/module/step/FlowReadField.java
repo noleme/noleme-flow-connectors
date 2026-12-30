@@ -10,8 +10,7 @@ import tools.jackson.databind.JsonNode;
  */
 public record FlowReadField<I>(
     @JsonPropertyDescription("The field to read, such as `customer`. Use `customer.name` for a nested field, or `tags.0` for the first item of a list") String field
-) implements Transformer<I, Object>
-{
+) implements Transformer<I, Object> {
     @Override
     public Object transform(I item)
     {

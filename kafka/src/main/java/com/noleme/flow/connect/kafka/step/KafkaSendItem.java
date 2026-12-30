@@ -16,8 +16,7 @@ public record KafkaSendItem<I>(
     KafkaSession kafka,
     String topic,
     @JsonPropertyDescription("The field to use as the key. Records with the same key stay in order") Optional<String> key
-) implements Loader<I>
-{
+) implements Loader<I> {
     @Override
     public void load(I item) throws Exception
     {

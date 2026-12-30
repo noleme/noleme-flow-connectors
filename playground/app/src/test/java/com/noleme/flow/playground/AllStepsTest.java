@@ -87,8 +87,6 @@ class AllStepsTest
         return text.toString();
     }
 
-    private record Setting(String name, String description, String byDefault) {}
-
     /** Those of a schema, each followed by those that are inside of it. */
     private static List<Setting> settings(String before, JsonNode schema)
     {
@@ -143,4 +141,6 @@ class AllStepsTest
     {
         return Arrays.stream(cells).map(cell -> cell.replace("|", "\\|").replaceAll("\\s*\n+\\s*", " ")).collect(Collectors.joining(" | ", "| ", " |\n"));
     }
+
+    private record Setting(String name, String description, String byDefault) {}
 }

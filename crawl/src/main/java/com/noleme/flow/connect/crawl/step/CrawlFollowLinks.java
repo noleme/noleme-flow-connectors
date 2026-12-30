@@ -20,8 +20,7 @@ public record CrawlFollowLinks<I>(
     @JsonUnwrapped CrawlLimits limits,
     @JsonPropertyDescription("Follows only the links whose address matches this regular expression, such as `/products/`") Optional<String> matching,
     @JsonUnwrapped CrawlProperties properties
-) implements Transformer<I, Generator<WebPage>>
-{
+) implements Transformer<I, Generator<WebPage>> {
     public CrawlFollowLinks
     {
         try {

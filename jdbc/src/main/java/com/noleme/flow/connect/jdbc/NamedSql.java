@@ -36,15 +36,6 @@ public record NamedSql(String sql, List<Parameter> parameters)
     );
     private static final Pattern INPUT = Pattern.compile("\\$\\$\\{|\\$\\{([^{}]*)}");
 
-    public sealed interface Parameter
-    {
-        /** What an item has under a name. */
-        record Field(String name) implements Parameter {}
-
-        /** @param value as a driver takes it */
-        record Input(Object value) implements Parameter {}
-    }
-
     public NamedSql
     {
         parameters = List.copyOf(parameters);
@@ -157,5 +148,14 @@ public record NamedSql(String sql, List<Parameter> parameters)
                 case Parameter.Field(var name) when item.containsKey(name) -> item.get(name);
                 case Parameter.Field(var name) -> throw new IllegalArgumentException("there is no " + name + ", only " + item.keySet());
             });
+    }
+
+    public sealed interface Parameter
+    {
+        /** What an item has under a name. */
+        record Field(String name) implements Parameter {}
+
+        /** @param value as a driver takes it */
+        record Input(Object value) implements Parameter {}
     }
 }

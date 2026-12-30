@@ -45,8 +45,6 @@ class FlowJdbcTest
     };
     private static final FlowJdbc.Row<Order> ROW = row -> new Order(row.getString("id"), row.getLong("amount"));
 
-    private record Order(String id, long amount) {}
-
     @BeforeEach
     void create() throws Exception
     {
@@ -292,4 +290,6 @@ class FlowJdbcTest
     {
         return failure.getCause();
     }
+
+    private record Order(String id, long amount) {}
 }

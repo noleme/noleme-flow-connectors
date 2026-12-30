@@ -30,23 +30,6 @@ public class EndpointResource
     private final Endpoints endpoints;
     private final Access access;
 
-    /** @param cacheSeconds null if each call runs the flow */
-    public record Wanted(String result, Format format, Set<String> asked, Map<String, String> inputs, Integer cacheSeconds, boolean isOn)
-    {
-        public Wanted
-        {
-            format = Objects.requireNonNullElse(format, Format.JSON);
-            asked = Objects.requireNonNullElse(asked, Set.of());
-            inputs = Objects.requireNonNullElse(inputs, Map.of());
-        }
-    }
-
-    /**
-     * @param path where to call it, on this server
-     * @param problems why calls are refused, although it's on
-     */
-    public record Told(Endpoint endpoint, String path, List<Problem> problems) {}
-
     EndpointResource(Endpoints endpoints, Access access)
     {
         this.endpoints = endpoints;
@@ -87,4 +70,21 @@ public class EndpointResource
     {
         return new Told(endpoint, CallResource.PATH + endpoint.flow(), problems);
     }
+
+    /** @param cacheSeconds null if each call runs the flow */
+    public record Wanted(String result, Format format, Set<String> asked, Map<String, String> inputs, Integer cacheSeconds, boolean isOn)
+    {
+        public Wanted
+        {
+            format = Objects.requireNonNullElse(format, Format.JSON);
+            asked = Objects.requireNonNullElse(asked, Set.of());
+            inputs = Objects.requireNonNullElse(inputs, Map.of());
+        }
+    }
+
+    /**
+     * @param path where to call it, on this server
+     * @param problems why calls are refused, although it's on
+     */
+    public record Told(Endpoint endpoint, String path, List<Problem> problems) {}
 }

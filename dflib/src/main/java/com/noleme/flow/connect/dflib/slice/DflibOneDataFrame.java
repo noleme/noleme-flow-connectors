@@ -29,8 +29,6 @@ public final class DflibOneDataFrame extends Slice<Contents, FlowOut<DataFrame>>
     private final Transformer<InputStream, DataFrame> read;
     private final String nameColumn;
 
-    private record Named(String name, DataFrame table) {}
-
     /**
      * @param read e.g. {@code FlowDataFrame.readCsv()}
      * @param nameColumn the column that holds the name of the content, which none of them may have already
@@ -51,8 +49,7 @@ public final class DflibOneDataFrame extends Slice<Contents, FlowOut<DataFrame>>
     public DflibOneDataFrame(
         @JsonPropertyDescription("Adds a column with this name, which tells where each row comes from") @JsonProperty(defaultValue = "file") String nameColumn,
         Optional<DflibReadCsv> csv
-    )
-    {
+    ) {
         this(csv.orElseGet(() -> new DflibReadCsv(Optional.empty(), ',')), nameColumn);
     }
 
@@ -92,4 +89,6 @@ public final class DflibOneDataFrame extends Slice<Contents, FlowOut<DataFrame>>
     {
         return new TreeSet<>(List.of(table.table().getColumnsIndex().toArray()));
     }
+
+    private record Named(String name, DataFrame table) {}
 }

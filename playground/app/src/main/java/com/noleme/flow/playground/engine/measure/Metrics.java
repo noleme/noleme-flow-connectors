@@ -24,6 +24,28 @@ import java.util.stream.Stream;
  */
 public record Metrics(List<Runs> runs, Optional<Spread> waits, List<Ran> steps, List<Missed> missed)
 {
+    public Metrics
+    {
+        steps = steps.stream().sorted(Comparator.comparingDouble((Ran ran) -> ran.took().total()).reversed()).toList();
+    }
+
+    /** All of them together. */
+    public static Metrics sum(Collection<Metrics> all)
+    {
+        return new Metrics(
+            sum(all.stream().flatMap(one -> one.runs.stream()), Runs::error, (a, b) -> new Runs(a.error, a.took.and(b.took))),
+            all.stream().flatMap(one -> one.waits.stream()).reduce(Spread::and),
+            sum(all.stream().flatMap(one -> one.steps.stream()), ran -> List.of(ran.step, ran.node, ran.outcome), (a, b) -> new Ran(a.step, a.node, a.outcome, a.took.and(b.took))),
+            sum(all.stream().flatMap(one -> one.missed.stream()), missed -> List.of(missed.step, missed.node, missed.reason), (a, b) -> new Missed(a.step, a.node, a.reason, a.count + b.count))
+        );
+    }
+
+    private static <T> List<T> sum(Stream<T> all, Function<T, Object> key, BinaryOperator<T> and)
+    {
+        Map<Object, T> byKey = all.collect(Collectors.toMap(key, Function.identity(), and, LinkedHashMap::new));
+        return List.copyOf(byKey.values());
+    }
+
     /** @param error the class of what stopped them, or {@code none} */
     public record Runs(String error, Spread took) {}
 
@@ -70,27 +92,5 @@ public record Metrics(List<Runs> runs, Optional<Spread> waits, List<Ran> steps, 
             other.buckets.forEach((end, count) -> both.merge(end, count, Long::sum));
             return new Spread(this.count + other.count, this.total + other.total, Math.max(this.max, other.max), both);
         }
-    }
-
-    public Metrics
-    {
-        steps = steps.stream().sorted(Comparator.comparingDouble((Ran ran) -> ran.took().total()).reversed()).toList();
-    }
-
-    /** All of them together. */
-    public static Metrics sum(Collection<Metrics> all)
-    {
-        return new Metrics(
-            sum(all.stream().flatMap(one -> one.runs.stream()), Runs::error, (a, b) -> new Runs(a.error, a.took.and(b.took))),
-            all.stream().flatMap(one -> one.waits.stream()).reduce(Spread::and),
-            sum(all.stream().flatMap(one -> one.steps.stream()), ran -> List.of(ran.step, ran.node, ran.outcome), (a, b) -> new Ran(a.step, a.node, a.outcome, a.took.and(b.took))),
-            sum(all.stream().flatMap(one -> one.missed.stream()), missed -> List.of(missed.step, missed.node, missed.reason), (a, b) -> new Missed(a.step, a.node, a.reason, a.count + b.count))
-        );
-    }
-
-    private static <T> List<T> sum(Stream<T> all, Function<T, Object> key, BinaryOperator<T> and)
-    {
-        Map<Object, T> byKey = all.collect(Collectors.toMap(key, Function.identity(), and, LinkedHashMap::new));
-        return List.copyOf(byKey.values());
     }
 }

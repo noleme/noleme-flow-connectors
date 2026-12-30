@@ -24,8 +24,7 @@ public record ChartDrawDistribution(
     @JsonPropertyDescription(ChartSettings.TITLE) Optional<String> title,
     @JsonPropertyDescription(ChartSettings.UNIT) Optional<String> unit,
     @JsonPropertyDescription(ChartSettings.BASE) @JsonProperty(defaultValue = "BLUE") Shades shades
-) implements Transformer<DataFrame, Chart>
-{
+) implements Transformer<DataFrame, Chart> {
     public ChartDrawDistribution
     {
         if (step.isPresent() && step.get().signum() <= 0)

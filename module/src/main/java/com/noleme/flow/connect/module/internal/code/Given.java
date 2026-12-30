@@ -13,12 +13,6 @@ import java.util.TreeMap;
  */
 record Given(Chain chain, SequencedMap<String, Output> outputs)
 {
-    /**
-     * @param type that of its values
-     * @param access what comes after the chain to have it, such as {@code .content()}. Empty if the chain is the output itself
-     */
-    record Output(Written type, String access) {}
-
     static Given value(Chain chain, Written type)
     {
         return new Given(chain, new TreeMap<>(Map.of("value", new Output(type, ""))));
@@ -41,4 +35,10 @@ record Given(Chain chain, SequencedMap<String, Output> outputs)
     {
         return this.outputs.isEmpty() ? "" : this.outputs.firstEntry().getValue().access();
     }
+
+    /**
+     * @param type that of its values
+     * @param access what comes after the chain to have it, such as {@code .content()}. Empty if the chain is the output itself
+     */
+    record Output(Written type, String access) {}
 }

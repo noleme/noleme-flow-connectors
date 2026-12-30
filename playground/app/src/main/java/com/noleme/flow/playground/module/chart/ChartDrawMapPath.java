@@ -24,8 +24,7 @@ public record ChartDrawMapPath(
     @JsonPropertyDescription(ChartSettings.TITLE) Optional<String> title,
     @JsonPropertyDescription(ChartSettings.TOOLTIP) Optional<String> tooltip,
     @JsonPropertyDescription(ChartSettings.TOOLTIP_IMAGES) Optional<Images> tooltipImages
-) implements Transformer<DataFrame, Chart>
-{
+) implements Transformer<DataFrame, Chart> {
     @Override
     public Chart transform(DataFrame table)
     {

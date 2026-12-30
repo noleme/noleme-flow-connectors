@@ -17,8 +17,7 @@ public record KafkaSendItems<I>(
     KafkaSession kafka,
     String topic,
     @JsonPropertyDescription("The field to use as the key. Records with the same key stay in order") Optional<String> key
-) implements Accumulator<I, Integer>
-{
+) implements Accumulator<I, Integer> {
     @Override
     public Integer accumulate(Collection<I> items) throws Exception
     {

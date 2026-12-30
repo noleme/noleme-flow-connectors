@@ -40,8 +40,6 @@ public final class Meters implements FlowListener
     /* FlowTypes wraps each step in a slice named after it: "checked#1/valid", or "files#1/open objects#1/name" */
     private static final Pattern IN_STEP = Pattern.compile("([\\w-]+)#\\d+/(.+)");
 
-    private record Place(String step, String node) {}
-
     public Meters(String flow)
     {
         this.registry.config().meterFilter(new MeterFilter() {
@@ -124,4 +122,6 @@ public final class Meters implements FlowListener
         }
         return new Spread(values.count(), values.total(TimeUnit.MILLISECONDS), values.max(TimeUnit.MILLISECONDS), buckets);
     }
+
+    private record Place(String step, String node) {}
 }

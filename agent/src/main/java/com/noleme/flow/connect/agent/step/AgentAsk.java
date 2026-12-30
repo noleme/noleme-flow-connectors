@@ -27,8 +27,7 @@ public final class AgentAsk<I> implements Transformer<I, String>
         @JsonPropertyDescription("Who the agent is and the rules that it follows, such as `You write for doctors. Always answer in French`") @Multiline Optional<String> instructions,
         @JsonPropertyDescription("The MCP servers that the agent can use, by their names in the connection") Optional<List<String>> servers,
         @JsonUnwrapped AgentProperties properties
-    )
-    {
+    ) {
         this.ask = FlowAgent.ask(agent, new AgentTask(prompt, instructions, servers.orElse(List.of()), List.of(), properties));
     }
 

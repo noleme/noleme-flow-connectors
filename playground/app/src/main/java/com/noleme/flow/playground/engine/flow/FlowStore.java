@@ -30,19 +30,6 @@ public class FlowStore
     private final Database database;
     private final ValueStore values;
 
-    /** What runs a flow, besides someone in the page. {@code PAUSED} is for either that is off, and {@code NONE} for a flow without any. */
-    public enum Trigger { SCHEDULE, API, PAUSED, NONE }
-
-    /** {@code LAST_RUN} is when it was asked for. */
-    public enum Sort { NAME, SAVED, LAST_RUN }
-
-    /**
-     * What someone looks for. A part that is empty lets all of them through.
-     *
-     * @param name a part of its title or of its name, in any case
-     */
-    public record Filter(Optional<String> name, Optional<Trigger> trigger) {}
-
     private static final String LATEST = "select f.id, f.name, coalesce(f.title, f.name) as title, f.workspace, f.version, f.updated_at, f.layout, v.yaml from flows f join flow_versions v on v.flow = f.id and v.version = f.version";
 
     FlowStore(Database database, ValueStore values)
@@ -223,4 +210,17 @@ public class FlowStore
     {
         return Instant.ofEpochMilli(System.currentTimeMillis());
     }
+
+    /** What runs a flow, besides someone in the page. {@code PAUSED} is for either that is off, and {@code NONE} for a flow without any. */
+    public enum Trigger { SCHEDULE, API, PAUSED, NONE }
+
+    /** {@code LAST_RUN} is when it was asked for. */
+    public enum Sort { NAME, SAVED, LAST_RUN }
+
+    /**
+     * What someone looks for. A part that is empty lets all of them through.
+     *
+     * @param name a part of its title or of its name, in any case
+     */
+    public record Filter(Optional<String> name, Optional<Trigger> trigger) {}
 }

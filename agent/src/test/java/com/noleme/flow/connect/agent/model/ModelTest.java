@@ -54,8 +54,6 @@ abstract class ModelTest
     /** What the model was told by the tool that it called. */
     protected abstract String toldByTool(JsonNode request);
 
-    protected enum Stop { REFUSAL, LENGTH }
-
     @BeforeEach
     void start() throws Exception
     {
@@ -241,4 +239,6 @@ abstract class ModelTest
             Thread.currentThread().interrupt();
         }
     }
+
+    protected enum Stop { REFUSAL, LENGTH }
 }

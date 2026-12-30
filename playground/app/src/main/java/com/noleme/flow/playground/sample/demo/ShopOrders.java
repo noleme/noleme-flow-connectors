@@ -20,9 +20,6 @@ public class ShopOrders
     private static final Duration PACE = Duration.ofSeconds(1);
     private static final List<String> CUSTOMERS = List.of("ada", "bob", "chloe", "dimitri", "emma", "farid");
 
-    /** @param amount in cents */
-    public record Order(String id, String customer, String product, int quantity, long amount, String currency, Instant at) {}
-
     /** An answer that never ends, with an order per line. Nothing keeps those that nobody listens to. */
     @GET
     @Path("live")
@@ -39,4 +36,7 @@ public class ShopOrders
         int quantity = random.nextInt(1, 4);
         return new Order(UUID.randomUUID().toString(), CUSTOMERS.get(random.nextInt(CUSTOMERS.size())), product.name(), quantity, quantity * product.price(), "EUR", Instant.now().truncatedTo(ChronoUnit.MILLIS));
     }
+
+    /** @param amount in cents */
+    public record Order(String id, String customer, String product, int quantity, long amount, String currency, Instant at) {}
 }

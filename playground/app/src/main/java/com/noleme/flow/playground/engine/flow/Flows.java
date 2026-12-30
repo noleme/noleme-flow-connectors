@@ -47,23 +47,6 @@ public final class Flows
     /* By id, for a check not to read all of them again */
     private final Cache<Revision, Optional<FlowDefinition>> parsed = Caffeine.newBuilder().maximumSize(1_000).expireAfterAccess(Duration.ofHours(1)).build();
 
-    /**
-     * @param definition empty if the text can't be read
-     * @param problems everything that is wrong, by step. Without any, it can run
-     */
-    public record CheckedText(Optional<FlowDefinition> definition, List<Problem> problems, List<RunInput> inputs, List<Reachable> connections) {}
-
-    /** @param problems what can't be written. There is no text then */
-    public record JavaText(Optional<String> className, Optional<String> text, List<Problem> problems) {}
-    /**
-     * What a flow is made of: another stamp tells that it was saved since then, or a flow or a connection that it could use.
-     *
-     * @param usable the versions of the flows and of the workspaces that it has something from, by their ids
-     */
-    public record Stamp(long version, Map<String, Long> usable) {}
-    /** The text of a flow, which never changes. */
-    private record Revision(String flow, long version) {}
-
     public Flows(FlowStore store, FlowTypes types, Workspaces workspaces, SecretResolver secrets, FlowProperties properties)
     {
         this.store = store;
@@ -379,4 +362,21 @@ public final class Flows
     {
         return asked.filter(many -> many > this.properties.maxParallelism()).map(many -> "maxParallelism is " + this.properties.maxParallelism() + " at most here, but got " + many);
     }
+
+    /**
+     * @param definition empty if the text can't be read
+     * @param problems everything that is wrong, by step. Without any, it can run
+     */
+    public record CheckedText(Optional<FlowDefinition> definition, List<Problem> problems, List<RunInput> inputs, List<Reachable> connections) {}
+
+    /** @param problems what can't be written. There is no text then */
+    public record JavaText(Optional<String> className, Optional<String> text, List<Problem> problems) {}
+    /**
+     * What a flow is made of: another stamp tells that it was saved since then, or a flow or a connection that it could use.
+     *
+     * @param usable the versions of the flows and of the workspaces that it has something from, by their ids
+     */
+    public record Stamp(long version, Map<String, Long> usable) {}
+    /** The text of a flow, which never changes. */
+    private record Revision(String flow, long version) {}
 }

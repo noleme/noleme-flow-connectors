@@ -27,10 +27,6 @@ public class PartnerResource
     /* How long the calls for a product are answered after one that was refused */
     private static final Duration PATIENCE = Duration.ofMinutes(1);
 
-    public record Offer(long price) {}
-    public record Listed(String sku, String name, long price, String state) {}
-    record Page(List<Product> items, Optional<String> next) {}
-
     PartnerResource(Received received)
     {
         this.received = received;
@@ -76,4 +72,8 @@ public class PartnerResource
             throw new ServiceUnavailableException();
         return product;
     }
+
+    public record Offer(long price) {}
+    public record Listed(String sku, String name, long price, String state) {}
+    record Page(List<Product> items, Optional<String> next) {}
 }

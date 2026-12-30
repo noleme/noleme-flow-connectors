@@ -5,9 +5,6 @@ import java.util.Optional;
 
 public record Customer(String name, String city, Tier tier)
 {
-    /** How loyal they are. */
-    public enum Tier { NEW, SILVER, GOLD }
-
     private static final List<Customer> ALL = List.of(
         new Customer("ada", "Rennes", Tier.GOLD),
         new Customer("bob", "Lille", Tier.NEW),
@@ -30,4 +27,7 @@ public record Customer(String name, String city, Tier tier)
             .findFirst()
         ;
     }
+
+    /** How loyal they are. */
+    public enum Tier { NEW, SILVER, GOLD }
 }

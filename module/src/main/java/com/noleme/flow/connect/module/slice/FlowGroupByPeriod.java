@@ -16,11 +16,6 @@ public final class FlowGroupByPeriod<I> extends Slice<FlowOut<I>, FlowGroupByPer
 {
     private final Duration every;
 
-    public record Period<I>(FlowOut<Instant> start, FlowOut<Collection<I>> items) {}
-
-    /** @param start that of the period, which its items don't tell */
-    private record During<I>(Instant start, Collection<I> items) {}
-
     public FlowGroupByPeriod(@JsonPropertyDescription("The length of a period: `PT1H` for an hour, or `P1D` for a day") Duration every)
     {
         super("per period");
@@ -33,4 +28,9 @@ public final class FlowGroupByPeriod<I> extends Slice<FlowOut<I>, FlowGroupByPer
         var periods = items.accumulate(Window.tumbling(this.every), During<I>::new).name("group by period");
         return new Period<>(periods.pipe(During::start), periods.pipe(During::items));
     }
+
+    public record Period<I>(FlowOut<Instant> start, FlowOut<Collection<I>> items) {}
+
+    /** @param start that of the period, which its items don't tell */
+    private record During<I>(Instant start, Collection<I> items) {}
 }

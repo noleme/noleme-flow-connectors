@@ -29,11 +29,6 @@ final class PartitionQueue
     private static final long NONE = Long.MIN_VALUE;
 
     /**
-     * @param position how far the partition is with it: a record that is older than the one before it comes no earlier
-     */
-    private record Positioned(ConsumerRecord<byte[], byte[]> record, long position) {}
-
-    /**
      * @param now in milliseconds, as all of the times here
      */
     PartitionQueue(long now, Duration farAhead)
@@ -139,4 +134,9 @@ final class PartitionQueue
         this.farAhead = OptionalLong.empty();
         this.records.add(new Positioned(this.records.removeLast().record(), position));
     }
+
+    /**
+     * @param position how far the partition is with it: a record that is older than the one before it comes no earlier
+     */
+    private record Positioned(ConsumerRecord<byte[], byte[]> record, long position) {}
 }

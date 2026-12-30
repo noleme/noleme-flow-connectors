@@ -1,12 +1,29 @@
 <?xml version="1.0"?>
 <!DOCTYPE module PUBLIC "-//Checkstyle//DTD Checkstyle Configuration 1.3//EN" "https://checkstyle.org/dtds/configuration_1_3.dtd">
 <module name="Checker">
+    <!-- Braces are on their own line, except for try, do, switch, lambdas, and an else that follows a line without any. After a ) that starts a line, they stay on it -->
+    <module name="SuppressWithNearbyTextFilter">
+        <property name="nearbyTextPattern" value="^ *\).*\{$"/>
+        <property name="checkPattern" value="LeftCurly"/>
+        <property name="lineRange" value="0"/>
+    </module>
+    <module name="RegexpMultiline">
+        <property name="format" value="\n *\)[^\n;{}]*\n *\{"/>
+        <property name="message" value="The brace stays on the line of a ) that starts it"/>
+        <property name="fileExtensions" value="java"/>
+    </module>
+    <!-- The docs show the code of the samples, where a record is easier to follow beside the method that uses it -->
+    <module name="SuppressionSingleFilter">
+        <property name="files" value="samples.src.main"/>
+        <property name="checks" value="InnerTypeLast"/>
+    </module>
     <module name="TreeWalker">
-        <!-- Braces are on their own line, except for try, do, switch, lambdas, and an else that follows a line without any -->
         <module name="LeftCurly">
             <property name="option" value="nl"/>
             <property name="tokens" value="ANNOTATION_DEF, CLASS_DEF, INTERFACE_DEF, RECORD_DEF, CTOR_DEF, COMPACT_CTOR_DEF, METHOD_DEF, LITERAL_IF, LITERAL_FOR, LITERAL_WHILE"/>
         </module>
+        <!-- Nested types come after the fields, the constructors and the methods -->
+        <module name="InnerTypeLast"/>
         <module name="UnusedImports"/>
         <module name="RedundantImport"/>
         <!-- Not the constructors: steps are made by reflection, with the public ones only -->

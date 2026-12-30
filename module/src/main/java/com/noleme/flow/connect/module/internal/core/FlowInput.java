@@ -95,8 +95,7 @@ public sealed interface FlowInput
         @JsonPropertyDescription(DEFAULT) @JsonProperty("default") Optional<String> byDefault,
         @JsonPropertyDescription(EXAMPLE) Optional<String> example,
         @JsonPropertyDescription(DESCRIPTION) Optional<String> description
-    ) implements FlowInput
-    {
+    ) implements FlowInput {
         @Override
         public ObjectNode type()
         {
@@ -115,8 +114,7 @@ public sealed interface FlowInput
         @JsonPropertyDescription(DEFAULT) @JsonProperty("default") @Multiline Optional<String> byDefault,
         @JsonPropertyDescription(EXAMPLE) Optional<String> example,
         @JsonPropertyDescription(DESCRIPTION) Optional<String> description
-    ) implements FlowInput
-    {
+    ) implements FlowInput {
         @Override
         public ObjectNode type()
         {
@@ -137,8 +135,7 @@ public sealed interface FlowInput
         @JsonPropertyDescription("The minimum value") Optional<BigDecimal> min,
         @JsonPropertyDescription("The maximum value") Optional<BigDecimal> max,
         @JsonPropertyDescription(DESCRIPTION) Optional<String> description
-    ) implements FlowInput
-    {
+    ) implements FlowInput {
         public Number
         {
             if (byDefault.isPresent() && !isWithin(byDefault.get(), min, max))
@@ -183,8 +180,7 @@ public sealed interface FlowInput
         @JsonPropertyDescription(DEFAULT) @JsonProperty("default") Optional<LocalDate> byDefault,
         @JsonPropertyDescription(EXAMPLE) Optional<LocalDate> example,
         @JsonPropertyDescription(DESCRIPTION) Optional<String> description
-    ) implements FlowInput
-    {
+    ) implements FlowInput {
         @Override
         public Class<?> taken()
         {
@@ -214,8 +210,7 @@ public sealed interface FlowInput
         @JsonPropertyDescription("The values to choose from") List<String> choices,
         @JsonPropertyDescription(DEFAULT) @JsonProperty("default") Optional<String> byDefault,
         @JsonPropertyDescription(DESCRIPTION) Optional<String> description
-    ) implements FlowInput
-    {
+    ) implements FlowInput {
         public Choice
         {
             choices = List.copyOf(choices);
@@ -252,8 +247,7 @@ public sealed interface FlowInput
         @JsonPropertyDescription(KEY) String key,
         @JsonPropertyDescription(DEFAULT) @JsonProperty(value = "default", defaultValue = "false") boolean isTicked,
         @JsonPropertyDescription(DESCRIPTION) Optional<String> description
-    ) implements FlowInput
-    {
+    ) implements FlowInput {
         @Override
         public Optional<Boolean> byDefault()
         {
@@ -295,8 +289,7 @@ public sealed interface FlowInput
         @JsonPropertyDescription(DEFAULT) @JsonProperty("default") Optional<Object> byDefault,
         @JsonPropertyDescription(EXAMPLE) Optional<Object> example,
         @JsonPropertyDescription(DESCRIPTION) Optional<String> description
-    ) implements FlowInput
-    {
+    ) implements FlowInput {
         public Json
         {
             byDefault = byDefault.map(value -> Items.plain(Items.json(value)));
@@ -346,10 +339,7 @@ public sealed interface FlowInput
         @JsonPropertyDescription(DEFAULT) @JsonProperty("default") Optional<List<Object>> byDefault,
         @JsonPropertyDescription(EXAMPLE) Optional<List<Object>> example,
         @JsonPropertyDescription(DESCRIPTION) Optional<String> description
-    ) implements FlowInput
-    {
-        public enum Of { TEXT, JSON }
-
+    ) implements FlowInput {
         public Many
         {
             var items = of;
@@ -404,5 +394,7 @@ public sealed interface FlowInput
                 case JSON -> Items.plain(value);
             }).toList();
         }
+
+        public enum Of { TEXT, JSON }
     }
 }

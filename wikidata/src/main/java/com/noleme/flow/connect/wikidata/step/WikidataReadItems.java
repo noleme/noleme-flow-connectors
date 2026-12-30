@@ -25,8 +25,7 @@ public final class WikidataReadItems<I> implements Transformer<I, Collection<Map
         Wikidata wikidata,
         @JsonPropertyDescription("The field with the id, when the values are items rather than ids") @JsonProperty(defaultValue = "id") String field,
         @JsonPropertyDescription("The columns to add to `id`, `name` and `description`. `wikidata.search` finds the id of a property") Optional<List<WikidataColumn>> properties
-    )
-    {
+    ) {
         this.read = FlowWikidata.read(wikidata, properties.orElse(List.of()));
         this.field = field;
     }

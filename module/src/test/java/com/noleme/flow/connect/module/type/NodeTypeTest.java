@@ -314,8 +314,6 @@ class NodeTypeTest
         private final UnaryOperator<String> louder;
         private final UnaryOperator<String> end;
 
-        public record Both(FlowOut<String> high, FlowOut<String> low) {}
-
         public Voices(UnaryOperator<String> louder, UnaryOperator<String> end)
         {
             super("voices");
@@ -329,8 +327,7 @@ class NodeTypeTest
             @JsonPropertyDescription("What ends a song") String mark,
             @JsonProperty(defaultValue = "1") @Limits(min = 1, max = 3) int many,
             Optional<String> title
-        )
-        {
+        ) {
             this(song -> conductor.louder().apply(song), song -> title.map(text -> text + ": ").orElse("") + song + mark.repeat(many));
             if (mark.length() > 3)
                 throw new IllegalArgumentException("a mark is short");
@@ -341,6 +338,8 @@ class NodeTypeTest
         {
             return new Both(song.pipe(words -> this.end.apply(this.louder.apply(words))), song.pipe(this.end::apply));
         }
+
+        public record Both(FlowOut<String> high, FlowOut<String> low) {}
     }
 
     private record Hidden() implements Loader<String>

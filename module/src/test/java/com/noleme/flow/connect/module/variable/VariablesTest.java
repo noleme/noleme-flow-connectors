@@ -26,55 +26,6 @@ class VariablesTest
     private static final FlowTypes TYPES = new FlowTypes(List.of(new Shop()), List.of(new Fixed("app.rate", new BigDecimal("1.20"), _ -> Optional.of(new BigDecimal("1.50")))));
     private static final RunContext RUN = new RunContext(Optional.of("f1"), Optional.of("orders"), Optional.of("The orders"), ZonedDateTime.parse("2027-01-06T00:30:00+01:00[Europe/Paris]"));
 
-    private record Fixed(String name, Object example, Function<RunContext, Optional<?>> value) implements VariableProvider
-    {
-        @Override
-        public String description()
-        {
-            return "Of the shop";
-        }
-
-        @Override
-        public Optional<?> valueFor(RunContext run)
-        {
-            return this.value.apply(run);
-        }
-    }
-
-    /** A module that only has a variable. */
-    private static final class Shop implements FlowModule<None>
-    {
-        @Override
-        public ModuleName name()
-        {
-            return ModuleName.of(ModuleName.NOLEME, "shop");
-        }
-
-        @Override
-        public String description()
-        {
-            return "A shop";
-        }
-
-        @Override
-        public Class<None> needs()
-        {
-            return None.class;
-        }
-
-        @Override
-        public List<NodeType<None, ?>> types()
-        {
-            return List.of();
-        }
-
-        @Override
-        public List<VariableProvider> variables()
-        {
-            return List.of(new Fixed("shop.season", "summer", run -> Optional.of(run.at().getMonthValue() == 1 ? "winter" : "summer")));
-        }
-    }
-
     private static Checked textOf(FlowTypes types, String text)
     {
         return types.check(FlowDefinition.ofYaml("steps: { text: { type: flow.text, config: { text: '" + text + "' } }, result: { type: flow.collect, in: text, config: { name: text } } }"));
@@ -149,5 +100,54 @@ class VariablesTest
         assertEquals("orders-2027-01-06 at 1.50, ${else}", TYPES.variables().fill("${flow.name}-${now.date} at ${app.rate}, ${else}", RUN));
         assertEquals("there is no value for ${flow.name}", assertThrows(IllegalStateException.class, () -> TYPES.variables().fill("${flow.name}", RunContext.now())).getMessage());
         assertEquals(List.of("now.date", "now.time", "flow.uid", "flow.name", "flow.title", "shop.season", "app.rate"), TYPES.variables().describe().stream().map(one -> one.name()).toList());
+    }
+
+    private record Fixed(String name, Object example, Function<RunContext, Optional<?>> value) implements VariableProvider
+    {
+        @Override
+        public String description()
+        {
+            return "Of the shop";
+        }
+
+        @Override
+        public Optional<?> valueFor(RunContext run)
+        {
+            return this.value.apply(run);
+        }
+    }
+
+    /** A module that only has a variable. */
+    private static final class Shop implements FlowModule<None>
+    {
+        @Override
+        public ModuleName name()
+        {
+            return ModuleName.of(ModuleName.NOLEME, "shop");
+        }
+
+        @Override
+        public String description()
+        {
+            return "A shop";
+        }
+
+        @Override
+        public Class<None> needs()
+        {
+            return None.class;
+        }
+
+        @Override
+        public List<NodeType<None, ?>> types()
+        {
+            return List.of();
+        }
+
+        @Override
+        public List<VariableProvider> variables()
+        {
+            return List.of(new Fixed("shop.season", "summer", run -> Optional.of(run.at().getMonthValue() == 1 ? "winter" : "summer")));
+        }
     }
 }

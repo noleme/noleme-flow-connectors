@@ -20,14 +20,10 @@ public final class S3WriteItemsToObject extends Slice<S3WriteItemsToObject.Lines
     private final S3Client client;
     private final boolean gzip;
 
-    /** @param lines the items, each of which makes a line */
-    public record Lines(FlowOut<?> lines, FlowOut<S3Location> to) {}
-
     public S3WriteItemsToObject(
         S3Client client,
         @JsonPropertyDescription("Compresses the file with gzip") @JsonProperty(defaultValue = "false") boolean gzip
-    )
-    {
+    ) {
         super("write items to object");
         this.client = client;
         this.gzip = gzip;
@@ -42,4 +38,7 @@ public final class S3WriteItemsToObject extends Slice<S3WriteItemsToObject.Lines
             .pipe(new S3WriteLinesToObject(this.client, scratch, in.to(), this.gzip ? GZIPOutputStream::new : out -> out))
         ;
     }
+
+    /** @param lines the items, each of which makes a line */
+    public record Lines(FlowOut<?> lines, FlowOut<S3Location> to) {}
 }

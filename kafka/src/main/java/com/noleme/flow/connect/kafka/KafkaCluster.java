@@ -27,29 +27,7 @@ public record KafkaCluster(
     @JsonPropertyDescription("How long to wait for brokers that don't answer, before the step fails") @JsonProperty(defaultValue = "PT1M") Duration timeout,
     @JsonPropertyDescription("How records are compressed when they are sent") @JsonProperty(defaultValue = "NONE") Compression compression,
     @JsonPropertyDescription("The name that brokers show in their logs, and use for quotas") Optional<String> clientId
-)
-{
-    public enum Mechanism { PLAIN, SCRAM_SHA_256, SCRAM_SHA_512 }
-    public enum Compression { NONE, GZIP, SNAPPY, LZ4, ZSTD }
-
-    public record Login(
-        String user,
-        Secret password,
-        @JsonPropertyDescription("The mechanism that the brokers require") @JsonProperty(defaultValue = "PLAIN") Mechanism mechanism
-    ) {}
-    public record Certificates(
-        @JsonPropertyDescription("The certificate of the authority that signed those of the brokers, if it isn't a public one. In PEM format") Optional<Secret> authority,
-        @JsonPropertyDescription("The certificate that identifies this client, if the brokers require one. In PEM format") Optional<Secret> client,
-        @JsonPropertyDescription("The private key of the client's certificate. In PEM format, without a password") Optional<Secret> key
-    )
-    {
-        public Certificates
-        {
-            if (client.isPresent() != key.isPresent())
-                throw new IllegalArgumentException("client and key go together");
-        }
-    }
-
+) {
     public KafkaCluster
     {
         if (certificates.isPresent() && !tls)
@@ -121,5 +99,25 @@ public record KafkaCluster(
     private static String quoted(String text)
     {
         return '"' + text.replace("\\", "\\\\").replace("\"", "\\\"") + '"';
+    }
+
+    public enum Mechanism { PLAIN, SCRAM_SHA_256, SCRAM_SHA_512 }
+    public enum Compression { NONE, GZIP, SNAPPY, LZ4, ZSTD }
+
+    public record Login(
+        String user,
+        Secret password,
+        @JsonPropertyDescription("The mechanism that the brokers require") @JsonProperty(defaultValue = "PLAIN") Mechanism mechanism
+    ) {}
+    public record Certificates(
+        @JsonPropertyDescription("The certificate of the authority that signed those of the brokers, if it isn't a public one. In PEM format") Optional<Secret> authority,
+        @JsonPropertyDescription("The certificate that identifies this client, if the brokers require one. In PEM format") Optional<Secret> client,
+        @JsonPropertyDescription("The private key of the client's certificate. In PEM format, without a password") Optional<Secret> key
+    ) {
+        public Certificates
+        {
+            if (client.isPresent() != key.isPresent())
+                throw new IllegalArgumentException("client and key go together");
+        }
     }
 }

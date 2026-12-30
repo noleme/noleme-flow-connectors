@@ -24,15 +24,6 @@ public class ApiKeyResource
     private final ApiKeys keys;
     private final Access access;
 
-    /** @param longest for how many days a new one can work, at most */
-    record Listed(List<ApiKey> keys, long longest) {}
-    /**
-     * @param role the highest one that it has
-     * @param workspace the only one that it's for. Without one, it's for all those of its owner
-     * @param days how long it works
-     */
-    record Wanted(String name, Role role, Optional<String> workspace, int days) {}
-
     ApiKeyResource(ApiKeys keys, Access access)
     {
         this.keys = keys;
@@ -64,4 +55,13 @@ public class ApiKeyResource
     {
         this.keys.remove(id, Optional.of(this.access.user()).filter(_ -> !this.access.grants().isAdmin()));
     }
+
+    /** @param longest for how many days a new one can work, at most */
+    record Listed(List<ApiKey> keys, long longest) {}
+    /**
+     * @param role the highest one that it has
+     * @param workspace the only one that it's for. Without one, it's for all those of its owner
+     * @param days how long it works
+     */
+    record Wanted(String name, Role role, Optional<String> workspace, int days) {}
 }

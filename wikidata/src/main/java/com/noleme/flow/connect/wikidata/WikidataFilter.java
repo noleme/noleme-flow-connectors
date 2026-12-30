@@ -14,8 +14,7 @@ public record WikidataFilter(
     @JsonPropertyDescription("The kinds of items, such as `Q515` for cities or `Q5` for people. Their subclasses count too") Optional<List<String>> is,
     @JsonPropertyDescription("What the items need. All of these have to match") Optional<List<WikidataCondition>> where,
     @JsonPropertyDescription("Includes what has ended, such as former countries") @JsonProperty(defaultValue = "false") boolean former
-)
-{
+) {
     public WikidataFilter
     {
         is = is.map(kinds -> kinds.stream().map(Sparql::requireItem).toList());

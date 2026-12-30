@@ -38,8 +38,7 @@ public record TableProperties(
     Optional<Boolean> hasHeader,
     Optional<Integer> columnCount,
     List<ColumnProperties> columns
-)
-{
+) {
     public TableProperties
     {
         columns = columns == null ? List.of() : List.copyOf(columns);

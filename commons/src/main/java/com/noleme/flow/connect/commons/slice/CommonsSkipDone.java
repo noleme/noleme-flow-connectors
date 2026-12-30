@@ -14,12 +14,6 @@ public final class CommonsSkipDone<I, O> extends Slice<FlowOut<I>, CommonsSkipDo
     private final Transformer<O, Boolean> done;
 
     /**
-     * @param source what is left to do; one that is done never gets there, so it isn't even opened
-     * @param target where its result goes
-     */
-    public record Todo<I, O>(FlowOut<I> source, FlowOut<O> target) {}
-
-    /**
      * @param target tells where the result of an item goes
      * @param done tells whether there is a result there, e.g. {@code Files::exists}
      */
@@ -37,4 +31,10 @@ public final class CommonsSkipDone<I, O> extends Slice<FlowOut<I>, CommonsSkipDo
 
         return new Todo<>(items.waitFor(target), target);
     }
+
+    /**
+     * @param source what is left to do; one that is done never gets there, so it isn't even opened
+     * @param target where its result goes
+     */
+    public record Todo<I, O>(FlowOut<I> source, FlowOut<O> target) {}
 }

@@ -20,12 +20,12 @@ public record Endpoint(String flow, String result, Format format, Set<String> as
     /** A day. */
     static final int MAX_CACHE_SECONDS = 86_400;
 
-    /** {@code TEXT} sends a text without the quotes that it has in JSON. */
-    public enum Format { JSON, TEXT }
-
     public Endpoint
     {
         asked = Set.copyOf(asked);
         inputs = Map.copyOf(inputs);
     }
+
+    /** {@code TEXT} sends a text without the quotes that it has in JSON. */
+    public enum Format { JSON, TEXT }
 }

@@ -32,15 +32,6 @@ public class WorkspaceResource
     /* How many people a search shows. The rest takes a longer search */
     private static final int PEOPLE_FOUND = 20;
 
-    record NewWorkspace(String name, String description) {}
-    /**
-     * @param version the one that was edited
-     * @param badge none if it is left out
-     */
-    public record Edited(long version, String name, String description, Optional<Badge> badge, String yaml) {}
-    public record Text(String yaml) {}
-    record Given(Role role) {}
-
     WorkspaceResource(Workspaces workspaces, People people, Access access)
     {
         this.workspaces = workspaces;
@@ -133,4 +124,13 @@ public class WorkspaceResource
         this.access.checkAdmin();
         this.people.leave(id, person);
     }
+
+    record NewWorkspace(String name, String description) {}
+    /**
+     * @param version the one that was edited
+     * @param badge none if it is left out
+     */
+    public record Edited(long version, String name, String description, Optional<Badge> badge, String yaml) {}
+    public record Text(String yaml) {}
+    record Given(Role role) {}
 }
