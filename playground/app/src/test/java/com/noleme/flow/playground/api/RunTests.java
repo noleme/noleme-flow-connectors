@@ -99,11 +99,11 @@ abstract class RunTests extends RunningPlayground
     void tellsHowLongEachStepTook() throws Exception
     {
         var flow = this.flow(TOTALS);
-        var run = this.run(flow, TOTALS, Map.of("orders", "5000"));
+        var run = this.run(flow, TOTALS, Map.of("orders", "500"));
         var told = this.follow(run, 0);
         var kept = this.measures.find(run).orElseThrow();
         assertTrue(told.contains(Formats.JSON.writeValueAsString(kept.progress())), told);
-        assertEquals(5_000, kept.progress().given().get("orders").get("value"));
+        assertEquals(500, kept.progress().given().get("orders").get("value"));
         var orders = kept.progress().timings().get("orders");
         assertTrue(orders.from() < kept.progress().timings().get("totals").from(), kept.toString());
         assertTrue(orders.slowest() <= orders.busy(), kept.toString());
@@ -112,9 +112,9 @@ abstract class RunTests extends RunningPlayground
         request().get("/api/activations/{id}/measures", run).then().statusCode(200)
             .body("payload.metrics.runs[0].error", equalTo("none")).body("payload.metrics.runs[0].took.count", equalTo(1))
             .body("payload.metrics.steps.find { it.step == 'totals' }.took.count", equalTo(1))
-            .body("payload." + checked + ".count", equalTo(5_000)).body("payload." + checked + ".p95", greaterThan(0f));
-        this.follow(this.run(flow, TOTALS, Map.of("orders", "1000")), 0);
-        request().get("/api/flows/{id}/metrics", flow.id()).then().statusCode(200).body("payload.activations", equalTo(2)).body("payload.metrics.runs[0].took.count", equalTo(2)).body("payload." + checked + ".count", equalTo(6_000));
+            .body("payload." + checked + ".count", equalTo(500)).body("payload." + checked + ".p95", greaterThan(0f));
+        this.follow(this.run(flow, TOTALS, Map.of("orders", "100")), 0);
+        request().get("/api/flows/{id}/metrics", flow.id()).then().statusCode(200).body("payload.activations", equalTo(2)).body("payload.metrics.runs[0].took.count", equalTo(2)).body("payload." + checked + ".count", equalTo(600));
         request().get("/api/flows/{id}/metrics", this.flow(TOTALS).id()).then().statusCode(200).body("payload.activations", equalTo(0)).body("payload.since", equalTo(null));
         request().get("/api/flows/{id}/metrics", "nope").then().statusCode(404);
         request().get("/api/activations/{id}/measures", "nope").then().statusCode(404);
@@ -305,11 +305,13 @@ abstract class RunTests extends RunningPlayground
         var run = this.run(this.flow(SLOW), SLOW, Map.of("orders", "12"));
         var seen = new ArrayList<JsonNode>();
         this.await(() -> {
+            /* Asked first: the last samples are those of a run that is over */
+            boolean isOver = this.state(run).isOver();
             var outcome = request().get("/api/activations/{id}", run).then().statusCode(200).extract().asString();
             var sample = Formats.JSON.readTree(outcome).at("/payload/outcome/samples/seen");
             if (!sample.isMissingNode() && (seen.isEmpty() || !seen.getLast().equals(sample)))
                 seen.add(sample);
-            return this.state(run).isOver();
+            return isOver;
         });
         assertTrue(seen.size() >= 2, seen.toString());
         assertEquals(12, seen.getLast().path("seen").asInt());

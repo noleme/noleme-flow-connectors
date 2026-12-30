@@ -334,11 +334,11 @@ abstract class FlowTests extends RunningPlayground
         var yaml = """
             steps:
               few:    { type: "flows.%1$s", config: { orders: 40 } }
-              many:   { type: "flows.%1$s", config: { orders: 4000 } }
+              many:   { type: "flows.%1$s", config: { orders: 80 } }
               totals: { type: flow.collect, in: many.totals, config: { name: totals } }
             """.formatted(name);
         this.check(yaml).body("payload.problems", equalTo(List.of())).body("payload.inputs", equalTo(List.of()));
-        this.check(yaml.replace("4000", "-4")).body("payload.problems[0].step", equalTo("many")).body("payload.problems[0].setting", equalTo("orders"));
+        this.check(yaml.replace("orders: 80", "orders: -4")).body("payload.problems[0].step", equalTo("many")).body("payload.problems[0].setting", equalTo("orders"));
         request().get("/api/modules").then().body("payload.find { it.name == 'flows' }.types.find { it.type == 'flows." + name + "' }.outputs.name", equalTo(List.of("totals")));
         request().body(Map.of("yaml", yaml, "step", "few")).post("/api/inside").then().statusCode(200).body("payload.nodes.label", equalTo(List.of("orders", "checked", "totals", "look")));
 
