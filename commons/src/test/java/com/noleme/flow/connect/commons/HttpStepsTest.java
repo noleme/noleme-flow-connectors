@@ -1,35 +1,48 @@
 package com.noleme.flow.connect.commons;
 
 import com.noleme.flow.Flow;
+import com.noleme.flow.FlowOut;
+import com.noleme.flow.Sink;
+import com.noleme.flow.Watermarks;
+import com.noleme.flow.Window;
+import com.noleme.flow.actor.generator.Next;
+import com.noleme.flow.compiler.RunException;
 import com.noleme.flow.connect.commons.FlowHttp.HttpStatusException;
 import com.noleme.flow.connect.commons.HttpApi.Header;
+import com.noleme.flow.connect.commons.internal.EndAtTimeout;
 import com.noleme.flow.connect.commons.slice.HttpCountPages;
 import com.noleme.flow.connect.commons.slice.HttpFollowPages;
+import com.noleme.flow.connect.commons.step.CommonsJsonValues;
 import com.noleme.flow.connect.commons.step.HttpGet;
+import com.noleme.flow.connect.commons.step.HttpGet.OnTimeout;
 import com.noleme.flow.connect.commons.step.HttpGetEach;
 import com.noleme.flow.connect.commons.step.HttpSend;
 import com.noleme.flow.connect.commons.step.HttpSend.Body;
 import com.noleme.flow.connect.commons.step.HttpSend.Method;
 import com.noleme.flow.connect.module.settings.Secret;
 import com.noleme.flow.slice.Slice;
-import com.noleme.flow.FlowOut;
 import com.sun.net.httpserver.HttpExchange;
 import com.sun.net.httpserver.HttpServer;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.condition.EnabledForJreRange;
+import tools.jackson.core.JacksonException;
 import tools.jackson.databind.JsonNode;
 
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.io.InputStream;
+import java.io.SequenceInputStream;
 import java.math.BigDecimal;
 import java.net.InetAddress;
 import java.net.InetSocketAddress;
 import java.net.URI;
 import java.net.http.HttpClient;
+import java.net.http.HttpTimeoutException;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.LinkedHashMap;
@@ -135,6 +148,70 @@ class HttpStepsTest
             assertFalse(assertThrows(IllegalArgumentException.class, () -> webhook.open(_ -> Optional.of("not one: s3cret"))).getMessage().contains("s3cret"));
         }
         assertEquals("POST hooks/T0/s3cret application/json null null {}", this.asked.getLast());
+    }
+
+    /* From Java 26 on, the time limit of a request is for its whole answer */
+    @Test @EnabledForJreRange(minVersion = 26)
+    void anAnswerThatNeverEndsCanEndWithItsTimeLimit() throws Exception
+    {
+        this.server.createContext("/v1/live", exchange -> {
+            exchange.sendResponseHeaders(200, 0);
+            exchange.getResponseBody().write("""
+                {"at": "2026-12-30T15:58:00Z"}
+                {"at": "2026-12-30T16:10:00Z"}
+                {"at": "2026-12-30T16:33:00Z"}
+                """.getBytes(StandardCharsets.UTF_8));
+            exchange.getResponseBody().flush();
+        });
+        try (var brief = new HttpSession(HttpClient.newHttpClient(), this.api.base(), Map.of(), Duration.ofSeconds(1))) {
+            var hours = Collections.synchronizedList(new ArrayList<String>());
+            Flow.createPipeline(hours(new HttpGet(brief, "live", OnTimeout.END), hours)).run();
+            assertEquals(List.of("2026-12-30T15:00:00Z: 1", "2026-12-30T16:00:00Z: 2"), hours);
+
+            hours.clear();
+            assertThrows(RunException.class, () -> Flow.createPipeline(hours(new HttpGet(brief, "live"), hours)).run());
+            assertEquals(List.of("2026-12-30T15:00:00Z: 1"), hours);
+        }
+    }
+
+    private static Sink<String> hours(HttpGet live, List<String> hours)
+    {
+        return Flow.open(live)
+            .stream(new CommonsJsonValues())
+            .timed(order -> Instant.parse(order.get("at").asString()), Watermarks.bounded(Duration.ofSeconds(1)))
+            .accumulate(Window.tumbling(Duration.ofHours(1)), (hour, orders) -> hour + ": " + orders.size())
+            .sink(hours::add)
+        ;
+    }
+
+    @Test
+    void onlyATimeLimitEndsAnAnswer() throws Exception
+    {
+        /* As the JDK's client does */
+        var timeout = new IOException("closed", new HttpTimeoutException("request timed out"));
+        try (var whole = new EndAtTimeout(cut("1\n2\n", timeout)); var half = new EndAtTimeout(cut("{\"id\": 1}\n{\"id\": ", timeout)); var reset = new EndAtTimeout(cut("1\n", new IOException("Connection reset")))) {
+            assertEquals("1\n2\n", new String(whole.readAllBytes(), StandardCharsets.UTF_8));
+            assertEquals(-1, whole.read());
+            assertThrows(IOException.class, reset::readAllBytes);
+            assertThrows(IOException.class, reset::read);
+
+            /* A value that is cut isn't taken for a whole one */
+            var values = new CommonsJsonValues().transform(half);
+            assertEquals(1, ((Next.Item<JsonNode>) values.next()).value().get("id").asInt());
+            assertThrows(JacksonException.class, values::next);
+        }
+    }
+
+    private static InputStream cut(String start, IOException why)
+    {
+        return new SequenceInputStream(new ByteArrayInputStream(start.getBytes(StandardCharsets.UTF_8)), new InputStream()
+        {
+            @Override
+            public int read() throws IOException
+            {
+                throw why;
+            }
+        });
     }
 
     /* Whoever calls a flow that is an API gives its inputs */
