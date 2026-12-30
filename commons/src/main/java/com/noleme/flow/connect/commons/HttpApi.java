@@ -31,16 +31,7 @@ public record HttpApi(
     @JsonPropertyDescription("The name sent with each request, to say who is asking. Some APIs ask for the name of your application, and a way to contact you") @JsonProperty(defaultValue = "noleme-flow") String agent,
     @JsonPropertyDescription("The time limit for a full response. Raise it for large downloads and for responses that never end") @JsonProperty(defaultValue = "PT2M") Duration timeout,
     @JsonPropertyDescription("How long to wait for the server to accept a connection") @JsonProperty(defaultValue = "PT30S") Duration connectTimeout
-)
-{
-    public record Login(String user, Secret password) {}
-    public record Key(
-        @JsonPropertyDescription("The name of the header that the server reads") @JsonProperty(defaultValue = "X-Api-Key") String header,
-        Secret value
-    ) {}
-
-    public record Header(String name, String value) {}
-
+) {
     public HttpApi
     {
         if (base.isPresent() && address.isPresent())
@@ -93,4 +84,12 @@ public record HttpApi(
         this.key.ifPresent(key -> headers.put(key.header(), secrets.require(key.value().secret())));
         return Map.copyOf(headers);
     }
+
+    public record Login(String user, Secret password) {}
+    public record Key(
+        @JsonPropertyDescription("The name of the header that the server reads") @JsonProperty(defaultValue = "X-Api-Key") String header,
+        Secret value
+    ) {}
+
+    public record Header(String name, String value) {}
 }

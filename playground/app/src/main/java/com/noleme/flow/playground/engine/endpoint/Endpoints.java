@@ -61,19 +61,6 @@ public class Endpoints
     private static final Room WHOLE = new Room(Integer.MAX_VALUE, Integer.MAX_VALUE, Integer.MAX_VALUE);
     private static final Logger logger = LoggerFactory.getLogger(Endpoints.class);
 
-    /**
-     * @param run the id of its run
-     * @param text empty if the run gave no result, as when a step stopped its value
-     * @param age since it was made, if it was for another call
-     */
-    public record Answered(String run, Format format, Optional<String> text, Optional<Duration> age)
-    {
-        Answered aged(Duration age)
-        {
-            return new Answered(this.run, this.format, this.text, Optional.of(age));
-        }
-    }
-
     Endpoints(EndpointStore store, ScheduleStore schedules, Flows flows, Scheduler scheduler, EndpointProperties properties)
     {
         this.store = store;
@@ -115,8 +102,7 @@ public class Endpoints
         Map<String, String> inputs,
         Optional<Integer> cacheSeconds,
         boolean isOn
-    )
-    {
+    ) {
         if (flow.version() == 0)
             throw new Conflict("Save this flow first: calls run its last saved version");
         if (cacheSeconds.filter(seconds -> seconds < 1 || seconds > Endpoint.MAX_CACHE_SECONDS).isPresent())
@@ -137,8 +123,7 @@ public class Endpoints
         Map<String, String> inputs,
         Optional<Integer> cacheSeconds,
         boolean isOn
-    )
-    {
+    ) {
         var endpoint = this.check(flow, result, format, asked, inputs, cacheSeconds, isOn);
         this.store.set(endpoint);
         if (!isOn)
@@ -311,5 +296,18 @@ public class Endpoints
             case JSON -> Formats.JSON.writeValueAsString(value);
             case TEXT -> value.isString() ? value.stringValue() : Formats.JSON.writeValueAsString(value);
         };
+    }
+
+    /**
+     * @param run the id of its run
+     * @param text empty if the run gave no result, as when a step stopped its value
+     * @param age since it was made, if it was for another call
+     */
+    public record Answered(String run, Format format, Optional<String> text, Optional<Duration> age)
+    {
+        Answered aged(Duration age)
+        {
+            return new Answered(this.run, this.format, this.text, Optional.of(age));
+        }
     }
 }

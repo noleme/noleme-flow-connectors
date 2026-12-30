@@ -21,8 +21,6 @@ public class UserResource
     private final People people;
     private final Access access;
 
-    record Given(Role role) {}
-
     UserResource(People people, Access access)
     {
         this.people = people;
@@ -53,4 +51,6 @@ public class UserResource
         this.access.checkAdmin();
         this.people.give(this.access.user(), id, Optional.empty());
     }
+
+    record Given(Role role) {}
 }

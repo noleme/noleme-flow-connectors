@@ -29,35 +29,6 @@ public record Outcome(List<Problem> problems, Map<String, Kept> results, Map<Str
     /* A cause can lead back to itself */
     private static final int DEEPEST = 20;
 
-    /**
-     * @param step the one that kept it. One of a flow that is a step comes after that: {@code orders/seen}
-     * @param seen how many values there were, of which {@code value} may only have some
-     * @param value a list if there were several
-     * @param charts true if {@code value} is a chart, or a list of them. A value can look like one: this is what tells
-     * @param cut true if {@code value} was too large, and lacks the end of its texts or of its lists
-     */
-    public record Kept(String step, int seen, JsonNode value, @JsonInclude(Include.NON_DEFAULT) boolean charts, @JsonInclude(Include.NON_DEFAULT) boolean cut)
-    {
-        private Kept within(int bytes)
-        {
-            var part = Values.cut(this.value, bytes);
-            return part == this.value ? this : new Kept(this.step, this.seen, part, this.charts, true);
-        }
-
-        /** Its latest values are at the end. */
-        private Kept latestWithin(int bytes)
-        {
-            var part = this.backwards().within(bytes);
-            return part.cut() ? part.backwards() : this;
-        }
-
-        private Kept backwards()
-        {
-            var values = JsonNodeFactory.instance.arrayNode().addAll(new ArrayList<>(((ArrayNode) this.value).values()).reversed());
-            return new Kept(this.step, this.seen, values, this.charts, this.cut);
-        }
-    }
-
     /** With as much of each value as fits in that many bytes. */
     public Outcome within(int bytes)
     {
@@ -88,5 +59,34 @@ public record Outcome(List<Problem> problems, Map<String, Kept> results, Map<Str
     public Outcome because(String message)
     {
         return new Outcome(List.of(Problem.ofFlow(message)), this.results, this.samples, this.failures);
+    }
+
+    /**
+     * @param step the one that kept it. One of a flow that is a step comes after that: {@code orders/seen}
+     * @param seen how many values there were, of which {@code value} may only have some
+     * @param value a list if there were several
+     * @param charts true if {@code value} is a chart, or a list of them. A value can look like one: this is what tells
+     * @param cut true if {@code value} was too large, and lacks the end of its texts or of its lists
+     */
+    public record Kept(String step, int seen, JsonNode value, @JsonInclude(Include.NON_DEFAULT) boolean charts, @JsonInclude(Include.NON_DEFAULT) boolean cut)
+    {
+        private Kept within(int bytes)
+        {
+            var part = Values.cut(this.value, bytes);
+            return part == this.value ? this : new Kept(this.step, this.seen, part, this.charts, true);
+        }
+
+        /** Its latest values are at the end. */
+        private Kept latestWithin(int bytes)
+        {
+            var part = this.backwards().within(bytes);
+            return part.cut() ? part.backwards() : this;
+        }
+
+        private Kept backwards()
+        {
+            var values = JsonNodeFactory.instance.arrayNode().addAll(new ArrayList<>(((ArrayNode) this.value).values()).reversed());
+            return new Kept(this.step, this.seen, values, this.charts, this.cut);
+        }
     }
 }

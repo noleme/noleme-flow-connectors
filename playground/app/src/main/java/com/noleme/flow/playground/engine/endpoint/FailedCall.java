@@ -10,9 +10,6 @@ public final class FailedCall extends RuntimeException
     private final Reason reason;
     private final Optional<String> run;
 
-    /** {@code BUSY}: too many of them run already, and this one didn't. {@code STOPPING}: the server is, and nothing goes on with this one. */
-    public enum Reason { BUSY, FAILED, TOO_LONG, STOPPING }
-
     /** @param run the id of the one that tells the rest, to those who may see it */
     FailedCall(Reason reason, String message, Optional<String> run)
     {
@@ -30,4 +27,7 @@ public final class FailedCall extends RuntimeException
     {
         return this.run;
     }
+
+    /** {@code BUSY}: too many of them run already, and this one didn't. {@code STOPPING}: the server is, and nothing goes on with this one. */
+    public enum Reason { BUSY, FAILED, TOO_LONG, STOPPING }
 }

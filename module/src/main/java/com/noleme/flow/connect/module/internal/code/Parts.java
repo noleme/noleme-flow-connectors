@@ -25,9 +25,6 @@ final class Parts
     /* A place that leads to the first one of its part, one after the other */
     private final Map<Place, Place> former = new HashMap<>();
 
-    /** @param part that of the flow which the step is. 0 for any other step */
-    record Place(String step, int part) {}
-
     private Parts(CheckedFlow flow, Predicate<Link> isValue, Map<String, Method> methods)
     {
         this.flow = flow;
@@ -96,4 +93,7 @@ final class Parts
             one = this.former.get(one);
         return one;
     }
+
+    /** @param part that of the flow which the step is. 0 for any other step */
+    record Place(String step, int part) {}
 }

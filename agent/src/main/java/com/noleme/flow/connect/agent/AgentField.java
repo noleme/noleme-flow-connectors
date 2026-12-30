@@ -26,13 +26,10 @@ public record AgentField(
     @JsonPropertyDescription("What the field is, for the agent to find it, such as `The total with taxes, in euros`") Optional<String> description,
     @JsonPropertyDescription("The only values that a text can have, such as `positive` and `negative`") Optional<List<String>> choices,
     @JsonPropertyDescription("Returns every value as a list, instead of a single one") @JsonProperty(defaultValue = "false") boolean all
-)
-{
+) {
     /* An amount stays what the model wrote */
     private static final JsonMapper JSON = JsonMapper.builder().enable(DeserializationFeature.USE_BIG_DECIMAL_FOR_FLOATS).build();
     private static final TypeReference<Map<String, Object>> ITEM = new TypeReference<>() {};
-
-    public enum Type { TEXT, INTEGER, NUMBER, BOOLEAN, DATE }
 
     public AgentField
     {
@@ -150,4 +147,6 @@ public record AgentField(
             throw new IllegalArgumentException(this.name + " can't be " + read);
         return read;
     }
+
+    public enum Type { TEXT, INTEGER, NUMBER, BOOLEAN, DATE }
 }

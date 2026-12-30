@@ -17,9 +17,6 @@ import java.util.List;
  */
 public record OpenAiProperties(URI base, Limit limit, Duration timeout, int attempts, Duration pause, Duration longestPause, int longestReason)
 {
-    /** The models of OpenAI that think refuse the older name, and some other servers only know that one. */
-    public enum Limit { MAX_COMPLETION_TOKENS, MAX_TOKENS }
-
     /** OpenAI itself. */
     public static final OpenAiProperties DEFAULT = new OpenAiProperties(URI.create("https://api.openai.com/v1"), Limit.MAX_COMPLETION_TOKENS, Duration.ofMinutes(10), 3, Duration.ofSeconds(1), Duration.ofMinutes(1), 500);
 
@@ -48,4 +45,7 @@ public record OpenAiProperties(URI base, Limit limit, Duration timeout, int atte
     {
         return new OpenAiProperties(this.base, this.limit, timeout, attempts, this.pause, this.longestPause, this.longestReason);
     }
+
+    /** The models of OpenAI that think refuse the older name, and some other servers only know that one. */
+    public enum Limit { MAX_COMPLETION_TOKENS, MAX_TOKENS }
 }

@@ -49,35 +49,6 @@ import java.util.function.Function;
  */
 public final class CoreModule implements FlowModule<Watcher>
 {
-    /** What a run gives. Of a flow that is a step, it is an output instead. */
-    public sealed interface Result
-    {
-        String name();
-    }
-    public record Collect(@JsonPropertyDescription("The name of the result") String name) implements Result {}
-    public record CollectAll(@JsonPropertyDescription("The name of the result") String name) implements Result {}
-    public record Condition(@JsonPropertyDescription("Whether to stop values when the condition is true or false") @JsonProperty(defaultValue = "true") boolean when) {}
-    public record Text(@Multiline String text) {}
-    public record Number(BigDecimal number) {}
-    public record Date(LocalDate date) {}
-    public record Many(@JsonPropertyDescription("The items: text, numbers or any other YAML value") List<Object> items) {}
-    public record Sample(
-        String name,
-        @JsonPropertyDescription("How many of the latest values to keep. The others are only counted") @JsonProperty(defaultValue = "5") @Limits(min = 1, max = 1000) int last
-    ) {}
-    public record Fallback(@JsonPropertyDescription("The value to continue with: text, a number or any other YAML value") Object value) {}
-    public record Time(
-        @JsonPropertyDescription("The field with the time of each item, such as `2026-12-26T08:00:00Z` or `2026-12-26`") String field,
-        @JsonPropertyDescription("How late an item can arrive and still be counted") @JsonProperty(defaultValue = "PT1M") Duration late
-    ) {}
-    public enum Which { EACH, LATEST, ALL }
-    public record Streams(
-        @JsonPropertyDescription("The field to match on") String on,
-        @JsonPropertyDescription("The name of this field in the other stream, if it differs") Optional<String> otherOn,
-        @JsonPropertyDescription("The maximum time between two matching items, whichever comes first. `LATEST` and `ALL` wait that long after an item before giving it, as a match can still come") Duration within,
-        @JsonPropertyDescription("`EACH` gives one item per match, and nothing without a match. `LATEST` gives each item of the first stream with its last match. `ALL` gives each item with every match, in the field `matches`") @JsonProperty(defaultValue = "EACH") Which which
-    ) {}
-
     public static final FlowModule<Watcher> FLOW = new CoreModule();
 
     private CoreModule() {}
@@ -201,4 +172,33 @@ public final class CoreModule implements FlowModule<Watcher>
     {
         return (FlowOut<Object>) inputs.get(index);
     }
+
+    /** What a run gives. Of a flow that is a step, it is an output instead. */
+    public sealed interface Result
+    {
+        String name();
+    }
+    public record Collect(@JsonPropertyDescription("The name of the result") String name) implements Result {}
+    public record CollectAll(@JsonPropertyDescription("The name of the result") String name) implements Result {}
+    public record Condition(@JsonPropertyDescription("Whether to stop values when the condition is true or false") @JsonProperty(defaultValue = "true") boolean when) {}
+    public record Text(@Multiline String text) {}
+    public record Number(BigDecimal number) {}
+    public record Date(LocalDate date) {}
+    public record Many(@JsonPropertyDescription("The items: text, numbers or any other YAML value") List<Object> items) {}
+    public record Sample(
+        String name,
+        @JsonPropertyDescription("How many of the latest values to keep. The others are only counted") @JsonProperty(defaultValue = "5") @Limits(min = 1, max = 1000) int last
+    ) {}
+    public record Fallback(@JsonPropertyDescription("The value to continue with: text, a number or any other YAML value") Object value) {}
+    public record Time(
+        @JsonPropertyDescription("The field with the time of each item, such as `2026-12-26T08:00:00Z` or `2026-12-26`") String field,
+        @JsonPropertyDescription("How late an item can arrive and still be counted") @JsonProperty(defaultValue = "PT1M") Duration late
+    ) {}
+    public enum Which { EACH, LATEST, ALL }
+    public record Streams(
+        @JsonPropertyDescription("The field to match on") String on,
+        @JsonPropertyDescription("The name of this field in the other stream, if it differs") Optional<String> otherOn,
+        @JsonPropertyDescription("The maximum time between two matching items, whichever comes first. `LATEST` and `ALL` wait that long after an item before giving it, as a match can still come") Duration within,
+        @JsonPropertyDescription("`EACH` gives one item per match, and nothing without a match. `LATEST` gives each item of the first stream with its last match. `ALL` gives each item with every match, in the field `matches`") @JsonProperty(defaultValue = "EACH") Which which
+    ) {}
 }

@@ -57,39 +57,6 @@ public final class FakeS3 implements AutoCloseable
     private static final int SMALLEST_PART = 5 * 1024 * 1024;
     private static final Pattern PART = Pattern.compile("<ETag>(?:&quot;|\")(-?\\d+)(?:&quot;|\")</ETag>\\s*<PartNumber>(\\d+)</PartNumber>|<PartNumber>(\\d+)</PartNumber>\\s*<ETag>(?:&quot;|\")(-?\\d+)(?:&quot;|\")</ETag>");
 
-    public record Request(String method, String bucket, String key, Map<String, String> query, Map<String, String> headers)
-    {
-        public boolean isPart(int number)
-        {
-            return ("" + number).equals(this.query.get("partNumber"));
-        }
-    }
-
-    public enum Fault
-    {
-        REFUSED(400),
-        FORBIDDEN(403),
-        CONFLICT(409),
-        /* The client tries again after this one */
-        UNAVAILABLE(503),
-        /* An object whose connection drops halfway */
-        CUT(200),
-        /* An object that isn't what its checksum tells */
-        CORRUPT(200),
-        /* A copy, or the end of an upload, that fails once S3 has started to answer: the error is in what looks like a success */
-        LATE(200),
-        ;
-
-        private final int status;
-
-        Fault(int status)
-        {
-            this.status = status;
-        }
-    }
-
-    private record Failure(Fault fault, Predicate<Request> requests) {}
-
     public FakeS3() throws IOException
     {
         this.server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
@@ -415,4 +382,37 @@ public final class FakeS3 implements AutoCloseable
         exchange.sendResponseHeaders(200, body.length);
         exchange.getResponseBody().write(body);
     }
+
+    public record Request(String method, String bucket, String key, Map<String, String> query, Map<String, String> headers)
+    {
+        public boolean isPart(int number)
+        {
+            return ("" + number).equals(this.query.get("partNumber"));
+        }
+    }
+
+    public enum Fault
+    {
+        REFUSED(400),
+        FORBIDDEN(403),
+        CONFLICT(409),
+        /* The client tries again after this one */
+        UNAVAILABLE(503),
+        /* An object whose connection drops halfway */
+        CUT(200),
+        /* An object that isn't what its checksum tells */
+        CORRUPT(200),
+        /* A copy, or the end of an upload, that fails once S3 has started to answer: the error is in what looks like a success */
+        LATE(200),
+        ;
+
+        private final int status;
+
+        Fault(int status)
+        {
+            this.status = status;
+        }
+    }
+
+    private record Failure(Fault fault, Predicate<Request> requests) {}
 }

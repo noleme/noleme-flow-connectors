@@ -15,8 +15,7 @@ import java.util.List;
 public record ShopDiscountOrder(
     @JsonPropertyDescription("Percent off for silver customers") @JsonProperty(defaultValue = "5") @Limits(min = 0, max = 100) int silver,
     @JsonPropertyDescription("Percent off for gold customers") @JsonProperty(defaultValue = "10") @Limits(min = 0, max = 100) int gold
-) implements BiTransformer<Order, List<Customer>, Order>
-{
+) implements BiTransformer<Order, List<Customer>, Order> {
     @Override
     public Order transform(Order order, List<Customer> customers)
     {

@@ -48,8 +48,7 @@ public final class TablesawOneTable extends Slice<Contents, FlowOut<Table>>
     public TablesawOneTable(
         @JsonPropertyDescription("Adds a column with this name, which tells where each row comes from") @JsonProperty(defaultValue = "file") String nameColumn,
         Optional<TablesawReadCsv> csv
-    )
-    {
+    ) {
         this(csv.<Transformer<InputStream, Table>>map(read -> read).orElseGet(FlowTablesaw::readCsv), nameColumn);
     }
 

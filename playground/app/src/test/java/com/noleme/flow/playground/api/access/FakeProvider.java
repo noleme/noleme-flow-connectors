@@ -43,20 +43,6 @@ public final class FakeProvider implements QuarkusTestResourceLifecycleManager
     static final String BRIEF = "brief";
     static final Duration BRIEFLY = Duration.ofSeconds(3);
 
-    /** @param isChecked whether the provider checked that the email is theirs */
-    public record Someone(String id, String name, String email, boolean isChecked, List<String> groups)
-    {
-        String code()
-        {
-            return Base64.getUrlEncoder().withoutPadding().encodeToString(Formats.JSON.writeValueAsBytes(this));
-        }
-
-        static Someone of(String code)
-        {
-            return Formats.JSON.readValue(Base64.getUrlDecoder().decode(code), Someone.class);
-        }
-    }
-
     @Override
     public Map<String, String> start()
     {
@@ -163,6 +149,20 @@ public final class FakeProvider implements QuarkusTestResourceLifecycleManager
         }
         catch (IOException e) {
             throw new UncheckedIOException(e);
+        }
+    }
+
+    /** @param isChecked whether the provider checked that the email is theirs */
+    public record Someone(String id, String name, String email, boolean isChecked, List<String> groups)
+    {
+        String code()
+        {
+            return Base64.getUrlEncoder().withoutPadding().encodeToString(Formats.JSON.writeValueAsBytes(this));
+        }
+
+        static Someone of(String code)
+        {
+            return Formats.JSON.readValue(Base64.getUrlDecoder().decode(code), Someone.class);
         }
     }
 }

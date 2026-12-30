@@ -41,6 +41,48 @@ final class ReadyFlows implements AutoCloseable
     }
 
     /**
+     * As it was last saved, with what it uses. The caller closes it once its run is over.
+     *
+     * @throws InvalidFlow with what is wrong, if it can't run
+     */
+    Ready of(SavedFlow flow)
+    {
+        var stamp = this.flows.stamp(flow);
+        try {
+            return this.ready.asMap().compute(flow.id(), (_, former) -> {
+                var one = former != null && former.stamp.equals(stamp) ? former : this.open(flow, stamp);
+                one.users.incrementAndGet();
+                return one;
+            });
+        }
+        catch (InvalidFlow e) {
+            this.forget(flow.id());
+            throw e;
+        }
+    }
+
+    /** The next call opens its connections again. */
+    void forget(String flow)
+    {
+        this.ready.invalidate(flow);
+    }
+
+    private Ready open(SavedFlow flow, Stamp stamp)
+    {
+        var checked = this.flows.read(flow.workspace(), flow.yaml());
+        var problems = Endpoints.problems(this.flows, checked);
+        if (!problems.isEmpty())
+            throw new InvalidFlow(problems);
+        return new Ready(checked, LibraryFinder.call(() -> this.flows.connect(checked)), stamp);
+    }
+
+    @Override
+    public void close()
+    {
+        this.ready.invalidateAll();
+    }
+
+    /**
      * A flow and its connections, which close once it's forgotten and its last call is over.
      */
     static final class Ready implements AutoCloseable
@@ -81,47 +123,5 @@ final class ReadyFlows implements AutoCloseable
                 logger.warn("The connections of a flow that is called can't be closed", e);
             }
         }
-    }
-
-    /**
-     * As it was last saved, with what it uses. The caller closes it once its run is over.
-     *
-     * @throws InvalidFlow with what is wrong, if it can't run
-     */
-    Ready of(SavedFlow flow)
-    {
-        var stamp = this.flows.stamp(flow);
-        try {
-            return this.ready.asMap().compute(flow.id(), (_, former) -> {
-                var one = former != null && former.stamp.equals(stamp) ? former : this.open(flow, stamp);
-                one.users.incrementAndGet();
-                return one;
-            });
-        }
-        catch (InvalidFlow e) {
-            this.forget(flow.id());
-            throw e;
-        }
-    }
-
-    /** The next call opens its connections again. */
-    void forget(String flow)
-    {
-        this.ready.invalidate(flow);
-    }
-
-    private Ready open(SavedFlow flow, Stamp stamp)
-    {
-        var checked = this.flows.read(flow.workspace(), flow.yaml());
-        var problems = Endpoints.problems(this.flows, checked);
-        if (!problems.isEmpty())
-            throw new InvalidFlow(problems);
-        return new Ready(checked, LibraryFinder.call(() -> this.flows.connect(checked)), stamp);
-    }
-
-    @Override
-    public void close()
-    {
-        this.ready.invalidateAll();
     }
 }

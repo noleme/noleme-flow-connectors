@@ -1579,6 +1579,16 @@ class FlowTypesTest
         return FlowDefinition.ofYaml(yaml);
     }
 
+    private static ModuleName name(String localName)
+    {
+        return ModuleName.of(ModuleName.NOLEME, localName);
+    }
+
+    private static Stream<TypeDescription> described(FlowTypes types)
+    {
+        return types.describe().stream().flatMap(module -> module.types().stream());
+    }
+
     /* Stands for a client: something that a file can't hold. Without a word, it fails, and so it does for a name it doesn't greet */
     private record Greeter(String word, String except)
     {
@@ -1595,18 +1605,33 @@ class FlowTypesTest
         }
     }
 
-    private static ModuleName name(String localName)
-    {
-        return ModuleName.of(ModuleName.NOLEME, localName);
-    }
-
-    private static Stream<TypeDescription> described(FlowTypes types)
-    {
-        return types.describe().stream().flatMap(module -> module.types().stream());
-    }
-
     private record Words(ModuleName name) implements FlowModule<Greeter>
     {
+        @Override
+        public String description()
+        {
+            return "Of a test";
+        }
+
+        @Override
+        public Class<Greeter> needs()
+        {
+            return Greeter.class;
+        }
+
+        @Override
+        public List<NodeType<Greeter, ?>> types()
+        {
+            return List.of(
+                NodeType.of("greet", "Greets", Greet.class),
+                NodeType.of("repeat", "Repeats words", Repeat.class),
+                NodeType.of("is-short", "Tells if a word is short", IsShort.class),
+                NodeType.of("length", "Counts letters", Length.class),
+                NodeType.of("split", "Streams the words", Split.class),
+                NodeType.of("by-length", "Tells the long words from the others", ByLength.class)
+            );
+        }
+
         public record Greet(Greeter greeter) implements Transformer<String, String>
         {
             @Override
@@ -1675,67 +1700,11 @@ class FlowTypesTest
             }
         }
         record Sides(FlowOut<String> left, FlowOut<String> right) {}
-
-        @Override
-        public String description()
-        {
-            return "Of a test";
-        }
-
-        @Override
-        public Class<Greeter> needs()
-        {
-            return Greeter.class;
-        }
-
-        @Override
-        public List<NodeType<Greeter, ?>> types()
-        {
-            return List.of(
-                NodeType.of("greet", "Greets", Greet.class),
-                NodeType.of("repeat", "Repeats words", Repeat.class),
-                NodeType.of("is-short", "Tells if a word is short", IsShort.class),
-                NodeType.of("length", "Counts letters", Length.class),
-                NodeType.of("split", "Streams the words", Split.class),
-                NodeType.of("by-length", "Tells the long words from the others", ByLength.class)
-            );
-        }
     }
 
     /** Someone who only answers the third call. */
     private record Line(AtomicInteger calls) implements FlowModule<None>
     {
-        public record Again(@JsonProperty(defaultValue = "2") @Limits(min = 1) int times) implements Wrapper
-        {
-            @Override
-            public Object call(Callable<Object> step) throws Exception
-            {
-                for (int i = 1; ; i++)
-                {
-                    try {
-                        return step.call();
-                    }
-                    catch (IllegalStateException e) {
-                        if (i == this.times)
-                            throw e;
-                    }
-                }
-            }
-        }
-        public record Instead(String word) implements Wrapper
-        {
-            @Override
-            public Object call(Callable<Object> step) throws Exception
-            {
-                try {
-                    return step.call();
-                }
-                catch (IllegalStateException _) {
-                    return this.word;
-                }
-            }
-        }
-
         @Override
         public ModuleName name()
         {
@@ -1769,11 +1738,69 @@ class FlowTypesTest
         {
             return List.of(WrapperType.of("again", "Calls again", Again.class), WrapperType.of("instead", "Answers with a word", Instead.class));
         }
+
+        public record Again(@JsonProperty(defaultValue = "2") @Limits(min = 1) int times) implements Wrapper
+        {
+            @Override
+            public Object call(Callable<Object> step) throws Exception
+            {
+                for (int i = 1; ; i++)
+                {
+                    try {
+                        return step.call();
+                    }
+                    catch (IllegalStateException e) {
+                        if (i == this.times)
+                            throw e;
+                    }
+                }
+            }
+        }
+        public record Instead(String word) implements Wrapper
+        {
+            @Override
+            public Object call(Callable<Object> step) throws Exception
+            {
+                try {
+                    return step.call();
+                }
+                catch (IllegalStateException _) {
+                    return this.word;
+                }
+            }
+        }
     }
 
     /** A module whose resource can be made from a connection, and tells when it is closed. */
     private record Shelves(ModuleName name, List<String> closed) implements FlowModule<Shelves.Shelf>
     {
+        @Override
+        public String description()
+        {
+            return "Of a test";
+        }
+
+        @Override
+        public Class<Shelf> needs()
+        {
+            return Shelf.class;
+        }
+
+        @Override
+        public Optional<ConnectionType<Shelf, ?>> connection()
+        {
+            return Optional.of(new ConnectionType<>("A shelf", Place.class, (c, secrets) -> new Shelf(c.place(), c.key().map(key -> secrets.require(key.secret())), this.closed)));
+        }
+
+        @Override
+        public List<NodeType<Shelf, ?>> types()
+        {
+            return List.of(
+                NodeType.of("at", "Names a thing", Named.class),
+                NodeType.of("find", "Finds a thing", Find.class)
+            );
+        }
+
         record Shelf(String place, Optional<String> key, List<String> closed) implements AutoCloseable
         {
             Shelf
@@ -1808,45 +1835,12 @@ class FlowTypesTest
                 return thing + " from " + this.shelf.place() + this.shelf.key().map(" with "::concat).orElse("");
             }
         }
-
-        @Override
-        public String description()
-        {
-            return "Of a test";
-        }
-
-        @Override
-        public Class<Shelf> needs()
-        {
-            return Shelf.class;
-        }
-
-        @Override
-        public Optional<ConnectionType<Shelf, ?>> connection()
-        {
-            return Optional.of(new ConnectionType<>("A shelf", Place.class, (c, secrets) -> new Shelf(c.place(), c.key().map(key -> secrets.require(key.secret())), this.closed)));
-        }
-
-        @Override
-        public List<NodeType<Shelf, ?>> types()
-        {
-            return List.of(
-                NodeType.of("at", "Names a thing", Named.class),
-                NodeType.of("find", "Finds a thing", Find.class)
-            );
-        }
     }
 
     private record WrongDefault(@JsonProperty(defaultValue = "a few") int times) {}
 
     private record Holding(Class<? extends Record> settings) implements FlowModule<None>
     {
-        enum Color { @JsonProperty("light-blue") LIGHT_BLUE, RED }
-
-        record Client(HttpClient http) {}
-        record Wait(@Limits(min = 1) Duration time) {}
-        record Dyed(Color color) {}
-
         @Override
         public ModuleName name()
         {
@@ -1870,5 +1864,11 @@ class FlowTypesTest
         {
             return List.of(new NodeType<>("x", "", Kind.PIPE, List.of(new Port("value", Object.class)), List.of(), this.settings, (_, _, in) -> in.getFirst()));
         }
+
+        enum Color { @JsonProperty("light-blue") LIGHT_BLUE, RED }
+
+        record Client(HttpClient http) {}
+        record Wait(@Limits(min = 1) Duration time) {}
+        record Dyed(Color color) {}
     }
 }

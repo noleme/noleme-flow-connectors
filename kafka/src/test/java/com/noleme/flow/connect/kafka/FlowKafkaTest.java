@@ -178,11 +178,6 @@ class FlowKafkaTest
         return new ConsumerRecord<>("orders", 0, offset, time, TimestampType.CREATE_TIME, 0, 0, key == null ? null : key.getBytes(), value == null ? null : value.getBytes(), new RecordHeaders(), Optional.empty());
     }
 
-    private interface Load
-    {
-        void run() throws Exception;
-    }
-
     private static void load(Load load)
     {
         try {
@@ -191,5 +186,10 @@ class FlowKafkaTest
         catch (Exception e) {
             throw new IllegalStateException(e);
         }
+    }
+
+    private interface Load
+    {
+        void run() throws Exception;
     }
 }

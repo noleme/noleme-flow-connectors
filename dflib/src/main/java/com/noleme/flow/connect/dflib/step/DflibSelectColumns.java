@@ -14,8 +14,7 @@ import java.util.Map;
 public record DflibSelectColumns(
     @JsonPropertyDescription("The columns to keep or create, as in `customer, long(amount) / 100 as euros`" + Expressions.TYPED) String columns,
     @InputsOf("columns") Map<String, Object> inputs
-) implements Transformer<DataFrame, DataFrame>
-{
+) implements Transformer<DataFrame, DataFrame> {
     public DflibSelectColumns(String columns)
     {
         this(columns, Map.of());

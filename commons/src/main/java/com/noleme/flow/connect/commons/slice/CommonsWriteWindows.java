@@ -28,8 +28,6 @@ public final class CommonsWriteWindows<T, L> extends Slice<FlowOut<T>, FlowOut<L
     private final Transformer<Instant, L> target;
     private final BiTransformer<byte[], L, L> write;
 
-    private record Closed<T>(Instant start, Collection<T> items) {}
-
     /**
      * @param encode makes the content, e.g. {@code FlowJson.write()}
      * @param target tells where the content goes, from the start of its window
@@ -40,8 +38,7 @@ public final class CommonsWriteWindows<T, L> extends Slice<FlowOut<T>, FlowOut<L
         Transformer<Collection<T>, byte[]> encode,
         Transformer<Instant, L> target,
         BiTransformer<byte[], L, L> write
-    )
-    {
+    ) {
         super("write windows");
         this.duration = duration;
         this.encode = encode;
@@ -59,4 +56,6 @@ public final class CommonsWriteWindows<T, L> extends Slice<FlowOut<T>, FlowOut<L
             .join(windows.pipe(window -> this.target.transform(window.start())), this.write)
         ;
     }
+
+    private record Closed<T>(Instant start, Collection<T> items) {}
 }

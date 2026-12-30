@@ -22,8 +22,7 @@ public record TypeDescription(
     JsonNode settings,
     List<String> options,
     Optional<String> connection
-)
-{
+) {
     /**
      * @param accepts the classes of the outputs that can go there, among those of all the types
      * @param isSetting whether the setting of the same name gives it a value when nothing is linked to it. It can't have both

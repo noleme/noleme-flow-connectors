@@ -28,6 +28,35 @@ import java.util.stream.Stream;
 @JsonSubTypes({@Type(value = When.Cron.class, name = "cron"), @Type(value = When.Every.class, name = "every"), @Type(value = When.Always.class, name = "always")})
 public sealed interface When
 {
+    /** The turn that comes after that time, which is another turn for one that counts from it. Always active, it has none. */
+    default Optional<Instant> after(Instant time)
+    {
+        return switch (this) {
+            case Cron cron -> cron.turnAfter(time);
+            case Every every -> Optional.of(time.plus(every.between()));
+            case Always _ -> Optional.empty();
+        };
+    }
+
+    /** The latest turn that has come, given one that has: some were missed if it isn't the same. */
+    default Instant last(Instant turn, Instant now)
+    {
+        return switch (this) {
+            case Cron cron -> cron.lastTurn(turn, now);
+            case Every every -> turn.plus(every.between().multipliedBy(Duration.between(turn, now).dividedBy(every.between())));
+            case Always _ -> now;
+        };
+    }
+
+    /** The one that tells which day a turn is. */
+    default ZoneId dayIn()
+    {
+        return switch (this) {
+            case Cron cron -> ZoneId.of(cron.zone());
+            case Every _, Always _ -> ZoneId.systemDefault();
+        };
+    }
+
     /** The five fields of a crontab, on the clock of that zone, or of this machine without one. */
     record Cron(String expression, String zone) implements When
     {
@@ -82,9 +111,6 @@ public sealed interface When
     /** Counted from the turn before, and not from the end of its run. */
     record Every(int many, Unit unit) implements When
     {
-        /** A day is always 24 hours. */
-        public enum Unit { SECONDS, MINUTES, HOURS, DAYS, WEEKS }
-
         public Every
         {
             Objects.requireNonNull(unit, "unit cannot be null");
@@ -96,37 +122,11 @@ public sealed interface When
         {
             return ChronoUnit.valueOf(this.unit.name()).getDuration().multipliedBy(this.many);
         }
+
+        /** A day is always 24 hours. */
+        public enum Unit { SECONDS, MINUTES, HOURS, DAYS, WEEKS }
     }
 
     /** One run, that starts again whenever it ends. */
     record Always() implements When {}
-
-    /** The turn that comes after that time, which is another turn for one that counts from it. Always active, it has none. */
-    default Optional<Instant> after(Instant time)
-    {
-        return switch (this) {
-            case Cron cron -> cron.turnAfter(time);
-            case Every every -> Optional.of(time.plus(every.between()));
-            case Always _ -> Optional.empty();
-        };
-    }
-
-    /** The latest turn that has come, given one that has: some were missed if it isn't the same. */
-    default Instant last(Instant turn, Instant now)
-    {
-        return switch (this) {
-            case Cron cron -> cron.lastTurn(turn, now);
-            case Every every -> turn.plus(every.between().multipliedBy(Duration.between(turn, now).dividedBy(every.between())));
-            case Always _ -> now;
-        };
-    }
-
-    /** The one that tells which day a turn is. */
-    default ZoneId dayIn()
-    {
-        return switch (this) {
-            case Cron cron -> ZoneId.of(cron.zone());
-            case Every _, Always _ -> ZoneId.systemDefault();
-        };
-    }
 }

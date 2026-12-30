@@ -45,31 +45,6 @@ class FlowArchiveTest
     );
     private static final int MAX_SIZE = 200_000;
 
-    private enum Format
-    {
-        TAR(FlowArchive.untar(MAX_SIZE)),
-        ZIP(FlowArchive.unzip(MAX_SIZE)),
-        STORED_ZIP(FlowArchive.unzip(MAX_SIZE)),
-        ;
-
-        final Transformer<InputStream, Generator<ArchivedFile>> reader;
-
-        Format(Transformer<InputStream, Generator<ArchivedFile>> reader)
-        {
-            this.reader = reader;
-        }
-
-        byte[] of(List<ArchivedFile> files) throws IOException
-        {
-            return switch (this)
-            {
-                case TAR -> Archives.tar(files);
-                case ZIP -> Archives.zip(files);
-                case STORED_ZIP -> Archives.storedZip(files);
-            };
-        }
-    }
-
     @ParameterizedTest @EnumSource
     void readsATar(Runner runner) throws Exception
     {
@@ -256,5 +231,30 @@ class FlowArchiveTest
     private static List<String> contents(Collection<ArchivedFile> files)
     {
         return files.stream().map(file -> file.name() + ": " + new String(file.content())).toList();
+    }
+
+    private enum Format
+    {
+        TAR(FlowArchive.untar(MAX_SIZE)),
+        ZIP(FlowArchive.unzip(MAX_SIZE)),
+        STORED_ZIP(FlowArchive.unzip(MAX_SIZE)),
+        ;
+
+        final Transformer<InputStream, Generator<ArchivedFile>> reader;
+
+        Format(Transformer<InputStream, Generator<ArchivedFile>> reader)
+        {
+            this.reader = reader;
+        }
+
+        byte[] of(List<ArchivedFile> files) throws IOException
+        {
+            return switch (this)
+            {
+                case TAR -> Archives.tar(files);
+                case ZIP -> Archives.zip(files);
+                case STORED_ZIP -> Archives.storedZip(files);
+            };
+        }
     }
 }

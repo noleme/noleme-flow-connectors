@@ -17,8 +17,6 @@ public final class SqlValueStore implements ValueStore
     private final Database database;
     private final Room room;
 
-    private record Named(String name, JsonNode value) {}
-
     public SqlValueStore(Database database, Room room)
     {
         this.database = database;
@@ -52,4 +50,6 @@ public final class SqlValueStore implements ValueStore
         if (!activations.isEmpty())
             this.database.update("delete from kept_values where activation in (" + String.join(", ", Collections.nCopies(activations.size(), "?")) + ")", activations.toArray());
     }
+
+    private record Named(String name, JsonNode value) {}
 }

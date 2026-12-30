@@ -657,33 +657,6 @@ class JavaOfFlowsTest
         }
     }
 
-    private static final class Rate implements VariableProvider
-    {
-        @Override
-        public String name()
-        {
-            return "app.rate";
-        }
-
-        @Override
-        public String description()
-        {
-            return "Of the application";
-        }
-
-        @Override
-        public Object example()
-        {
-            return new BigDecimal("1.5");
-        }
-
-        @Override
-        public Optional<?> valueFor(RunContext run)
-        {
-            return Optional.of(new BigDecimal("1.5"));
-        }
-    }
-
     private static JavaCode withoutDflib(String yaml, Map<String, String> flows)
     {
         return typesOf(flows).check(FlowDefinition.ofYaml(yaml)).toJava("some", type -> type.getPackageName().startsWith("com.noleme.flow.connect.dflib"));
@@ -890,5 +863,32 @@ class JavaOfFlowsTest
             out.write(text.getBytes(StandardCharsets.UTF_8));
         }
         return bytes.toByteArray();
+    }
+
+    private static final class Rate implements VariableProvider
+    {
+        @Override
+        public String name()
+        {
+            return "app.rate";
+        }
+
+        @Override
+        public String description()
+        {
+            return "Of the application";
+        }
+
+        @Override
+        public Object example()
+        {
+            return new BigDecimal("1.5");
+        }
+
+        @Override
+        public Optional<?> valueFor(RunContext run)
+        {
+            return Optional.of(new BigDecimal("1.5"));
+        }
     }
 }

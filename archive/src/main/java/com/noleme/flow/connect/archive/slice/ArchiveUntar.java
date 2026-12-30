@@ -21,8 +21,7 @@ public final class ArchiveUntar extends Slice<FlowOut<InputStream>, Contents>
     public ArchiveUntar(
         @JsonPropertyDescription("Maximum size of a file, in bytes. Larger files fail, because each file is held in memory") @JsonProperty(defaultValue = "50000000") @Limits(min = 1, max = 1_000_000_000) int maxSize,
         @JsonPropertyDescription("Maximum number of files held in memory at the same time") @JsonProperty(defaultValue = "1") @Limits(min = 1, max = 64) int atOnce
-    )
-    {
+    ) {
         super("untar");
         this.maxSize = maxSize;
         this.atOnce = atOnce;

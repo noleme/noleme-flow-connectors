@@ -17,10 +17,7 @@ import java.util.Optional;
 public record DflibJoinTables(
     @JsonPropertyDescription("The columns to match, present in both tables. Not used by `ZIP`") Optional<List<String>> on,
     @JsonPropertyDescription("How rows are matched. `LEFT` also keeps unmatched rows of the first table, `RIGHT` those of the other one, and `FULL` both. `ZIP` pairs rows by position, for example with an API's answer to a list") @JsonProperty(defaultValue = "INNER") How how
-) implements BiTransformer<DataFrame, DataFrame, DataFrame>
-{
-    public enum How { INNER, LEFT, RIGHT, FULL, ZIP }
-
+) implements BiTransformer<DataFrame, DataFrame, DataFrame> {
     public DflibJoinTables
     {
         on = on.map(List::copyOf);
@@ -45,4 +42,6 @@ public record DflibJoinTables(
             throw new IllegalArgumentException("there are " + table.height() + " rows, and " + other.height() + " in the other table: which one goes with which?");
         return table.innerJoin(other).positional().select().materialize();
     }
+
+    public enum How { INNER, LEFT, RIGHT, FULL, ZIP }
 }

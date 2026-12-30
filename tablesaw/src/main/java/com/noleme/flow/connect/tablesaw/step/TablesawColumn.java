@@ -15,8 +15,12 @@ public record TablesawColumn(
     @JsonProperty(defaultValue = "TEXT") Type type,
     @JsonPropertyDescription("The name of the column in the file, if it differs") Optional<String> header,
     @JsonPropertyDescription("The position of the column in the file, from 0, instead of its name") Optional<Integer> index
-)
-{
+) {
+    ColumnProperties properties()
+    {
+        return new ColumnProperties(this.type.type, Optional.of(this.name), this.index, this.header);
+    }
+
     public enum Type
     {
         TEXT(ColumnType.STRING), INTEGER(ColumnType.LONG), NUMBER(ColumnType.DOUBLE), BOOLEAN(ColumnType.BOOLEAN), DATE(ColumnType.LOCAL_DATE), DATE_TIME(ColumnType.LOCAL_DATE_TIME);
@@ -27,10 +31,5 @@ public record TablesawColumn(
         {
             this.type = type;
         }
-    }
-
-    ColumnProperties properties()
-    {
-        return new ColumnProperties(this.type.type, Optional.of(this.name), this.index, this.header);
     }
 }

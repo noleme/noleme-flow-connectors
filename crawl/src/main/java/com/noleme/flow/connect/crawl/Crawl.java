@@ -37,8 +37,6 @@ final class Crawl implements Generator<WebPage>
 
     private static final Logger logger = LoggerFactory.getLogger(Crawl.class);
 
-    private record Place(URI address, int depth) {}
-
     /** @param follows which links count, among those that stay in the site */
     Crawl(URI from, CrawlProperties properties, CrawlLimits limits, Predicate<URI> follows)
     {
@@ -130,4 +128,6 @@ final class Crawl implements Generator<WebPage>
         int at = text.indexOf('#');
         return URI.create(at < 0 ? text : text.substring(0, at));
     }
+
+    private record Place(URI address, int depth) {}
 }

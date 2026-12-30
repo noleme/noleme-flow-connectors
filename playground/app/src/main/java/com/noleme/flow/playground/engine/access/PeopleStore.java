@@ -25,8 +25,6 @@ public class PeopleStore
     private static final String IN = "select p.id, p.name, p.email, m.role from people p left join members m on m.person = p.id and m.workspace = ?";
     private static final String IN_ORDER = " order by lower(p.name), p.id";
 
-    private record Membership(String person, String workspace, Role role) {}
-
     PeopleStore(Database database)
     {
         this.database = database;
@@ -139,4 +137,6 @@ public class PeopleStore
     {
         return Optional.ofNullable(row.getString(column)).map(Role::valueOf);
     }
+
+    private record Membership(String person, String workspace, Role role) {}
 }

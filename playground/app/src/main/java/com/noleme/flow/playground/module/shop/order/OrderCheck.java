@@ -16,11 +16,6 @@ public record OrderCheck(long minAmount, List<Currency> currencies)
 {
     private static final Logger logger = LoggerFactory.getLogger(OrderCheck.class);
 
-    public record Rejected(Order order, String reason) {}
-    public record Checked(FlowOut<Order> valid, FlowOut<Rejected> rejected) {}
-
-    private record Reviewed(Order order, Optional<String> reason) {}
-
     public OrderCheck
     {
         currencies = List.copyOf(currencies);
@@ -47,4 +42,9 @@ public record OrderCheck(long minAmount, List<Currency> currencies)
             return Optional.of("no " + order.currency() + " here");
         return Optional.empty();
     }
+
+    public record Rejected(Order order, String reason) {}
+    public record Checked(FlowOut<Order> valid, FlowOut<Rejected> rejected) {}
+
+    private record Reviewed(Order order, Optional<String> reason) {}
 }

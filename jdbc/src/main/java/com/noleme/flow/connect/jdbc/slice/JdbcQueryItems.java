@@ -30,8 +30,7 @@ public final class JdbcQueryItems<I> extends Slice<FlowOut<I>, FlowOut<Map<Strin
         DataSource database,
         @JsonPropertyDescription("The SQL to run for each item. Use `:name` for one of its fields, or `:value` for an item without fields") String sql,
         @InputsOf("sql") Map<String, Object> inputs
-    )
-    {
+    ) {
         super("query items");
         this.database = database;
         this.sql = NamedSql.of(sql, inputs);

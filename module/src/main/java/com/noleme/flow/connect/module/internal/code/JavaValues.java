@@ -33,9 +33,6 @@ final class JavaValues
     /* What Map.of takes */
     private static final int MOST_IN_A_MAP = 10;
 
-    /** @param name what the constructor calls it */
-    record Argument(String name, String value) {}
-
     JavaValues(JavaTypes types, NamedInputs named)
     {
         this.types = types;
@@ -195,4 +192,7 @@ final class JavaValues
             return name + ".ofMinutes(" + time.toMinutes() + ")";
         return time.toHoursPart() != 0 ? name + ".ofHours(" + time.toHours() + ")" : name + ".ofDays(" + time.toDays() + ")";
     }
+
+    /** @param name what the constructor calls it */
+    record Argument(String name, String value) {}
 }

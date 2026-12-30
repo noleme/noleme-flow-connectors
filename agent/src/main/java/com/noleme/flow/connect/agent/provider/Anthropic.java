@@ -27,8 +27,7 @@ public record Anthropic(
     @JsonPropertyDescription("The address of a proxy, to use in place of that of Anthropic") Optional<URI> base,
     @JsonPropertyDescription("The time limit for each turn of the model") @JsonProperty(defaultValue = "PT10M") Duration timeout,
     @JsonPropertyDescription("How many times to ask before giving up, when the API is too busy") @JsonProperty(defaultValue = "3") @Limits(min = 1) int attempts
-) implements Provider
-{
+) implements Provider {
     public Anthropic
     {
         sites = sites.map(List::copyOf).filter(all -> !all.isEmpty());

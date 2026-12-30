@@ -30,18 +30,6 @@ final class JavaTypes
     static final Written OBJECT = new Written(Object.class, "Object");
     static final Written STRING = new Written(String.class, "String");
 
-    /**
-     * @param text as the code has it, such as {@code Collection<String>}
-     * @param of the {@code String} of this one
-     */
-    record Written(Class<?> raw, String text, List<Written> of)
-    {
-        Written(Class<?> raw, String text)
-        {
-            this(raw, text, List.of());
-        }
-    }
-
     /** @param own the class that is written, whose name no import can take */
     JavaTypes(String own)
     {
@@ -112,5 +100,17 @@ final class JavaTypes
             .sorted()
             .collect(Collectors.joining())
         ;
+    }
+
+    /**
+     * @param text as the code has it, such as {@code Collection<String>}
+     * @param of the {@code String} of this one
+     */
+    record Written(Class<?> raw, String text, List<Written> of)
+    {
+        Written(Class<?> raw, String text)
+        {
+            this(raw, text, List.of());
+        }
     }
 }

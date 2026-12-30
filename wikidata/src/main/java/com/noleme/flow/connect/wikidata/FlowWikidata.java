@@ -88,8 +88,6 @@ public final class FlowWikidata
         }).toList();
     }
 
-    private record Sorted(WikidataColumn column, Order order) {}
-
     private static Optional<Sorted> orderOf(Optional<String> sort, List<WikidataColumn> columns)
     {
         return sort.map(String::strip).filter(written -> !written.isEmpty()).map(written -> {
@@ -100,4 +98,6 @@ public final class FlowWikidata
             return new Sorted(column, new Order(column.property(), "desc".equalsIgnoreCase(parts.group(2))));
         });
     }
+
+    private record Sorted(WikidataColumn column, Order order) {}
 }

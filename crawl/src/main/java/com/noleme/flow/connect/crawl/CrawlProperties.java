@@ -15,8 +15,7 @@ public record CrawlProperties(
     @JsonPropertyDescription("The time limit for a page, from the connection to its last byte") Duration timeout,
     @JsonPropertyDescription("How many redirections to follow before giving up on a page") @Limits(min = 0) int redirections,
     @JsonPropertyDescription("The largest page to read, in bytes. Larger ones are left out") @Limits(min = 1) int largestPage
-)
-{
+) {
     public static final CrawlProperties DEFAULT = new CrawlProperties(Duration.ofMillis(200), "noleme-flow", true, Duration.ofSeconds(30), 5, 10_000_000);
 
     public CrawlProperties

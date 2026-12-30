@@ -21,8 +21,7 @@ public final class S3ListObjects extends Slice<FlowOut<S3Location>, FlowOut<S3Lo
     public S3ListObjects(
         S3Client client,
         @JsonPropertyDescription("Maximum number of files processed at the same time") @JsonProperty(defaultValue = "1") @Limits(min = 1, max = 64) int atOnce
-    )
-    {
+    ) {
         super("list objects");
         this.client = client;
         this.atOnce = atOnce;

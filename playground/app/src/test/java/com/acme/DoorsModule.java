@@ -14,6 +14,40 @@ import java.util.stream.Stream;
 /** Stands for the module of a library that the application doesn't know, whose connections can't always be closed. */
 public record DoorsModule() implements FlowModule<DoorsModule.Door>
 {
+    @Override
+    public ModuleName name()
+    {
+        return ModuleName.of("com.acme", "doors");
+    }
+
+    @Override
+    public String description()
+    {
+        return "Of a test";
+    }
+
+    @Override
+    public Class<Door> needs()
+    {
+        return Door.class;
+    }
+
+    @Override
+    public List<NodeType<Door, ?>> types()
+    {
+        return List.of(
+            NodeType.of("knock", "Tells who is there", Knock.class),
+            NodeType.of("push", "Takes its time, and can't be stopped", Push.class),
+            NodeType.of("maze", "Gives a list in a list, and so on, deeper than JSON can be written", Maze.class)
+        );
+    }
+
+    @Override
+    public Optional<ConnectionType<Door, ?>> connection()
+    {
+        return Optional.of(new ConnectionType<>("A door", Door.class, (door, _) -> door));
+    }
+
     public record Knock(Door door) implements Extractor<String>
     {
         @Override
@@ -60,39 +94,5 @@ public record DoorsModule() implements FlowModule<DoorsModule.Door>
             if (this.sticks)
                 throw new IllegalStateException("it sticks");
         }
-    }
-
-    @Override
-    public ModuleName name()
-    {
-        return ModuleName.of("com.acme", "doors");
-    }
-
-    @Override
-    public String description()
-    {
-        return "Of a test";
-    }
-
-    @Override
-    public Class<Door> needs()
-    {
-        return Door.class;
-    }
-
-    @Override
-    public List<NodeType<Door, ?>> types()
-    {
-        return List.of(
-            NodeType.of("knock", "Tells who is there", Knock.class),
-            NodeType.of("push", "Takes its time, and can't be stopped", Push.class),
-            NodeType.of("maze", "Gives a list in a list, and so on, deeper than JSON can be written", Maze.class)
-        );
-    }
-
-    @Override
-    public Optional<ConnectionType<Door, ?>> connection()
-    {
-        return Optional.of(new ConnectionType<>("A door", Door.class, (door, _) -> door));
     }
 }

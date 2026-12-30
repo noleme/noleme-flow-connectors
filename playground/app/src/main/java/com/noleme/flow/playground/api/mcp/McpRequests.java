@@ -22,8 +22,7 @@ final class McpRequests
         @Observes Filters filters,
         @ConfigProperty(name = "playground.hosts") List<String> hosts,
         @ConfigProperty(name = "quarkus.mcp.server.http.root-path") String root
-    )
-    {
+    ) {
         filters.register(context -> {
             var path = context.normalizedPath();
             if ((path.equals(root) || path.startsWith(root + "/")) && !isLocal(context, hosts))

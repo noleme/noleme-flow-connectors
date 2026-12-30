@@ -16,8 +16,7 @@ public record DflibGroupRows(
     @JsonPropertyDescription("The columns to group by. If empty, the result is a single row") List<String> by,
     @JsonPropertyDescription("The columns of the result, as in `customer, count() as orders, sum(long(amount)) as total`" + Expressions.TYPED + Expressions.NOTHING) String values,
     @InputsOf("values") Map<String, Object> inputs
-) implements Transformer<DataFrame, DataFrame>
-{
+) implements Transformer<DataFrame, DataFrame> {
     public DflibGroupRows(List<String> by, String values)
     {
         this(by, values, Map.of());

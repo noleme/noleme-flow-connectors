@@ -34,24 +34,6 @@ public class ScheduleResource
 
     private static final int NEXT_TURNS = 3;
 
-    public record Wanted(When when, Map<String, String> inputs, boolean isOn)
-    {
-        public Wanted
-        {
-            inputs = Objects.requireNonNullElse(inputs, Map.of());
-        }
-
-        /** @throws InvalidBody if it is missing */
-        @Override
-        public When when()
-        {
-            return Optional.ofNullable(this.when).orElseThrow(() -> new InvalidBody("when is missing: it says when the flow runs"));
-        }
-    }
-
-    /** @param next the times that it starts, as far as anyone can tell */
-    public record Told(Schedule schedule, List<Instant> next) {}
-
     ScheduleResource(Schedules schedules, Access access)
     {
         this.schedules = schedules;
@@ -98,4 +80,22 @@ public class ScheduleResource
     {
         return new Told(schedule, this.schedules.next(schedule, NEXT_TURNS));
     }
+
+    public record Wanted(When when, Map<String, String> inputs, boolean isOn)
+    {
+        public Wanted
+        {
+            inputs = Objects.requireNonNullElse(inputs, Map.of());
+        }
+
+        /** @throws InvalidBody if it is missing */
+        @Override
+        public When when()
+        {
+            return Optional.ofNullable(this.when).orElseThrow(() -> new InvalidBody("when is missing: it says when the flow runs"));
+        }
+    }
+
+    /** @param next the times that it starts, as far as anyone can tell */
+    public record Told(Schedule schedule, List<Instant> next) {}
 }

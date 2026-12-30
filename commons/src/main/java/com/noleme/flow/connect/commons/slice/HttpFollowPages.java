@@ -36,8 +36,6 @@ public final class HttpFollowPages extends Slice<Void, FlowOut<List<JsonNode>>>
     private final Optional<String> next;
     private final Optional<String> nextPath;
 
-    private record Page(List<JsonNode> items, Optional<String> next) {}
-
     public HttpFollowPages(HttpSession api, String path, Optional<String> items, Optional<String> next, Optional<String> nextPath)
     {
         this(api, path, items, next, nextPath, Map.of());
@@ -52,8 +50,7 @@ public final class HttpFollowPages extends Slice<Void, FlowOut<List<JsonNode>>>
         @JsonPropertyDescription("The field that tells the next page, as in `next` or `paging.next`. When it's missing or empty, the page is the last one. By default, the `Link` header tells it, as with GitHub") Optional<String> next,
         @JsonPropertyDescription("The path of the next page, when `next` only has a cursor: `{}` is replaced with it, as in `orders?after={}`. By default, `next` has the path itself") Optional<String> nextPath,
         @InputsOf({"path", "nextPath"}) Map<String, Object> inputs
-    )
-    {
+    ) {
         super("follow pages");
         if (nextPath.isPresent() && (next.isEmpty() || !nextPath.get().contains("{}")))
             throw new IllegalArgumentException("nextPath needs next, for the field that has the cursor, and a {} where the cursor goes");
@@ -115,4 +112,6 @@ public final class HttpFollowPages extends Slice<Void, FlowOut<List<JsonNode>>>
             .findFirst()
         ;
     }
+
+    private record Page(List<JsonNode> items, Optional<String> next) {}
 }

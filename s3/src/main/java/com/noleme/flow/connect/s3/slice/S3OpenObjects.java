@@ -26,8 +26,7 @@ public final class S3OpenObjects extends Slice<FlowOut<S3Location>, Contents>
     public S3OpenObjects(
         S3Client client,
         @JsonPropertyDescription("Maximum number of files open at the same time") @JsonProperty(defaultValue = "1") @Limits(min = 1, max = 64) int atOnce
-    )
-    {
+    ) {
         super("open objects");
         this.client = client;
         this.atOnce = atOnce;

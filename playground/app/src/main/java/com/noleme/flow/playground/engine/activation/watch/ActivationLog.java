@@ -58,43 +58,6 @@ public final class ActivationLog implements FlowListener, Watcher
         this.failuresKept = history.maxFailures();
     }
 
-    /**
-     * @param at in milliseconds since the start
-     * @param step empty if it isn't known: noleme-flow doesn't tell which one is running
-     */
-    public record Line(long at, String level, String step, String text) {}
-
-    /** @param lines those since the last news */
-    public record News(List<Line> lines) {}
-
-    /** The latest values that went through one place, as JSON. */
-    private static final class Seen
-    {
-        private final String step;
-        private final Deque<JsonNode> latest = new ArrayDeque<>();
-        private int howMany;
-        private boolean areDrawn = true;
-
-        private Seen(String step)
-        {
-            this.step = step;
-        }
-
-        private void add(JsonNode value, boolean isDrawn, int most)
-        {
-            this.howMany++;
-            this.areDrawn &= isDrawn;
-            this.latest.add(value);
-            if (this.latest.size() > most)
-                this.latest.remove();
-        }
-
-        private Kept kept()
-        {
-            return new Kept(this.step, this.howMany, JsonNodeFactory.instance.arrayNode().addAll(this.latest), this.areDrawn, false);
-        }
-    }
-
     synchronized void add(String level, String step, String text)
     {
         this.told++;
@@ -219,5 +182,42 @@ public final class ActivationLog implements FlowListener, Watcher
     private synchronized void count(String step, String output)
     {
         this.given.computeIfAbsent(step, _ -> new TreeMap<>()).merge(output, 1, Integer::sum);
+    }
+
+    /**
+     * @param at in milliseconds since the start
+     * @param step empty if it isn't known: noleme-flow doesn't tell which one is running
+     */
+    public record Line(long at, String level, String step, String text) {}
+
+    /** @param lines those since the last news */
+    public record News(List<Line> lines) {}
+
+    /** The latest values that went through one place, as JSON. */
+    private static final class Seen
+    {
+        private final String step;
+        private final Deque<JsonNode> latest = new ArrayDeque<>();
+        private int howMany;
+        private boolean areDrawn = true;
+
+        private Seen(String step)
+        {
+            this.step = step;
+        }
+
+        private void add(JsonNode value, boolean isDrawn, int most)
+        {
+            this.howMany++;
+            this.areDrawn &= isDrawn;
+            this.latest.add(value);
+            if (this.latest.size() > most)
+                this.latest.remove();
+        }
+
+        private Kept kept()
+        {
+            return new Kept(this.step, this.howMany, JsonNodeFactory.instance.arrayNode().addAll(this.latest), this.areDrawn, false);
+        }
     }
 }

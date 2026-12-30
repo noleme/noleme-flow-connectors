@@ -45,8 +45,7 @@ public final class HttpCountPages extends Slice<Void, FlowOut<List<JsonNode>>>
         @JsonPropertyDescription("The number of the first page. Use `0` for an API that counts items instead of pages, as in `orders?offset={}&limit=100`") @JsonProperty(defaultValue = "1") @Limits(min = 0) int first,
         @JsonPropertyDescription("For an API that counts items, the size of a page, such as `100`. If the server gives fewer, the next page starts after the ones it gave") @JsonProperty(defaultValue = "1") @Limits(min = 1) int step,
         @InputsOf("path") Map<String, Object> inputs
-    )
-    {
+    ) {
         super("count pages");
         if (!path.contains("{}"))
             throw new IllegalArgumentException("path needs a {} where the number of the page goes, as in orders?page={}");

@@ -36,33 +36,6 @@ final class StepCheck
     /* A dot is for its outputs, and noleme-flow uses # and / in the path of a node */
     private static final Pattern NAME = Pattern.compile("[\\w-]+");
 
-    /**
-     * What a step can refer to.
-     *
-     * @param flows those that the steps are, by the names of the steps
-     * @param within the types of the flows that this one is in, and its own
-     */
-    record Around(Catalogue catalogue, FlowDefinition flow, Map<String, CheckedFlow> flows, List<String> within)
-    {
-        private Optional<CheckedFlow> flowOf(String name)
-        {
-            return Optional.ofNullable(this.flows.get(name));
-        }
-
-        /** Empty if its type isn't there. */
-        private Optional<Ports> portsOf(String name, FlowDefinition.Step step)
-        {
-            return this.catalogue.declared(step).map(one -> new Ports(one.type().inputs(), one.type().outputs())).or(() -> this.flowOf(name).map(CheckedFlow::ports));
-        }
-    }
-
-    /**
-     * @param ready empty if something of its own is wrong. It is there if only its links are
-     * @param connection the one it uses, if it is there and of the right type
-     * @param follows the steps that it takes something from, among those that are there
-     */
-    record Outcome(Optional<ReadyStep> ready, Optional<String> connection, Set<String> follows, List<Problem> problems) {}
-
     private StepCheck(String name, FlowDefinition.Step step, Set<String> open, Around around)
     {
         this.name = name;
@@ -304,4 +277,31 @@ final class StepCheck
     {
         return ports.stream().map(Port::name).toList();
     }
+
+    /**
+     * What a step can refer to.
+     *
+     * @param flows those that the steps are, by the names of the steps
+     * @param within the types of the flows that this one is in, and its own
+     */
+    record Around(Catalogue catalogue, FlowDefinition flow, Map<String, CheckedFlow> flows, List<String> within)
+    {
+        private Optional<CheckedFlow> flowOf(String name)
+        {
+            return Optional.ofNullable(this.flows.get(name));
+        }
+
+        /** Empty if its type isn't there. */
+        private Optional<Ports> portsOf(String name, FlowDefinition.Step step)
+        {
+            return this.catalogue.declared(step).map(one -> new Ports(one.type().inputs(), one.type().outputs())).or(() -> this.flowOf(name).map(CheckedFlow::ports));
+        }
+    }
+
+    /**
+     * @param ready empty if something of its own is wrong. It is there if only its links are
+     * @param connection the one it uses, if it is there and of the right type
+     * @param follows the steps that it takes something from, among those that are there
+     */
+    record Outcome(Optional<ReadyStep> ready, Optional<String> connection, Set<String> follows, List<Problem> problems) {}
 }

@@ -14,6 +14,23 @@ public final class InvalidFlow extends CompilationException
 {
     private final List<Problem> problems;
 
+    public InvalidFlow(List<Problem> problems)
+    {
+        super(problems.stream().map(Problem::toString).collect(Collectors.joining(", ")));
+        this.problems = List.copyOf(problems);
+    }
+
+    public List<Problem> problems()
+    {
+        return this.problems;
+    }
+
+    /** What an exception says, without the details that some libraries add below. */
+    public static String firstLine(Throwable e)
+    {
+        return String.valueOf(e.getMessage()).lines().findFirst().orElse("");
+    }
+
     /**
      * @param step empty when it is about the whole flow
      * @param setting where in the settings of the step, such as {@code limits.max} or {@code currencies[0]}
@@ -60,22 +77,5 @@ public final class InvalidFlow extends CompilationException
             var place = Stream.of(this.step, this.setting).flatMap(Optional::stream).collect(Collectors.joining(" "));
             return place.isEmpty() ? this.message : place + ": " + this.message;
         }
-    }
-
-    public InvalidFlow(List<Problem> problems)
-    {
-        super(problems.stream().map(Problem::toString).collect(Collectors.joining(", ")));
-        this.problems = List.copyOf(problems);
-    }
-
-    public List<Problem> problems()
-    {
-        return this.problems;
-    }
-
-    /** What an exception says, without the details that some libraries add below. */
-    public static String firstLine(Throwable e)
-    {
-        return String.valueOf(e.getMessage()).lines().findFirst().orElse("");
     }
 }

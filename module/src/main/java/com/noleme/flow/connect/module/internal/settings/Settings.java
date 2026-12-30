@@ -23,11 +23,6 @@ import java.util.stream.Collectors;
  */
 public sealed interface Settings<C extends Record>
 {
-    record Read<C extends Record>(C value) implements Settings<C> {}
-
-    /** @param problems all that is wrong with them, without the step or the connection that has them */
-    record Refused<C extends Record>(List<Problem> problems) implements Settings<C> {}
-
     /**
      * @param config may be null
      */
@@ -206,4 +201,9 @@ public sealed interface Settings<C extends Record>
         }
         return Optional.of(path.toString()).filter(some -> !some.isEmpty());
     }
+
+    record Read<C extends Record>(C value) implements Settings<C> {}
+
+    /** @param problems all that is wrong with them, without the step or the connection that has them */
+    record Refused<C extends Record>(List<Problem> problems) implements Settings<C> {}
 }

@@ -16,8 +16,7 @@ import java.util.stream.Stream;
  */
 public record DflibReadJson(
     @JsonPropertyDescription("The path to the rows, as in `data.stations`. It can lead to a list, or to an object that becomes one row. If the JSON is itself a list, the path applies to each item. By default, the whole JSON is used") Optional<String> at
-) implements Transformer<InputStream, DataFrame>
-{
+) implements Transformer<InputStream, DataFrame> {
     @Override
     public DataFrame transform(InputStream content) throws Exception
     {

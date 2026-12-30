@@ -13,8 +13,7 @@ public record WikidataColumn(
     @JsonPropertyDescription("The name of the column, such as `population`") String name,
     @JsonPropertyDescription("The property, such as `P1082`. Use `/` to go through another item, as in `P19/P625` for the location of the place of birth") String property,
     @JsonPropertyDescription("Returns every value as a list, instead of a single one") @JsonProperty(defaultValue = "false") boolean all
-)
-{
+) {
     private static final List<String> TAKEN = List.of("id", "name", "description");
 
     public WikidataColumn

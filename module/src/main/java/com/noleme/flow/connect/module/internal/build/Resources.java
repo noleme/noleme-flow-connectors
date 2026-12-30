@@ -30,9 +30,6 @@ public record Resources(Map<Use, Object> all, String scope)
     private static final Logger logger = LoggerFactory.getLogger(Resources.class);
     private static final Watcher LOGGED = (step, letter) -> logger.warn("The step {} failed, and the run goes on without what it would have given", step, letter.cause());
 
-    /** What a resource is for: a connection, or else all the steps of a module that have none. */
-    public record Use(String module, Optional<String> connection) {}
-
     /**
      * @throws IllegalArgumentException if something is given to a module that isn't there, or twice
      */
@@ -97,4 +94,7 @@ public record Resources(Map<Use, Object> all, String scope)
         });
         return missing;
     }
+
+    /** What a resource is for: a connection, or else all the steps of a module that have none. */
+    public record Use(String module, Optional<String> connection) {}
 }

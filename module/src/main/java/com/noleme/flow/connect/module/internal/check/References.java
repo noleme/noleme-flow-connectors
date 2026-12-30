@@ -51,50 +51,6 @@ final class References
     private static final Pattern START = Pattern.compile("\\$\\{");
     private static final Pattern ESCAPED = Pattern.compile("\\$\\$\\{");
 
-    /** What an input of the flow, or a variable, stands for in its settings. */
-    sealed interface Argument
-    {
-        /**
-         * @param value as a setting has it
-         * @param given what it is, for a step that takes it apart
-         */
-        record Known(JsonNode value, Object given) implements Argument
-        {
-            /** A whole number stays one, however it was typed: a setting that counts doesn't take 12.0. */
-            static Known of(Object value)
-            {
-                return new Known(value instanceof BigDecimal number && number.stripTrailingZeros().scale() <= 0
-                    ? Formats.JSON.getNodeFactory().numberNode(number.toBigIntegerExact())
-                    : Items.json(value), value);
-            }
-        }
-
-        /** Its value comes with the run: nothing is wrong. */
-        record Awaited() implements Argument {}
-
-        /** @param why it can't have a value, even then */
-        record Unknown(String why) implements Argument {}
-    }
-
-    /**
-     * @param flow with the values in it. What looks like a reference in them is escaped: it can be filled again, which changes nothing
-     * @param problems the references that can't be replaced. They are left as they are, with the text around them
-     * @param awaited those that a run replaces, left in the same way
-     * @param taken the settings of each step that name an input, by the step
-     */
-    record Filled(FlowDefinition flow, List<Problem> problems, List<Problem> awaited, Map<String, Set<CheckedFlow.Taken>> taken)
-    {
-        /** The settings of a step that are left as they are: there is nothing to tell of them yet. */
-        Set<String> open(String step)
-        {
-            return Stream.concat(this.problems.stream(), this.awaited.stream())
-                .filter(problem -> problem.step().filter(step::equals).isPresent())
-                .flatMap(problem -> problem.setting().stream())
-                .collect(Collectors.toSet())
-            ;
-        }
-    }
-
     private References(Catalogue catalogue, Map<String, Argument> arguments)
     {
         this.catalogue = catalogue;
@@ -342,5 +298,49 @@ final class References
     private static Step with(Step step, ObjectNode config, Map<String, ObjectNode> with, Map<String, Change> inside)
     {
         return new Step(step.type(), step.connection(), step.in(), config, step.maxParallelism(), step.nonFatal(), with, inside);
+    }
+
+    /** What an input of the flow, or a variable, stands for in its settings. */
+    sealed interface Argument
+    {
+        /**
+         * @param value as a setting has it
+         * @param given what it is, for a step that takes it apart
+         */
+        record Known(JsonNode value, Object given) implements Argument
+        {
+            /** A whole number stays one, however it was typed: a setting that counts doesn't take 12.0. */
+            static Known of(Object value)
+            {
+                return new Known(value instanceof BigDecimal number && number.stripTrailingZeros().scale() <= 0
+                    ? Formats.JSON.getNodeFactory().numberNode(number.toBigIntegerExact())
+                    : Items.json(value), value);
+            }
+        }
+
+        /** Its value comes with the run: nothing is wrong. */
+        record Awaited() implements Argument {}
+
+        /** @param why it can't have a value, even then */
+        record Unknown(String why) implements Argument {}
+    }
+
+    /**
+     * @param flow with the values in it. What looks like a reference in them is escaped: it can be filled again, which changes nothing
+     * @param problems the references that can't be replaced. They are left as they are, with the text around them
+     * @param awaited those that a run replaces, left in the same way
+     * @param taken the settings of each step that name an input, by the step
+     */
+    record Filled(FlowDefinition flow, List<Problem> problems, List<Problem> awaited, Map<String, Set<CheckedFlow.Taken>> taken)
+    {
+        /** The settings of a step that are left as they are: there is nothing to tell of them yet. */
+        Set<String> open(String step)
+        {
+            return Stream.concat(this.problems.stream(), this.awaited.stream())
+                .filter(problem -> problem.step().filter(step::equals).isPresent())
+                .flatMap(problem -> problem.setting().stream())
+                .collect(Collectors.toSet())
+            ;
+        }
     }
 }

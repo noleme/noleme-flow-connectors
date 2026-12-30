@@ -36,8 +36,7 @@ public final class S3SaveObjects extends Slice<Contents, FlowOut<S3Location>>
         S3Client client,
         String bucket,
         @JsonPropertyDescription("The prefix to save under. It ends with `/`") Optional<String> prefix
-    )
-    {
+    ) {
         this(client, new S3Location(bucket, prefix.orElse("")));
     }
 

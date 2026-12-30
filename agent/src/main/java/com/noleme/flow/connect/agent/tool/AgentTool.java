@@ -25,16 +25,6 @@ public record AgentTool(String name, String description, Map<String, Object> sch
     private static final JsonMapper JSON = new JsonMapper();
     private static final Logger logger = LoggerFactory.getLogger(AgentTool.class);
 
-    @FunctionalInterface
-    public interface Call
-    {
-        /**
-         * @param input what the model gives. It can be anything: check it before it is used
-         * @return what the model reads
-         */
-        String call(Map<String, Object> input) throws Exception;
-    }
-
     public AgentTool
     {
         if (!NAME.matcher(name).matches())
@@ -66,5 +56,15 @@ public record AgentTool(String name, String description, Map<String, Object> sch
             logger.warn("The tool {} failed, and the model is told why", this.name, e);
             throw new IOException(e.getMessage(), e);
         }
+    }
+
+    @FunctionalInterface
+    public interface Call
+    {
+        /**
+         * @param input what the model gives. It can be anything: check it before it is used
+         * @return what the model reads
+         */
+        String call(Map<String, Object> input) throws Exception;
     }
 }

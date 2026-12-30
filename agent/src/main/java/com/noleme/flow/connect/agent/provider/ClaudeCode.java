@@ -19,8 +19,7 @@ public record ClaudeCode(
     @JsonPropertyDescription("The model, such as `opus` or `claude-opus-5-6`. If empty, the one that the command uses by default") Optional<String> name,
     @JsonPropertyDescription("Lets agents search the web and read its pages") @JsonProperty(defaultValue = "false") boolean web,
     @JsonPropertyDescription("The time limit for the whole answer to a value") @JsonProperty(defaultValue = "PT10M") Duration timeout
-) implements Provider
-{
+) implements Provider {
     @Override
     public AgentModel open(SecretResolver secrets)
     {

@@ -31,8 +31,7 @@ public final class KafkaReadTopic<T> extends Slice<FlowOut<KafkaReader>, FlowOut
         Transformer<byte[], T> parse,
         Watermarks watermarks,
         int maxParallelism
-    )
-    {
+    ) {
         super("read topic");
         this.records = records;
         this.parse = parse;

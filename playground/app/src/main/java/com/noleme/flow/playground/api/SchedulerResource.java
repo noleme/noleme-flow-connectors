@@ -17,25 +17,6 @@ public class SchedulerResource
     private final Scheduler scheduler;
     private final Access access;
 
-    /**
-     * @param manual those that someone starts
-     * @param scheduled those of the schedules
-     */
-    public record Told(Places manual, Places scheduled) {}
-
-    public record Wanted(int manual, int scheduled)
-    {
-        private RunLimits limits()
-        {
-            try {
-                return new RunLimits(this.manual, this.scheduled);
-            }
-            catch (IllegalArgumentException e) {
-                throw new InvalidBody(e.getMessage());
-            }
-        }
-    }
-
     SchedulerResource(Scheduler scheduler, Access access)
     {
         this.scheduler = scheduler;
@@ -61,5 +42,24 @@ public class SchedulerResource
     private Told told()
     {
         return new Told(this.scheduler.places(), this.scheduler.scheduledPlaces());
+    }
+
+    /**
+     * @param manual those that someone starts
+     * @param scheduled those of the schedules
+     */
+    public record Told(Places manual, Places scheduled) {}
+
+    public record Wanted(int manual, int scheduled)
+    {
+        private RunLimits limits()
+        {
+            try {
+                return new RunLimits(this.manual, this.scheduled);
+            }
+            catch (IllegalArgumentException e) {
+                throw new InvalidBody(e.getMessage());
+            }
+        }
     }
 }

@@ -28,8 +28,7 @@ public final class AgentExtractItem<I> implements Transformer<I, Map<String, Obj
         @JsonPropertyDescription("Who the agent is and the rules that it follows, such as `When an amount has no currency, assume euros`") @Multiline Optional<String> instructions,
         @JsonPropertyDescription("The MCP servers that the agent can use, by their names in the connection") Optional<List<String>> servers,
         @JsonUnwrapped AgentProperties properties
-    )
-    {
+    ) {
         this.extract = FlowAgent.extract(agent, new AgentTask(prompt, instructions, servers.orElse(List.of()), List.of(), properties), fields);
     }
 

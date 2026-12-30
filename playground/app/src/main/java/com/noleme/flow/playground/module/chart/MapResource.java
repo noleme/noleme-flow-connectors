@@ -13,12 +13,6 @@ public class MapResource
 {
     private final Background background;
 
-    /**
-     * @param tiles the address of an image of the map, with {@code {z}}, {@code {x}} and {@code {y}}. Without it, the maps are empty
-     * @param credit in HTML
-     */
-    public record Background(Optional<String> tiles, Optional<String> credit) {}
-
     MapResource(@ConfigProperty(name = "playground.modules.chart.map.tiles") Optional<String> tiles, @ConfigProperty(name = "playground.modules.chart.map.credit") Optional<String> credit)
     {
         this.background = new Background(tiles, credit);
@@ -29,4 +23,10 @@ public class MapResource
     {
         return Answer.of(this.background);
     }
+
+    /**
+     * @param tiles the address of an image of the map, with {@code {z}}, {@code {x}} and {@code {y}}. Without it, the maps are empty
+     * @param credit in HTML
+     */
+    public record Background(Optional<String> tiles, Optional<String> credit) {}
 }

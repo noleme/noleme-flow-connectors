@@ -15,8 +15,7 @@ public record WikidataTrail(
     @JsonPropertyDescription("Follows the links that lead to an item, instead of those that start from it") boolean backwards,
     @JsonPropertyDescription("How many links to return at most, the nearest first") @Limits(min = 1, max = 5_000) int most,
     @JsonPropertyDescription("Adds the address of a picture of each item, if it has one, in `from_image` and `to_image`. `chart.network` draws them") boolean images
-)
-{
+) {
     /** All links, one step away. */
     public static final WikidataTrail DEFAULT = new WikidataTrail(Optional.empty(), 1, false, 200, false);
 

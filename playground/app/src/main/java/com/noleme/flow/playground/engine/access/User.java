@@ -22,8 +22,7 @@ public record User(
     Instant firstSeen,
     Instant lastSeen,
     boolean isYou
-)
-{
+) {
     /** @param by the name of who gave it */
     public record Given(Role role, String by, Instant at) {}
 }

@@ -52,31 +52,6 @@ public class FlowResource
     private final Access access;
     private final PageProperties properties;
 
-    public record Summary(String id, Optional<String> name, String title, long version, Instant updatedAt, Optional<Activation> last, Optional<Schedule> schedule, Optional<Endpoint> endpoint) {}
-    /**
-     * @param name without one, the flow can be changed and run. Its first save gives it one
-     * @param title what it is shown as until then
-     */
-    public record NewFlow(Optional<String> name, Optional<String> title, String yaml) {}
-    /**
-     * @param version the one that was edited
-     * @param name for the first save of a flow that has none
-     */
-    public record Edited(long version, Optional<String> name, String yaml) {}
-    public record Text(String yaml) {}
-    record Move(String workspace) {}
-    record Rename(String title) {}
-    /** @param since the start of the first of the runs that it adds up */
-    record Overall(int activations, Optional<Instant> since, Metrics metrics) {}
-    /** @param yaml the saved one when absent */
-    public record Asked(Optional<String> yaml, Map<String, String> inputs)
-    {
-        public Asked
-        {
-            inputs = Objects.requireNonNullElse(inputs, Map.of());
-        }
-    }
-
     FlowResource(Flows flows, Scheduler scheduler, ActivationStore activations, Schedules schedules, Endpoints endpoints, MeasureStore measures, Access access, PageProperties properties)
     {
         this.flows = flows;
@@ -99,8 +74,7 @@ public class FlowResource
         @RestQuery @DefaultValue("ASC") Page.Order order,
         @RestQuery @DefaultValue("1") int page,
         @RestQuery @DefaultValue("25") int size
-    )
-    {
+    ) {
         this.access.check(Role.VIEWER, workspace);
         var last = this.activations.lastOfEachFlow().stream().collect(Collectors.toMap(Activation::flow, Function.identity()));
         var schedules = this.schedules.all().stream().collect(Collectors.toMap(Schedule::flow, Function.identity()));
@@ -246,5 +220,30 @@ public class FlowResource
     public void stopAll(String id)
     {
         this.scheduler.askToStopAll(this.access.flow(Role.OPERATOR, id).id());
+    }
+
+    public record Summary(String id, Optional<String> name, String title, long version, Instant updatedAt, Optional<Activation> last, Optional<Schedule> schedule, Optional<Endpoint> endpoint) {}
+    /**
+     * @param name without one, the flow can be changed and run. Its first save gives it one
+     * @param title what it is shown as until then
+     */
+    public record NewFlow(Optional<String> name, Optional<String> title, String yaml) {}
+    /**
+     * @param version the one that was edited
+     * @param name for the first save of a flow that has none
+     */
+    public record Edited(long version, Optional<String> name, String yaml) {}
+    public record Text(String yaml) {}
+    record Move(String workspace) {}
+    record Rename(String title) {}
+    /** @param since the start of the first of the runs that it adds up */
+    record Overall(int activations, Optional<Instant> since, Metrics metrics) {}
+    /** @param yaml the saved one when absent */
+    public record Asked(Optional<String> yaml, Map<String, String> inputs)
+    {
+        public Asked
+        {
+            inputs = Objects.requireNonNullElse(inputs, Map.of());
+        }
     }
 }

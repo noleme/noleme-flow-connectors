@@ -24,7 +24,6 @@ public record KafkaTopic(
     @JsonProperty(defaultValue = "500") @Limits(min = 1, max = 10_000) int batch,
     @JsonPropertyDescription("How long to wait for a partition that has nothing new, before reading the others without it. Raise it if the flow joins topics by time")
     @JsonProperty(defaultValue = "PT1S") Duration idleAfter
-)
-{
+) {
     public enum Start { EARLIEST, LATEST }
 }

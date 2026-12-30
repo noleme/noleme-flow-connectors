@@ -13,8 +13,7 @@ import java.util.Map;
 public record FlowPairValues<I, J>(
     @JsonPropertyDescription("The name of the first value, such as `order`") @JsonProperty(defaultValue = "value") String value,
     @JsonPropertyDescription("The name of the second value") @JsonProperty(defaultValue = "other") String other
-) implements BiTransformer<I, J, Map<String, Object>>
-{
+) implements BiTransformer<I, J, Map<String, Object>> {
     public FlowPairValues
     {
         if (value.equals(other))

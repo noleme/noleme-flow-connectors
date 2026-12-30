@@ -25,9 +25,6 @@ final class Conversions
 {
     private final JavaTypes types;
 
-    /** What has the value of an input, which is of its type. */
-    record Expression(String text, Written type) {}
-
     Conversions(JavaTypes types)
     {
         this.types = types;
@@ -68,27 +65,6 @@ final class Conversions
     private static boolean isOfTexts(Many many)
     {
         return many.of() == Many.Of.TEXT;
-    }
-
-    private record ListOf(Type item) implements ParameterizedType
-    {
-        @Override
-        public Type[] getActualTypeArguments()
-        {
-            return new Type[] {this.item};
-        }
-
-        @Override
-        public Type getRawType()
-        {
-            return List.class;
-        }
-
-        @Override
-        public Type getOwnerType()
-        {
-            return null;
-        }
     }
 
     /**
@@ -196,5 +172,29 @@ final class Conversions
                 ;
             }
         } + ")");
+    }
+
+    /** What has the value of an input, which is of its type. */
+    record Expression(String text, Written type) {}
+
+    private record ListOf(Type item) implements ParameterizedType
+    {
+        @Override
+        public Type[] getActualTypeArguments()
+        {
+            return new Type[] {this.item};
+        }
+
+        @Override
+        public Type getRawType()
+        {
+            return List.class;
+        }
+
+        @Override
+        public Type getOwnerType()
+        {
+            return null;
+        }
     }
 }

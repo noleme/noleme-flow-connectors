@@ -93,12 +93,6 @@ public final class Database
         });
     }
 
-    @FunctionalInterface
-    private interface Around
-    {
-        Object apply(String method, Callable<Object> call) throws Exception;
-    }
-
     private static <T> T proxy(Class<T> type, T target, Around around)
     {
         InvocationHandler handler = (_, method, arguments) -> {
@@ -110,5 +104,11 @@ public final class Database
             }
         };
         return type.cast(Proxy.newProxyInstance(type.getClassLoader(), new Class<?>[] {type}, handler));
+    }
+
+    @FunctionalInterface
+    private interface Around
+    {
+        Object apply(String method, Callable<Object> call) throws Exception;
     }
 }

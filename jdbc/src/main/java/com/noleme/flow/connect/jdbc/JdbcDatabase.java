@@ -21,8 +21,7 @@ public record JdbcDatabase(
     @JsonPropertyDescription("The maximum number of open connections. Steps wait when all are in use") @JsonProperty(defaultValue = "10") @Limits(min = 1, max = 100) int maxConnections,
     @JsonPropertyDescription("How long to wait for a connection, before the step fails") @JsonProperty(defaultValue = "PT30S") Duration timeout,
     @JsonPropertyDescription("SQL to run on each new connection, such as `set search_path to sales` or `set statement_timeout to '5min'`") Optional<String> initialSql
-)
-{
+) {
     /** A pool of connections, to close in the end. It connects when a step first needs it. */
     public <P extends DataSource & AutoCloseable> P open(SecretResolver secrets) throws SQLException
     {

@@ -40,36 +40,6 @@ public class ActivationStore
     private static final List<String> KEPT = List.of("results", "samples", "failures");
     private static final String ALL = "select a.*, coalesce(f.title, f.name) as flow_title from activations a join flows f on f.id = a.flow";
 
-    /** By the name of their flow, or by when they were asked for. */
-    public enum Sort { FLOW, STARTED }
-
-    /**
-     * What someone looks for. A part that is empty lets all of them through.
-     *
-     * @param workspace of the flow
-     * @param within how long ago it was asked for, at most
-     * @param lasted for how long it ran, at least. One that still runs has lasted until now
-     */
-    public record Filter(Optional<String> workspace, Optional<String> flow, Optional<State> state, Optional<Duration> within, Optional<Duration> lasted)
-    {
-        public static Filter of(String flow)
-        {
-            return new Filter(Optional.empty(), Optional.of(flow), Optional.empty(), Optional.empty(), Optional.empty());
-        }
-    }
-
-    /**
-     * @param name that of the flow. Empty if it was never saved
-     * @param inputs in JSON
-     * @param moment when it was for, which may be long before it starts
-     */
-    public record Asked(String id, String flow, Optional<String> name, String yaml, String inputs, Origin origin, ZonedDateTime moment) {}
-
-    /**
-     * @param content in JSON
-     */
-    public record News(long seq, String content) {}
-
     ActivationStore(Database database, ValueStore values)
     {
         this.database = database;
@@ -226,9 +196,6 @@ public class ActivationStore
         return this.database.query(ALL + " where a.flow = ? and a.state in ('QUEUED', 'RUNNING') order by a.asked_at desc", ActivationStore::activation, flow);
     }
 
-    /** Those of a flow that have the same origin. They are counted apart: many calls don't hide the last turns of a schedule. */
-    public record Alike(String flow, String origin) {}
-
     /** Where there are more than that. */
     public List<Alike> beyond(int most)
     {
@@ -291,4 +258,37 @@ public class ActivationStore
         long millis = row.getLong(column);
         return row.wasNull() ? Optional.empty() : Optional.of(Instant.ofEpochMilli(millis));
     }
+
+    /** By the name of their flow, or by when they were asked for. */
+    public enum Sort { FLOW, STARTED }
+
+    /**
+     * What someone looks for. A part that is empty lets all of them through.
+     *
+     * @param workspace of the flow
+     * @param within how long ago it was asked for, at most
+     * @param lasted for how long it ran, at least. One that still runs has lasted until now
+     */
+    public record Filter(Optional<String> workspace, Optional<String> flow, Optional<State> state, Optional<Duration> within, Optional<Duration> lasted)
+    {
+        public static Filter of(String flow)
+        {
+            return new Filter(Optional.empty(), Optional.of(flow), Optional.empty(), Optional.empty(), Optional.empty());
+        }
+    }
+
+    /**
+     * @param name that of the flow. Empty if it was never saved
+     * @param inputs in JSON
+     * @param moment when it was for, which may be long before it starts
+     */
+    public record Asked(String id, String flow, Optional<String> name, String yaml, String inputs, Origin origin, ZonedDateTime moment) {}
+
+    /**
+     * @param content in JSON
+     */
+    public record News(long seq, String content) {}
+
+    /** Those of a flow that have the same origin. They are counted apart: many calls don't hide the last turns of a schedule. */
+    public record Alike(String flow, String origin) {}
 }

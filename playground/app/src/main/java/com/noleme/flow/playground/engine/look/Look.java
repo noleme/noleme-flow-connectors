@@ -46,23 +46,6 @@ public final class Look
     private static final int ITEMS = 3;
     private static final int TEXT = 300;
 
-    /**
-     * @param address where it really is
-     * @param type what the server says it is
-     * @param bytes its size as the server tells it
-     * @param inside the names of the files of a zip, as many as could be read. Below is for the first one
-     * @param encoding empty for what isn't text
-     * @param lines how many there are, if all of it was read
-     * @param start of a text, as it is. In JSON, the first items of each list
-     * @param isWhole whether start is all of it
-     */
-    public record Seen(URI address, int status, String type, OptionalLong bytes, List<String> inside, Optional<String> encoding, OptionalLong lines, String start, boolean isWhole) {}
-
-    /** @param isWhole false if there is more than what was read */
-    private record Part(byte[] bytes, boolean isWhole) {}
-
-    private record Decoded(String text, String encoding) {}
-
     /** @param isAllowed the machines that it can ask */
     public Look(LookProperties properties, Predicate<InetAddress> isAllowed)
     {
@@ -237,4 +220,21 @@ public final class Look
             some.add("… and " + (value.size() - ITEMS) + " more");
         return some;
     }
+
+    /**
+     * @param address where it really is
+     * @param type what the server says it is
+     * @param bytes its size as the server tells it
+     * @param inside the names of the files of a zip, as many as could be read. Below is for the first one
+     * @param encoding empty for what isn't text
+     * @param lines how many there are, if all of it was read
+     * @param start of a text, as it is. In JSON, the first items of each list
+     * @param isWhole whether start is all of it
+     */
+    public record Seen(URI address, int status, String type, OptionalLong bytes, List<String> inside, Optional<String> encoding, OptionalLong lines, String start, boolean isWhole) {}
+
+    /** @param isWhole false if there is more than what was read */
+    private record Part(byte[] bytes, boolean isWhole) {}
+
+    private record Decoded(String text, String encoding) {}
 }

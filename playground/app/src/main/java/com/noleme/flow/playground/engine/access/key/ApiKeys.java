@@ -31,11 +31,6 @@ public final class ApiKeys
     private static final int RANDOM_BYTES = 32;
     private static final SecureRandom RANDOM = new SecureRandom();
 
-    /** @param text the key itself, which nobody can be told again */
-    public record Made(ApiKey key, String text) {}
-    /** Who a key acts for, and what it may do. */
-    public record Bearer(Person person, Grants grants) {}
-
     /** @param longest how long a key can work, at most */
     public ApiKeys(ApiKeyStore store, People people, Duration longest)
     {
@@ -105,4 +100,9 @@ public final class ApiKeys
             throw new IllegalStateException(e);
         }
     }
+
+    /** @param text the key itself, which nobody can be told again */
+    public record Made(ApiKey key, String text) {}
+    /** Who a key acts for, and what it may do. */
+    public record Bearer(Person person, Grants grants) {}
 }

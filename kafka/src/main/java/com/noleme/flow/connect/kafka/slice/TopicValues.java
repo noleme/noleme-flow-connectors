@@ -33,8 +33,7 @@ final class TopicValues
         KafkaTopic topic,
         Transformer<KafkaReader, Generator<ConsumerRecord<byte[], byte[]>>> records,
         UnaryOperator<Generator<ConsumerRecord<byte[], byte[]>>> through
-    )
-    {
+    ) {
         var reader = Flow.open(kafka.reader(topic)).name("consumer");
         var all = topic.timed() ? FlowKafka.withClock(records) : records;
         Transformer<KafkaReader, Generator<ConsumerRecord<byte[], byte[]>>> some = from -> {

@@ -21,8 +21,7 @@ public record TablesawReadCsv(
     @JsonPropertyDescription("The character between two values") @JsonProperty(defaultValue = ",") char separator,
     @JsonPropertyDescription("The first line has the column names") @JsonProperty(defaultValue = "true") boolean header,
     @JsonProperty(defaultValue = "UTF-8") String charset
-) implements Transformer<InputStream, Table>
-{
+) implements Transformer<InputStream, Table> {
     public TablesawReadCsv
     {
         columns = columns.map(List::copyOf);

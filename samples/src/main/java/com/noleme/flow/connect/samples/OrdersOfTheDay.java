@@ -24,8 +24,6 @@ import software.amazon.awssdk.services.s3.S3Client;
  */
 public final class OrdersOfTheDay
 {
-    public record Results(Recipient<DataFrame> right, Recipient<DataFrame> wrong) {}
-
     public static Results of(S3Client store, LocalDate day)
     {
         var orders = Flow.from(() -> day)
@@ -63,4 +61,6 @@ public final class OrdersOfTheDay
             System.out.println("wrong: " + output.get(results.wrong()));
         }
     }
+
+    public record Results(Recipient<DataFrame> right, Recipient<DataFrame> wrong) {}
 }

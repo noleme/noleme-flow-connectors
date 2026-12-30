@@ -17,6 +17,13 @@ public interface ProvisionedWorkspaces
     @WithParentName
     Map<String, Provisioned> all();
 
+    /** Whether whoever signs in may open the one that was made from this. */
+    default boolean isForEveryone(String id)
+    {
+        var one = this.all().get(id);
+        return one != null && one.enabled() && one.everyone();
+    }
+
     interface Provisioned
     {
         @WithDefault("true")
@@ -38,12 +45,5 @@ public interface ProvisionedWorkspaces
 
         /** The YAML file of each. A flow has the name of its file, and one that others use comes before them. */
         List<String> flows();
-    }
-
-    /** Whether whoever signs in may open the one that was made from this. */
-    default boolean isForEveryone(String id)
-    {
-        var one = this.all().get(id);
-        return one != null && one.enabled() && one.everyone();
     }
 }

@@ -28,8 +28,7 @@ public record ChartDrawLines(
     @JsonPropertyDescription(ChartSettings.BASE) @JsonProperty(defaultValue = "BLUE") Shades shades,
     @JsonPropertyDescription(ChartSettings.TOOLTIP) Optional<String> tooltip,
     @JsonPropertyDescription(ChartSettings.TOOLTIP_IMAGES) Optional<Images> tooltipImages
-) implements Transformer<DataFrame, Chart>
-{
+) implements Transformer<DataFrame, Chart> {
     public ChartDrawLines
     {
         Series.requireSeries(y, color, apart, stacked);

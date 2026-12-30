@@ -32,8 +32,7 @@ public final class JdbcQueryRows extends Slice<Void, FlowOut<Map<String, Object>
         DataSource database,
         @JsonPropertyDescription("The SQL to run, with the rights of the connection's user. An input such as `${day}` is always a value") String sql,
         @InputsOf("sql") Map<String, Object> inputs
-    )
-    {
+    ) {
         super("query rows");
         this.database = database;
         var named = NamedSql.of(sql, inputs);

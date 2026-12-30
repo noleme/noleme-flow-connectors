@@ -17,8 +17,7 @@ import java.util.Optional;
 public record DflibReadCsv(
     @JsonPropertyDescription("The type of each column that isn't text") Optional<List<DflibColumn>> columns,
     @JsonPropertyDescription("The character between two values") @JsonProperty(defaultValue = ",") char separator
-) implements Transformer<InputStream, DataFrame>
-{
+) implements Transformer<InputStream, DataFrame> {
     public DflibReadCsv
     {
         columns = columns.map(List::copyOf);

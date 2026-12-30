@@ -10,8 +10,7 @@ import com.noleme.flow.connect.s3.S3Location;
 public record S3ObjectNamed<I>(
     String bucket,
     @JsonPropertyDescription("The path, where `{}` is replaced with the value, as in `orders/{}/`") String path
-) implements Transformer<I, S3Location>
-{
+) implements Transformer<I, S3Location> {
     @Override
     public S3Location transform(I value)
     {

@@ -17,14 +17,11 @@ public final class S3MissingCopies extends Slice<FlowOut<S3Location>, S3MissingC
     private final String bucket;
     private final String prefix;
 
-    public record Missing(FlowOut<S3Location> source, FlowOut<S3Location> target) {}
-
     public S3MissingCopies(
         S3Client client,
         String bucket,
         @JsonPropertyDescription("Text added before the key of each object") String prefix
-    )
-    {
+    ) {
         super("missing copies");
         this.client = client;
         this.bucket = bucket;
@@ -37,4 +34,6 @@ public final class S3MissingCopies extends Slice<FlowOut<S3Location>, S3MissingC
         var todo = objects.pipe(new CommonsSkipDone<>(from -> new S3Location(this.bucket, this.prefix + from.key()), FlowS3.exists(this.client)));
         return new Missing(todo.source(), todo.target());
     }
+
+    public record Missing(FlowOut<S3Location> source, FlowOut<S3Location> target) {}
 }

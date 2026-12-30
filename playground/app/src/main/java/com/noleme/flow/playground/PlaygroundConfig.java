@@ -78,8 +78,7 @@ final class PlaygroundConfig
         Config config,
         @ConfigProperty(name = "playground.custom-modules") Path custom,
         @All List<VariableProvider> variables
-    ) throws IOException
-    {
+    ) throws IOException {
         var modules = CustomModules.with(FlowModule.all(), custom).stream()
             .filter(module -> config.getOptionalValue("playground.modules." + module.name().inFiles() + ".enabled", Boolean.class).orElse(true))
             .toList();
@@ -115,8 +114,7 @@ final class PlaygroundConfig
         @ConfigProperty(name = "playground.secrets.prefix") String prefix,
         @ConfigProperty(name = "playground.secrets.directory") Path directory,
         @ConfigProperty(name = "playground.secrets.local") Optional<Map<String, String>> local
-    )
-    {
+    ) {
         return new CompositeSecretResolver(List.of(new EnvironmentSecretResolver(prefix), new DirectorySecretResolver(directory), key -> local.map(all -> all.get(key))));
     }
 
@@ -143,8 +141,7 @@ final class PlaygroundConfig
         @ConfigProperty(name = "playground.login.roles.operator") Optional<List<String>> operator,
         @ConfigProperty(name = "playground.login.roles.viewer") Optional<List<String>> viewer,
         @ConfigProperty(name = "playground.login.roles.caller") Optional<List<String>> caller
-    )
-    {
+    ) {
         if (isLogin && admin.isEmpty())
             throw new IllegalStateException("With a login, playground.login.roles.admin tells who is an admin: a role of the identity provider, an email, or * for everyone");
         return new RoleMapping(Map.of(Role.ADMIN, admin.orElse(List.of()), Role.OPERATOR, operator.orElse(List.of()), Role.VIEWER, viewer.orElse(List.of()), Role.CALLER, caller.orElse(List.of())));
@@ -206,8 +203,7 @@ final class PlaygroundConfig
         @ConfigProperty(name = "quarkus.mcp.server.http.root-path") String path,
         @ConfigProperty(name = "quarkus.http.port") int port,
         HttpServer server
-    )
-    {
+    ) {
         var model = ChatModel.of(properties);
         var keys = new CompositeSecretResolver(List.of(name -> Optional.ofNullable(System.getenv(name)).filter(key -> !key.isBlank()), secrets));
         var words = properties.instructions() + "\n\n" + format;
@@ -235,8 +231,7 @@ final class PlaygroundConfig
         @ConfigProperty(name = "playground.database") Database.Kind kind,
         @DataSource("sqlite") InjectableInstance<AgroalDataSource> sqlite,
         @DataSource("postgresql") InjectableInstance<AgroalDataSource> postgresql
-    )
-    {
+    ) {
         return new Database(kind, switch (kind) {
             case SQLITE -> sqlite.get();
             case POSTGRESQL -> postgresql.get();

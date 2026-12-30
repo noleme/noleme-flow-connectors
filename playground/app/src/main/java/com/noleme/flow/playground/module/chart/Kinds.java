@@ -22,12 +22,6 @@ import java.util.stream.Stream;
  */
 record Kinds(SequencedMap<String, Column> columns, boolean hasRows)
 {
-    /** @param isRepeated whether several rows have the same value */
-    record Column(Kind kind, boolean isRepeated) {}
-
-    /** {@code OTHER} is an id, what has fields of its own, or nothing at all: it's only drawn if a flow names it. */
-    enum Kind { DATE, NAME, NUMBER, OTHER }
-
     /* What the page reads as a date */
     private static final Pattern DATE = Pattern.compile("\\d{4}-\\d{2}(-\\d{2}([T ]\\d{2}:\\d{2}(:\\d{2}(\\.\\d+)?)?(Z|[+-]\\d{2}:?\\d{2})?)?)?");
     /* 01 or 007 is a code */
@@ -148,4 +142,10 @@ record Kinds(SequencedMap<String, Column> columns, boolean hasRows)
             .collect(Collectors.joining(", "))
         ;
     }
+
+    /** @param isRepeated whether several rows have the same value */
+    record Column(Kind kind, boolean isRepeated) {}
+
+    /** {@code OTHER} is an id, what has fields of its own, or nothing at all: it's only drawn if a flow names it. */
+    enum Kind { DATE, NAME, NUMBER, OTHER }
 }

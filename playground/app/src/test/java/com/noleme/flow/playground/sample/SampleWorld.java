@@ -56,22 +56,6 @@ public final class SampleWorld implements AutoCloseable
     private static final Duration SILENCE = Duration.ofMillis(200);
     private static final AtomicInteger NUMBER = new AtomicInteger();
 
-    /** One server for all the worlds, each with a database of its own. It stops with the tests. */
-    private static final class Server
-    {
-        private static final EmbeddedPostgres POSTGRES = start();
-
-        private static EmbeddedPostgres start()
-        {
-            try {
-                return EmbeddedPostgres.start();
-            }
-            catch (IOException e) {
-                throw new ExceptionInInitializerError(e);
-            }
-        }
-    }
-
     public SampleWorld() throws Exception
     {
         this.fillStore();
@@ -188,6 +172,22 @@ public final class SampleWorld implements AutoCloseable
         try (var files = Files.walk(from)) {
             for (var file : files.toList())
                 Files.copy(file, to.resolve(from.relativize(file).toString()));
+        }
+    }
+
+    /** One server for all the worlds, each with a database of its own. It stops with the tests. */
+    private static final class Server
+    {
+        private static final EmbeddedPostgres POSTGRES = start();
+
+        private static EmbeddedPostgres start()
+        {
+            try {
+                return EmbeddedPostgres.start();
+            }
+            catch (IOException e) {
+                throw new ExceptionInInitializerError(e);
+            }
         }
     }
 }

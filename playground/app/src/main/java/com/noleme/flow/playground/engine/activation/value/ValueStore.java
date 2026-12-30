@@ -12,15 +12,6 @@ import java.util.Map;
  */
 public interface ValueStore
 {
-    /**
-     * How much it takes of a value. The rest is left out before it comes here, and the run tells it.
-     *
-     * @param items of a list, or rows of a table
-     * @param drawn of a list of charts, each of which can have thousands of rows
-     * @param bytes of its JSON
-     */
-    record Room(int items, int drawn, int bytes) {}
-
     Room room();
 
     /**
@@ -35,4 +26,13 @@ public interface ValueStore
 
     /** Called once the runs themselves are deleted. */
     void forget(Collection<String> activations);
+
+    /**
+     * How much it takes of a value. The rest is left out before it comes here, and the run tells it.
+     *
+     * @param items of a list, or rows of a table
+     * @param drawn of a list of charts, each of which can have thousands of rows
+     * @param bytes of its JSON
+     */
+    record Room(int items, int drawn, int bytes) {}
 }

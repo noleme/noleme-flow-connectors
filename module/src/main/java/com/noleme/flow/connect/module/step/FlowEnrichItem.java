@@ -22,14 +22,11 @@ public final class FlowEnrichItem<I, L extends Collection<?>> implements BiTrans
     /* The list is the same one for all the items of a stream. Two that come at once may both read it, to the same end */
     private final AtomicReference<ByKey> last = new AtomicReference<>();
 
-    public enum Unmatched { KEEP, LEAVE_OUT }
-
     public FlowEnrichItem(
         @JsonPropertyDescription("The field to match on") String on,
         @JsonPropertyDescription("The name of this field in the list, if it differs") Optional<String> otherOn,
         @JsonPropertyDescription("What to do with items that have no match") @JsonProperty(defaultValue = "KEEP") Unmatched unmatched
-    )
-    {
+    ) {
         this.on = on;
         this.otherOn = otherOn.orElse(on);
         this.unmatched = unmatched;
@@ -47,4 +44,6 @@ public final class FlowEnrichItem<I, L extends Collection<?>> implements BiTrans
             throw InterruptionException.interrupt();
         return found.isEmpty() ? fields : Items.merged(fields, found.getFirst());
     }
+
+    public enum Unmatched { KEEP, LEAVE_OUT }
 }

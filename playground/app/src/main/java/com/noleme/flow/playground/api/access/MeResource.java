@@ -38,17 +38,6 @@ public class MeResource
         .thenComparing(one -> !one.id().equals(DEMO))
         .thenComparing(Workspace::id);
 
-    /**
-     * @param isLogin whether there is a login. Without one, whoever has the page open is an admin
-     * @param id empty without one, where nobody is told from anybody else
-     * @param isAdmin whether they are one in all workspaces
-     * @param mayChat whether the assistant is for them
-     * @param roles those that they have in each workspace otherwise, by its id
-     * @param home the workspace to start from. Empty for someone who can't open any
-     * @param preferences empty as long as they chose nothing
-     */
-    public record Me(boolean isLogin, Optional<String> id, String name, Optional<String> email, boolean isAdmin, boolean mayChat, Map<String, Role> roles, Optional<String> home, Optional<Preferences> preferences) {}
-
     MeResource(Access access, Workspaces workspaces, People people, @ConfigProperty(name = "playground.login.enabled") boolean isLogin)
     {
         this.access = access;
@@ -77,4 +66,15 @@ public class MeResource
             throw new InvalidBody("The name of a theme or of a tool has small letters and -, 40 of them at most");
         this.people.prefer(person, preferences);
     }
+
+    /**
+     * @param isLogin whether there is a login. Without one, whoever has the page open is an admin
+     * @param id empty without one, where nobody is told from anybody else
+     * @param isAdmin whether they are one in all workspaces
+     * @param mayChat whether the assistant is for them
+     * @param roles those that they have in each workspace otherwise, by its id
+     * @param home the workspace to start from. Empty for someone who can't open any
+     * @param preferences empty as long as they chose nothing
+     */
+    public record Me(boolean isLogin, Optional<String> id, String name, Optional<String> email, boolean isAdmin, boolean mayChat, Map<String, Role> roles, Optional<String> home, Optional<Preferences> preferences) {}
 }

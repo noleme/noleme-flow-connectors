@@ -10,8 +10,7 @@ import com.noleme.flow.connect.s3.S3Location;
 public record S3ObjectAt(
     String bucket,
     @JsonPropertyDescription("The key of an object, or a prefix that ends with `/`") String key
-) implements Extractor<S3Location>
-{
+) implements Extractor<S3Location> {
     @Override
     public S3Location extract()
     {

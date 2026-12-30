@@ -25,26 +25,6 @@ record Honeycomb(double width, List<Map<String, Object>> cells)
     private static final double LEAST = 0.01;
     private static final double BETWEEN_LINES = Math.sqrt(3) / 2;
 
-    /** On a flat map, where the unit is the degree of longitude. */
-    private record Point(double x, double y)
-    {
-        static Point of(double latitude, double longitude)
-        {
-            double north = Math.toRadians(Math.clamp(latitude, -FURTHEST, FURTHEST));
-            return new Point(longitude, Math.toDegrees(Math.log(Math.tan(Math.PI / 4 + north / 2))));
-        }
-
-        double latitude()
-        {
-            return Math.toDegrees(2 * Math.atan(Math.exp(Math.toRadians(this.y))) - Math.PI / 2);
-        }
-
-        double to(Point other)
-        {
-            return Math.hypot(this.x - other.x, this.y - other.y);
-        }
-    }
-
     static Honeycomb over(List<Map<String, Object>> rows, String latitude, String longitude, Optional<String> value)
     {
         var points = rows.stream().map(row -> Point.of(number(row, latitude), number(row, longitude))).toList();
@@ -91,5 +71,25 @@ record Honeycomb(double width, List<Map<String, Object>> cells)
     private static double number(Map<String, Object> row, String name)
     {
         return ((Number) row.get(name)).doubleValue();
+    }
+
+    /** On a flat map, where the unit is the degree of longitude. */
+    private record Point(double x, double y)
+    {
+        static Point of(double latitude, double longitude)
+        {
+            double north = Math.toRadians(Math.clamp(latitude, -FURTHEST, FURTHEST));
+            return new Point(longitude, Math.toDegrees(Math.log(Math.tan(Math.PI / 4 + north / 2))));
+        }
+
+        double latitude()
+        {
+            return Math.toDegrees(2 * Math.atan(Math.exp(Math.toRadians(this.y))) - Math.PI / 2);
+        }
+
+        double to(Point other)
+        {
+            return Math.hypot(this.x - other.x, this.y - other.y);
+        }
     }
 }

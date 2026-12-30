@@ -37,40 +37,7 @@ public record Catalogue(
     SequencedMap<String, WrapperType> wrappers,
     VariableRegistry variables,
     Map<String, FlowDefinition> flows
-)
-{
-    public record Declared<R, C extends Record>(FlowModule<R> module, NodeType<R, C> type)
-    {
-        /** Whether it is made with what its module needs. */
-        public boolean needsResource()
-        {
-            return this.type.step().map(step -> step.made().takes(this.module.needs())).orElse(true);
-        }
-
-        public boolean takesConnection()
-        {
-            return this.needsResource() && this.module.connection().isPresent();
-        }
-
-        /**
-         * @throws IllegalArgumentException if a setting isn't data
-         */
-        public ObjectNode schema()
-        {
-            return this.type.step().map(step -> step.made().schema(this.module.needs())).orElseGet(() -> Schemas.of(this.type.settings()));
-        }
-
-        /** @param config may be null */
-        @SuppressWarnings("unchecked")
-        public Settings<C> read(ObjectNode config)
-        {
-            return this.type.step()
-                .map(step -> (Settings<C>) step.made().read(this.module.needs(), config))
-                .orElseGet(() -> Settings.read(this.type.settings(), config))
-            ;
-        }
-    }
-
+) {
     /**
      * @param variables those that no module declares
      * @throws IllegalArgumentException if two types or two variables have the same name, or if a type has settings that aren't data
@@ -157,5 +124,37 @@ public record Catalogue(
             })
             .orElseGet(() -> List.of(Problem.ofFlow("there is no connection of the type " + connection.type())))
         ;
+    }
+
+    public record Declared<R, C extends Record>(FlowModule<R> module, NodeType<R, C> type)
+    {
+        /** Whether it is made with what its module needs. */
+        public boolean needsResource()
+        {
+            return this.type.step().map(step -> step.made().takes(this.module.needs())).orElse(true);
+        }
+
+        public boolean takesConnection()
+        {
+            return this.needsResource() && this.module.connection().isPresent();
+        }
+
+        /**
+         * @throws IllegalArgumentException if a setting isn't data
+         */
+        public ObjectNode schema()
+        {
+            return this.type.step().map(step -> step.made().schema(this.module.needs())).orElseGet(() -> Schemas.of(this.type.settings()));
+        }
+
+        /** @param config may be null */
+        @SuppressWarnings("unchecked")
+        public Settings<C> read(ObjectNode config)
+        {
+            return this.type.step()
+                .map(step -> (Settings<C>) step.made().read(this.module.needs(), config))
+                .orElseGet(() -> Settings.read(this.type.settings(), config))
+            ;
+        }
     }
 }

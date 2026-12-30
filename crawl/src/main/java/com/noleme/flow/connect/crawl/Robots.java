@@ -17,30 +17,6 @@ record Robots(List<Rule> rules, Optional<Duration> pause)
     /** A site that asks for nothing. */
     public static final Robots NONE = new Robots(List.of(), Optional.empty());
 
-    /** @param path where {@code *} is anything, and a last {@code $} the end */
-    record Rule(String path, boolean isAllowed)
-    {
-        /** In one pass, whatever the site writes: a regular expression could take forever. */
-        private boolean isFor(String asked)
-        {
-            boolean isWhole = this.path.endsWith("$");
-            var parts = (isWhole ? this.path.substring(0, this.path.length() - 1) : this.path).split("\\*", -1);
-            if (!asked.startsWith(parts[0]))
-                return false;
-            int at = parts[0].length();
-            for (int i = 1; i < parts.length; i++)
-            {
-                int found = isWhole && i == parts.length - 1 ? asked.length() - parts[i].length() : asked.indexOf(parts[i], at);
-                if (found < at || !asked.startsWith(parts[i], found))
-                    return false;
-                at = found + parts[i].length();
-            }
-            return !isWhole || at == asked.length();
-        }
-    }
-
-    private record Group(List<String> agents, List<Rule> rules, List<Duration> pauses) {}
-
     /** What can't be read is left out, as in a page that is there instead of the file. */
     public static Robots of(String text, String agent)
     {
@@ -89,4 +65,28 @@ record Robots(List<Rule> rules, Optional<Duration> pause)
             .orElse(true)
         ;
     }
+
+    /** @param path where {@code *} is anything, and a last {@code $} the end */
+    record Rule(String path, boolean isAllowed)
+    {
+        /** In one pass, whatever the site writes: a regular expression could take forever. */
+        private boolean isFor(String asked)
+        {
+            boolean isWhole = this.path.endsWith("$");
+            var parts = (isWhole ? this.path.substring(0, this.path.length() - 1) : this.path).split("\\*", -1);
+            if (!asked.startsWith(parts[0]))
+                return false;
+            int at = parts[0].length();
+            for (int i = 1; i < parts.length; i++)
+            {
+                int found = isWhole && i == parts.length - 1 ? asked.length() - parts[i].length() : asked.indexOf(parts[i], at);
+                if (found < at || !asked.startsWith(parts[i], found))
+                    return false;
+                at = found + parts[i].length();
+            }
+            return !isWhole || at == asked.length();
+        }
+    }
+
+    private record Group(List<String> agents, List<Rule> rules, List<Duration> pauses) {}
 }

@@ -56,13 +56,6 @@ public final class JavaWriter
     private static final String OF = "of";
     private static final String YET = ", which can't be written in Java yet";
 
-    /**
-     * Steps that use a flow in the same way call the same method.
-     *
-     * @param linked the inputs that are nodes, by key
-     */
-    private record Use(FlowDefinition flow, Set<String> linked) {}
-
     private JavaWriter(Catalogue catalogue, Predicate<Class<?>> isOwn, RunContext known, String className)
     {
         this.known = known;
@@ -102,10 +95,10 @@ public final class JavaWriter
             return new JavaCode.Refused(List.of(Problem.ofFlow("only asks for its inputs: there is nothing to run")));
         try {
             var parts = Stream.of(
-                Stream.of(this.record("public", of)),
-                this.methods.values().stream().filter(method -> method.record().isPresent()).map(method -> this.record("private", method)),
                 Stream.of(of.text(), this.main(flow, of)),
-                this.methods.values().stream().map(Method::text)
+                this.methods.values().stream().map(Method::text),
+                Stream.of(this.record("public", of)),
+                this.methods.values().stream().filter(method -> method.record().isPresent()).map(method -> this.record("private", method))
             ).flatMap(some -> some).collect(Collectors.joining("\n"));
             var body = comment(flow.definition().description()) + "public final class " + className + "\n{\n" + JavaValues.indented(parts.stripTrailing()) + "\n}\n";
             /* Blank lines have no spaces */
@@ -277,4 +270,11 @@ public final class JavaWriter
             case FlowInput.Json _ -> this.types.name(Map.class) + ".of()";
         };
     }
+
+    /**
+     * Steps that use a flow in the same way call the same method.
+     *
+     * @param linked the inputs that are nodes, by key
+     */
+    private record Use(FlowDefinition flow, Set<String> linked) {}
 }

@@ -17,8 +17,7 @@ import java.util.Optional;
 public record CrawlParsePage(
     @JsonProperty(defaultValue = "HTML") PageFormat as,
     @JsonPropertyDescription("The address of the page, used to complete relative links") Optional<URI> address
-) implements Transformer<InputStream, WebPage>
-{
+) implements Transformer<InputStream, WebPage> {
     @Override
     public WebPage transform(InputStream content) throws Exception
     {

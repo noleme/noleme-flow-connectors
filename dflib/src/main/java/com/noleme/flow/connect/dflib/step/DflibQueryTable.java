@@ -23,8 +23,7 @@ public record DflibQueryTable(
     @JsonPropertyDescription("4. Sort: the sort order, as in `long(orders) desc, customer`") Optional<String> sort,
     @JsonPropertyDescription("5. Limit: how many rows to keep from the top") @Limits(min = 1) Optional<Integer> first,
     @InputsOf({"where", "columns", "values", "sort"}) Map<String, Object> inputs
-) implements Transformer<DataFrame, DataFrame>
-{
+) implements Transformer<DataFrame, DataFrame> {
     public DflibQueryTable(Optional<String> where, Optional<String> columns, Optional<List<String>> by, Optional<String> values, Optional<String> sort, Optional<Integer> first)
     {
         this(where, columns, by, values, sort, first, Map.of());

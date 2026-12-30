@@ -28,8 +28,7 @@ public final class WikidataFindItems implements Extractor<Collection<Map<String,
         @JsonPropertyDescription("The columns to add to `id`, `name` and `description`. `wikidata.search` finds the id of a property") Optional<List<WikidataColumn>> properties,
         @JsonPropertyDescription("One of the columns, such as `population desc` for the largest first. Items without a value for it are left out. By default, the items come in any order") Optional<String> sort,
         @JsonPropertyDescription("How many items to return at most") @JsonProperty(defaultValue = "100") @Limits(min = 1, max = 10_000) int first
-    )
-    {
+    ) {
         this.find = FlowWikidata.find(wikidata, filter, properties.orElse(List.of()), sort, first);
     }
 

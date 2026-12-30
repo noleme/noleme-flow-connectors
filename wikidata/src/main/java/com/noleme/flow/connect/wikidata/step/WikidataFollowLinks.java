@@ -18,8 +18,7 @@ public record WikidataFollowLinks<I>(
     Wikidata wikidata,
     @JsonPropertyDescription("The field with the id, when the values are items rather than ids") @JsonProperty(defaultValue = "id") String field,
     @JsonUnwrapped WikidataTrail trail
-) implements Transformer<I, Collection<Map<String, Object>>>
-{
+) implements Transformer<I, Collection<Map<String, Object>>> {
     @Override
     public Collection<Map<String, Object>> transform(I value) throws Exception
     {

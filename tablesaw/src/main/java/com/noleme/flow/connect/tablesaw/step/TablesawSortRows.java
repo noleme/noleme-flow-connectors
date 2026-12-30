@@ -11,8 +11,7 @@ import java.util.List;
  */
 public record TablesawSortRows(
     @JsonPropertyDescription("The columns to sort by, most important first. Start a name with `-` for descending order") List<String> by
-) implements Transformer<Table, Table>
-{
+) implements Transformer<Table, Table> {
     public TablesawSortRows
     {
         by = List.copyOf(by);

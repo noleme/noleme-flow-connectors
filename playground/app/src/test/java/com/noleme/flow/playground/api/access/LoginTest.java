@@ -73,12 +73,6 @@ class LoginTest
     private static final String YAML = "steps: { a: { type: flow.text, config: { text: one } }, b: { type: flow.collect, in: a, config: { name: said } } }";
     private static final String TEXT = json(Map.of("yaml", YAML));
 
-    /** What an endpoint takes. */
-    private enum Takes { NOTHING, ANY_ROLE, TO_CALL, TO_CHAT, TO_LOOK, TO_RUN, TO_CHANGE, ADMIN }
-
-    /** @param path the one of the code, and {@code asked} a request for it */
-    private record Endpoint(Takes takes, String path, String asked, String body) {}
-
     private Browser ann;
     private String flow;
     private String run;
@@ -647,6 +641,12 @@ class LoginTest
     {
         return Formats.JSON.writeValueAsString(value);
     }
+
+    /** What an endpoint takes. */
+    private enum Takes { NOTHING, ANY_ROLE, TO_CALL, TO_CHAT, TO_LOOK, TO_RUN, TO_CHANGE, ADMIN }
+
+    /** @param path the one of the code, and {@code asked} a request for it */
+    private record Endpoint(Takes takes, String path, String asked, String body) {}
 
     public static final class WithLogin implements QuarkusTestProfile
     {

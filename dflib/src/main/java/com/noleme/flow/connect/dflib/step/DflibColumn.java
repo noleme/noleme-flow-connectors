@@ -7,8 +7,6 @@ import org.dflib.csv.CsvLoader;
  */
 public record DflibColumn(String name, Type type)
 {
-    public enum Type { INTEGER, NUMBER, DECIMAL, BOOLEAN, DATE, DATE_TIME }
-
     void in(CsvLoader csv)
     {
         switch (this.type) {
@@ -20,4 +18,6 @@ public record DflibColumn(String name, Type type)
             case DATE_TIME -> csv.dateTimeCol(this.name);
         }
     }
+
+    public enum Type { INTEGER, NUMBER, DECIMAL, BOOLEAN, DATE, DATE_TIME }
 }
