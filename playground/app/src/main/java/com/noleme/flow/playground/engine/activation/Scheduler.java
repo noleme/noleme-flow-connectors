@@ -253,7 +253,7 @@ public class Scheduler
      * @param inputs those that it was given, as someone types them
      * @param moment the one that it was given
      * @param longest how long the run can take. The answer comes then, whether or not the flow can be stopped
-     * @param onceOver called once nothing runs any more, which can be after the answer. Never, if this throws
+     * @param onceOver called once nothing runs any more: before the answer, unless the flow can't be stopped. It can be called twice. Never, if this throws
      */
     public Called call(
         SavedFlow flow,
@@ -285,7 +285,10 @@ public class Scheduler
         try {
             var end = run.within(longest.plus(GRACE));
             if (end.isPresent())
+            {
+                onceOver.run();
                 return new Called(id, end.get().state(), end.get().isTooLong(), end.get().output());
+            }
             run.stop(Reason.TOO_LONG);
             return new Called(id, State.FAILED, true, Optional.empty());
         }

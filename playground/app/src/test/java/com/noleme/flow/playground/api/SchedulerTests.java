@@ -15,6 +15,7 @@ import java.time.ZonedDateTime;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.stream.IntStream;
 
 import static org.hamcrest.Matchers.equalTo;
@@ -100,6 +101,24 @@ abstract class SchedulerTests extends RunningPlayground
         this.resize(2, 2).statusCode(200);
         this.scheduler.askToStop(runs.get(3));
         this.awaitState(runs.get(3), State.STOPPED);
+    }
+
+    /* A program that waits for each answer never makes too many calls at once */
+    @Test
+    void aCallIsOverBeforeItsAnswer()
+    {
+        var flow = this.flow(TOTALS);
+        var now = ZonedDateTime.now();
+        var inputs = Map.of("orders", "1");
+        var checked = this.flows.read(flow.workspace(), flow.yaml()).forRun(inputs, flow.at(now));
+        var connections = this.flows.connect(checked);
+        for (int i = 0; i < 20; i++)
+        {
+            var isOver = new AtomicBoolean();
+            var called = this.scheduler.call(flow, checked, connections, inputs, now, PATIENCE, () -> isOver.set(true));
+            assertTrue(isOver.get(), "call " + i);
+            assertEquals(State.SUCCEEDED, called.state());
+        }
     }
 
     @Test

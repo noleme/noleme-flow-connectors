@@ -38,7 +38,12 @@ jobs:
         run: npm ci && npm test
       # With the page and its type check, and the connectors as they are in this repository
       - name: Build with Maven
-        run: mvn -B package --file playground/pom.xml
+        shell: bash
+        run: mvn -B package --file playground/pom.xml | tee maven.log
+      # On the page of the build, which shows it without its log
+      - name: Tell what failed
+        if: failure()
+        run: grep -s '^\[ERROR\] *[^ ]' maven.log | head -8 | sed 's/^\[ERROR\] */::error::/'
       - name: Upload surefire artifact
         uses: actions/upload-artifact@v7
         if: failure()
