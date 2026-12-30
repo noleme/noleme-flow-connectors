@@ -16,9 +16,11 @@ import { useFilters, useSort } from '@/services/tools/filters'
 import { mayChange, WHY_NOT_CHANGE } from '@/services/tools/me'
 import { pageSize } from '@/services/tools/pages'
 import { useAsync } from '@/services/tools/useAsync'
+import { useTitle } from '@/services/tools/useTitle'
 import { inWorkspace, nameOf, workspaces } from '@/services/tools/workspace'
 
 const props = defineProps<{ workspace: string }>()
+useTitle(() => 'Flows')
 const page = ref(1)
 const { filters, isAny, set, clear } = useFilters(['name', 'trigger'])
 const sort = useSort({ sort: 'SAVED', order: 'DESC' })

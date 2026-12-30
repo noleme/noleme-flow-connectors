@@ -14,11 +14,13 @@ import { listModules } from '@/services/api/flows'
 import { checkWorkspace, deleteWorkspace, getWorkspace, saveWorkspace } from '@/services/api/workspaces'
 import { mayChange, me, WHY_NOT_CHANGE } from '@/services/tools/me'
 import { useAttempt } from '@/services/tools/useAttempt'
+import { useTitle } from '@/services/tools/useTitle'
 import { currentWorkspace, inWorkspace, loadWorkspaces } from '@/services/tools/workspace'
 
 const props = defineProps<{ id: string }>()
 const router = useRouter()
 const saved = shallowRef<Workspace | null>(null)
+useTitle(() => saved.value?.name ?? 'Workspace')
 const name = ref('')
 const description = ref('')
 const badge = ref('')

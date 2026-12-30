@@ -50,6 +50,7 @@ import { dateText, lasted } from '@/services/format/time'
 import { callsDone } from '@/services/tools/chat'
 import { canChange, mayChange, mayRun, WHY_NOT_CHANGE, WHY_NOT_RUN } from '@/services/tools/me'
 import { useAttempt } from '@/services/tools/useAttempt'
+import { useTitle } from '@/services/tools/useTitle'
 import { currentWorkspace, loadWorkspaces, workspaces } from '@/services/tools/workspace'
 
 type Tab = 'debug' | 'versions' | 'runs' | 'results' | 'timeline' | 'log' | 'metrics'
@@ -61,6 +62,7 @@ const router = useRouter()
 /** What a call refuses is told next to the buttons. */
 const { refused: message, error, isBusy, attempt } = useAttempt()
 const { flow, text, edited, isChanged, isNew, isBehind, isConflict, open, showSaved, save: saveNext, saveOver, dropMine } = useSaving(props.id, { error, attempt }, () => forgetPlaces())
+useTitle(() => flow.value?.title ?? 'Flow')
 const modules = shallowRef<Module[]>([])
 const variables = shallowRef<Offered[]>([])
 const frames = computed(() => framesOf(modules.value))

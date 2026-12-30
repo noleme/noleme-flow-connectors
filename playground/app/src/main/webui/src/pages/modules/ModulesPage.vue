@@ -9,9 +9,11 @@ import { byFamily, FAMILY_NAMES, mainKindOf } from '@/domain/families'
 import { errorText } from '@/services/api/client'
 import { listModules } from '@/services/api/flows'
 import { useAsync } from '@/services/tools/useAsync'
+import { useTitle } from '@/services/tools/useTitle'
 import { inWorkspace } from '@/services/tools/workspace'
 
 const props = defineProps<{ workspace: string }>()
+useTitle(() => 'Modules')
 const { data: modules, error, run: load } = useAsync(() => listModules(props.workspace))
 onMounted(load)
 
