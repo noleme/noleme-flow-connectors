@@ -1,6 +1,5 @@
 package com.noleme.flow.playground.sample.demo;
 
-import jakarta.ws.rs.BadRequestException;
 import jakarta.ws.rs.DefaultValue;
 import jakarta.ws.rs.GET;
 import jakarta.ws.rs.NotFoundException;
@@ -61,7 +60,7 @@ public class PartnerResource
     {
         var product = this.product(sku);
         if (offer == null || offer.price() <= 0)
-            throw new BadRequestException("a listing needs a price, in cents");
+            throw DemoRequests.refused("a listing needs a field named price, in cents");
         this.received.offer(product, offer.price());
         return new Listed(sku, product.name(), offer.price(), "listed");
     }

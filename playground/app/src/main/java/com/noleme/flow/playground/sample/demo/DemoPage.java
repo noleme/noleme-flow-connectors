@@ -1,7 +1,6 @@
 package com.noleme.flow.playground.sample.demo;
 
 import com.noleme.flow.playground.engine.flow.Flows;
-import jakarta.ws.rs.BadRequestException;
 import jakarta.ws.rs.GET;
 import jakarta.ws.rs.POST;
 import jakarta.ws.rs.Path;
@@ -84,7 +83,7 @@ public class DemoPage
     public Map<String, Boolean> say(String channel, Said said)
     {
         if (said == null || said.text() == null || said.text().isBlank() || said.text().length() > LONGEST)
-            throw new BadRequestException("a message is {\"text\": \"...\"}, with " + LONGEST + " characters at most");
+            throw DemoRequests.refused("a message needs a field named text, as in {\"text\": \"Hello\"}, with " + LONGEST + " characters at most");
         this.received.say(channel, said.text());
         return Map.of("ok", true);
     }

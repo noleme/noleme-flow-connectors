@@ -176,6 +176,7 @@ abstract class SampleTests extends RunningPlayground
         given().contentType("application/json").body(Map.of("text", "<img src=x onerror=alert(1)>")).post("/demo/chat/tests").then().statusCode(200);
         request().get("/demo/now").then().body(containsString("&lt;img src=x onerror=alert(1)&gt;"), not(containsString("<img")));
         given().contentType("application/json").body(Map.of("text", "x".repeat(2_001))).post("/demo/chat/tests").then().statusCode(400);
+        given().contentType("application/json").body(Map.of("customer", "ada")).post("/demo/chat/tests").then().statusCode(400).body(startsWith("a message needs a field named text"));
         given().header("Origin", "https://elsewhere.example").contentType("text/plain").body("{\"text\": \"Hello\"}").post("/demo/chat/tests").then().statusCode(403);
         given().contentType("application/json").body(Map.of("price", 100)).put("/partner/listings/SKU-9999").then().statusCode(404);
 
