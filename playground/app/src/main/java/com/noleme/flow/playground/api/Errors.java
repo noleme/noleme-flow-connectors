@@ -75,7 +75,9 @@ final class Errors
             case FAILED -> 502;
             case TOO_LONG -> 504;
         };
-        return error(status, e.getMessage(), e.run().<Map<String, Object>>map(run -> Map.of("run", run)).orElse(Map.of()));
+        var answer = Response.fromResponse(error(status, e.getMessage(), e.run().<Map<String, Object>>map(run -> Map.of("run", run)).orElse(Map.of())));
+        e.run().ifPresent(run -> answer.header(CallResource.RUN, run));
+        return answer.build();
     }
 
     static Response error(int status, String message, Map<String, Object> metadata)
