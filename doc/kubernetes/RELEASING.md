@@ -19,14 +19,9 @@ This is only needed once.
 **npm**
 
 1. Create the organization `noleme`.
-2. npm can only trust a workflow for a package that exists. So publish a first version by hand:
-   ```
-   cd playground/app/src/main/pulumi
-   npm ci
-   npm login
-   npm version 0.0.1 --no-git-tag-version
-   npm publish --tag next
-   git checkout package.json package-lock.json
-   ```
-3. In the settings of the package on npmjs.com, add a trusted publisher: GitHub Actions, `noleme/noleme-flow-connectors`, the workflow `playground-publish.yml`, and allow `npm publish`.
-4. Publish a release or a prerelease **within 2 days**: npm forgets a trusted publisher that wasn't used by then.
+2. npm can only trust a workflow for a package that exists, so the first version needs a token. On npmjs.com, create a granular access token that expires in a few days, with *Bypass two-factor authentication*, and *Read and write (publish and stage)* on the scope `@noleme`.
+3. In the settings of the GitHub repository, add it as the secret `NPM_TOKEN`.
+4. Publish a prerelease.
+5. In the settings of the package on npmjs.com, add a trusted publisher: GitHub Actions, `noleme/noleme-flow-connectors`, the workflow `playground-publish.yml`, and allow `npm publish`.
+6. Delete the secret `NPM_TOKEN`, and the token on npmjs.com.
+7. Publish another prerelease or a release **within 2 days**: npm forgets a trusted publisher that wasn't used by then.
