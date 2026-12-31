@@ -4,6 +4,7 @@ import com.noleme.flow.Concurrency;
 import com.noleme.flow.Flow;
 import com.noleme.flow.ParallelOptions;
 import com.noleme.flow.compiler.RunException;
+import com.noleme.flow.compiler.RunningFlow;
 import com.noleme.flow.connect.module.definition.Formats;
 import com.noleme.flow.connect.module.definition.InvalidFlow;
 import com.noleme.flow.connect.module.definition.InvalidFlow.Problem;
@@ -65,6 +66,8 @@ final class Run
     private final FutureTask<Result> flow = new FutureTask<>(() -> LibraryFinder.call(this::run));
     private final Thread thread;
     private final AtomicReference<Reason> stopped = new AtomicReference<>();
+    /* Once its steps can run */
+    private volatile Optional<Going> going = Optional.empty();
     private final CompletableFuture<Result> answer = new CompletableFuture<>();
     /* These are only for the thread that follows it */
     private long seq = 1;
@@ -123,7 +126,22 @@ final class Run
         return new Measures(this.id(), this.work.asked().flow(), this.start, this.log.progress(), this.meters.read());
     }
 
-    /** Asks for it, once: the first reason is the one that is told. */
+    /** True if only someone, or the server, ends it. */
+    boolean isEndless()
+    {
+        return this.going.filter(Going::isEndless).isPresent();
+    }
+
+    /** Has it finish what it took, and take nothing more: it then succeeds. It is stopped if it took nothing yet. */
+    void end(Reason reason)
+    {
+        this.going.ifPresentOrElse(one -> {
+            this.log.ends(reason.why());
+            one.flow().end();
+        }, () -> this.stop(reason));
+    }
+
+    /** Cuts what it does. Asked for once: the first reason is the one that is told. */
     void stop(Reason reason)
     {
         this.stopped.compareAndSet(null, reason);
@@ -231,7 +249,7 @@ final class Run
         if (result.state() != State.STOPPED)
             return result;
         return switch (this.stopped.get()) {
-            case ASKED -> result;
+            case ASKED, CHANGED -> result;
             case SERVER -> new Result(State.LOST, result.outcome(), Optional.empty(), false);
             case TOO_LONG -> new Result(State.FAILED, result.outcome().because("It ran for more than " + this.work.longest().orElseThrow().toString().substring(2).toLowerCase(Locale.ROOT) + ", the most that " + (this.origin() == Origin.CALL ? "a call" : "a run") + " can take here"), Optional.empty(), true);
         };
@@ -336,7 +354,9 @@ final class Run
                     ParallelOptions.of(Concurrency.of(this.properties.maxConcurrentSteps())).withListener(all),
                     checked.build(ready.connections().and(FlowTypes.FLOW.with(this.log)))
                 );
-                var output = runtime.run(checked.input());
+                var flow = runtime.start(checked.input());
+                this.going = Optional.of(new Going(flow, !checked.endless().isEmpty()));
+                var output = outputOf(flow);
 
                 checked.results().forEach((name, step) -> {
                     if (output.has(name))
@@ -359,8 +379,51 @@ final class Run
         }
     }
 
+    /** The flow has a thread of its own, which each interruption of this one has to reach. Nothing of it runs any more after that. */
+    private static Output outputOf(RunningFlow flow) throws RunException
+    {
+        boolean isInterrupted = false;
+        try {
+            while (true)
+            {
+                try {
+                    return flow.output();
+                }
+                catch (InterruptedException _) {
+                    isInterrupted = true;
+                    flow.interrupt();
+                }
+            }
+        }
+        finally {
+            if (isInterrupted)
+                Thread.currentThread().interrupt();
+        }
+    }
+
     /** Why it has to stop before its end. */
-    enum Reason { ASKED, TOO_LONG, SERVER }
+    enum Reason
+    {
+        ASKED("Someone stopped this run"),
+        CHANGED("The schedule of this flow changed"),
+        TOO_LONG("This run takes too long"),
+        SERVER("The server is stopping"),
+        ;
+
+        private final String why;
+
+        Reason(String why)
+        {
+            this.why = why;
+        }
+
+        String why()
+        {
+            return this.why;
+        }
+    }
+
+    private record Going(RunningFlow flow, boolean isEndless) {}
 
     /** Where it is written. */
     record Stores(ActivationStore activations, MeasureStore measures) {}

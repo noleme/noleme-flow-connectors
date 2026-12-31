@@ -7,7 +7,7 @@ import NameField from '@/components/NameField.vue'
 import ResizeHandle from '@/components/ResizeHandle.vue'
 import StatePill from '@/components/StatePill.vue'
 import CodeEditor from '@/components/CodeEditor.vue'
-import { isOver, type Pace } from '@/domain/activation'
+import { isOver, STOPS, type Pace } from '@/domain/activation'
 import type { Checked, FlowDefinition, Module, Offered, Place, SavedFlow, StepType } from '@/domain/flow'
 import type { ToldEndpoint } from '@/domain/endpoint'
 import { whenText, type ToldSchedule } from '@/domain/schedule'
@@ -245,7 +245,8 @@ const paused = computed(() => Object.keys(run.paces.value).filter(step => run.pa
 const goToFlow = (name: string) => attempt(async () => { await router.push(`/flows/${(await getFlowNamed(name)).id}`) })
 
 const stop = () => attempt(async () => {
-  await stopActivation(run.activation.value!.id)
+  const { id, stopAskedAt } = run.activation.value!
+  await stopActivation(id, stopAskedAt !== null)
   await count()
 })
 
@@ -566,7 +567,7 @@ onBeforeUnmount(() => {
         <button v-if="endpoint?.endpoint.isOn" type="button" class="flow-schedule" :class="{ wrong: endpoint.problems.length }" :title="endpoint.problems.length ? `It can't be called: ${endpoint.problems.map(problem => problem.message).join(', ')}` : 'Programs can call this flow'" @click="runForm!.open('api')"><AppIcon name="api" />API</button>
 
         <RunForm ref="runForm" :inputs="checked.inputs" :values="inputs" :missing="missing" :why="whyNotRun" :turns="schedule?.schedule.isOn ? whenText(schedule.schedule.when) : 'disabled'" :api="endpoint?.endpoint.isOn ? 'enabled' : 'disabled'" :is-busy="!flow || isBusy" @set="(key, value) => inputs[key] = value" @run="start">
-          <button v-if="isActive && mayRun" type="button" class="btn-stop" :disabled="run.activation.value?.stopAskedAt !== null" title="Stop this run" @click="stop"><AppIcon name="stop" />{{ run.activation.value?.stopAskedAt ? 'Stopping' : 'Stop' }}</button>
+          <button v-if="isActive && mayRun" type="button" class="btn-stop" :title="run.activation.value?.stopAskedAt ? STOPS : 'Stop this run'" @click="stop"><AppIcon name="stop" />{{ run.activation.value?.stopAskedAt ? 'Stop now' : 'Stop' }}</button>
           <button v-if="going > 1 && mayRun" type="button" class="btn-stop" title="Stop all runs of this flow, including those waiting" @click="stopEach"><AppIcon name="stop" />Stop all {{ going }}</button>
           <template #schedule>
             <p v-if="isNew" class="setting-words">Save the flow first: scheduled runs use its last saved version.</p>

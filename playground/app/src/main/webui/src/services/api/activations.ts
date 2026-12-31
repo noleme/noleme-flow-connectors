@@ -25,7 +25,8 @@ export const getActivation = (id: string) => request<ActivationDetail>(`/api/act
 /** Null if nothing is kept of it. */
 export const getMeasures = (id: string) => request<{ metrics: Metrics } | null>(`/api/activations/${id}/measures`)
 
-export const stopActivation = (id: string) => request<Activation>(`/api/activations/${id}/stop`, { method: 'POST' })
+/** @param now cuts one that never ends too. Asked once, it completes what it took */
+export const stopActivation = (id: string, now: boolean) => request<Activation>(`/api/activations/${id}/stop?now=${now}`, { method: 'POST' })
 
 /** All those of a flow, the ones that wait too. */
 export const stopAll = (flow: string) => request<void>(`/api/flows/${flow}/stop`, { method: 'POST' })

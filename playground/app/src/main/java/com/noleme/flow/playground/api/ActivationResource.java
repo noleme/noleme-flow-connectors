@@ -25,6 +25,7 @@ import jakarta.ws.rs.POST;
 import jakarta.ws.rs.PUT;
 import jakarta.ws.rs.Path;
 import jakarta.ws.rs.Produces;
+import jakarta.ws.rs.QueryParam;
 import jakarta.ws.rs.core.Context;
 import jakarta.ws.rs.core.MediaType;
 import jakarta.ws.rs.sse.Sse;
@@ -95,12 +96,20 @@ public class ActivationResource
         return Answer.of(this.scheduler.measures(this.find(Role.VIEWER, id).id()));
     }
 
-    /** Asks for it: the activation tells when it is over. Nothing happens to one that is over already. */
+    /**
+     * Asks for it: the activation tells when it is over. Nothing happens to one that is over already.
+     *
+     * @param now to cut a run that never ends, which would otherwise finish what it took
+     */
     @POST
     @Path("{id}/stop")
-    public Answer<Activation> stop(String id)
+    public Answer<Activation> stop(String id, @QueryParam("now") boolean now)
     {
-        this.scheduler.askToStop(this.find(Role.OPERATOR, id).id());
+        var activation = this.find(Role.OPERATOR, id).id();
+        if (now)
+            this.scheduler.cut(activation);
+        else
+            this.scheduler.askToStop(activation);
         return Answer.of(this.store.find(id).orElseThrow(Absent::new));
     }
 

@@ -15,13 +15,17 @@ import com.noleme.flow.playground.engine.flow.Flows;
 import com.noleme.flow.playground.engine.workspace.Workspace;
 import io.micrometer.core.instrument.MeterRegistry;
 import io.quarkus.runtime.ShutdownDelayInitiatedEvent;
+import io.quarkus.runtime.ShutdownEvent;
 import io.quarkus.test.common.QuarkusTestResourceLifecycleManager;
 import io.quarkus.test.junit.QuarkusTest;
 import io.quarkus.test.junit.QuarkusTestProfile;
 import io.quarkus.test.junit.TestProfile;
 import jakarta.inject.Inject;
 import org.flywaydb.core.Flyway;
+import org.junit.jupiter.api.MethodOrderer;
+import org.junit.jupiter.api.Order;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.TestMethodOrder;
 
 import java.sql.DriverManager;
 import java.sql.SQLException;
@@ -46,6 +50,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * stops itself. On PostgreSQL, where a run is as fast as what the server makes when it starts.
  */
 @QuarkusTest
+@TestMethodOrder(MethodOrderer.OrderAnnotation.class)
 @TestProfile(TakeOverTest.AfterAnotherServer.class)
 class TakeOverTest
 {
@@ -110,6 +115,22 @@ class TakeOverTest
             assertEquals(Reason.STOPPING, waits.get(10, TimeUnit.SECONDS).reason());
         }
         assertEquals(Reason.STOPPING, call.call().reason(), "nor does a new one start");
+    }
+
+    /* The last one: nothing runs on this server after that */
+    @Test
+    @Order(Integer.MAX_VALUE)
+    void aRunThatNeverEndsIsCompleteWhenTheServerStops() throws InterruptedException
+    {
+        var rings = "steps: { rings: { type: com.acme.doors.rings }, look: { type: flow.sample, in: rings, config: { name: rang } } }";
+        var slow = "steps: { one: { type: flow.text, config: { text: one } }, slow: { type: flow.slow-down, in: one, config: { each: PT1M } } }";
+        var endless = this.scheduler.ask(this.flows.create(Workspace.DEFAULT, "rings", rings), rings, Map.of()).id();
+        var other = this.scheduler.ask(this.flows.create(Workspace.DEFAULT, "never over", slow), slow, Map.of()).id();
+        while (!this.scheduler.progress(endless).given().containsKey("look") || !this.scheduler.progress(other).given().containsKey("one"))
+            Thread.sleep(20);
+        this.scheduler.stopping(new ShutdownEvent());
+        this.awaitState(State.SUCCEEDED, endless);
+        this.awaitState(State.LOST, other);
     }
 
     private void awaitState(State state, String id) throws InterruptedException

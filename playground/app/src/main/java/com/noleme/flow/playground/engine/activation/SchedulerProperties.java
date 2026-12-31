@@ -9,6 +9,7 @@ import java.time.Duration;
 public interface SchedulerProperties
 {
     Duration timeout();
+    Duration endTimeout();
     int maxConcurrentRuns();
 
     int maxConcurrentScheduledRuns();

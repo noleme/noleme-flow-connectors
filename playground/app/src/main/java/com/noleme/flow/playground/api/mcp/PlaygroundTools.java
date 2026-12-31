@@ -361,10 +361,10 @@ public final class PlaygroundTools
         return former;
     }
 
-    @Tool(description = "Asks a run to stop. The activation tool tells when it has. Stopping the run of a flow that is always active pauses its schedule")
-    public Activation stop(@ToolArg(description = ACTIVATION) String id)
+    @Tool(description = "Asks a run to stop. The activation tool tells when it has. One that never ends, such as one that reads a topic, completes what it took and succeeds. Any other is cut. Stopping the run of a flow that is always active pauses its schedule")
+    public Activation stop(@ToolArg(description = ACTIVATION) String id, @ToolArg(description = "true to cut one that never ends too, such as one that takes too long to complete what it took. The next run may do that again", defaultValue = "false") boolean now)
     {
-        return this.activations.stop(id).payload();
+        return this.activations.stop(id, now).payload();
     }
 
     @Tool(description = "Asks all the runs of a flow to stop, those that wait too. Gives its latest runs")

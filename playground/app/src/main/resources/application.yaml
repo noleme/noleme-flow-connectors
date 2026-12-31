@@ -128,6 +128,8 @@ playground:
   scheduler:
     # How long a run can take. It is stopped then
     timeout: 1H
+    # How long the run of a flow that is always active has to finish what it took, once its schedule is paused or changed. It is stopped then
+    end-timeout: 30S
     # How many runs go on at once, among those that someone starts. The others wait.
     # Once an admin saved Run limits in the page, those replace this setting and the next one
     max-concurrent-runs: 32
@@ -368,6 +370,7 @@ quarkus:
     demo: true
     scheduler:
       timeout: 3S
+      end-timeout: 1S
       max-concurrent-runs: 2
       max-concurrent-scheduled-runs: 2
       restart-delay: 0.2S

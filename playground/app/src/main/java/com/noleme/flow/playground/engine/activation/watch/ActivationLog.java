@@ -123,6 +123,13 @@ public final class ActivationLog implements FlowListener, Watcher
         return former != null;
     }
 
+    /** The run finishes what it took: nobody can hold its streams back any more. */
+    public void ends(String why)
+    {
+        this.add("INFO", "", why + ": it completes what it already took");
+        this.paces.values().removeIf(pace -> pace != Pace.STOP);
+    }
+
     /** True if someone holds one of its streams back. */
     public boolean waits()
     {

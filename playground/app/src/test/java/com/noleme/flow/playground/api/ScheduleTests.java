@@ -4,6 +4,7 @@ import com.noleme.flow.playground.engine.activation.Activation;
 import com.noleme.flow.playground.engine.activation.Activation.Origin;
 import com.noleme.flow.playground.engine.activation.Activation.State;
 import com.noleme.flow.playground.engine.activation.ActivationStore.Filter;
+import com.noleme.flow.playground.engine.flow.SavedFlow;
 import com.noleme.flow.playground.engine.schedule.Schedules;
 import com.noleme.flow.playground.storage.Database;
 import org.junit.jupiter.api.Test;
@@ -25,6 +26,7 @@ import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.endsWith;
 import static org.hamcrest.Matchers.equalTo;
 import static org.hamcrest.Matchers.not;
+import static org.hamcrest.Matchers.notNullValue;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -189,6 +191,38 @@ abstract class ScheduleTests extends RunningPlayground
 
         request().delete("/api/flows/{id}/schedule", flow.id()).then().statusCode(204);
         this.awaitState(second.activation().id(), State.STOPPED);
+    }
+
+    /* What it took isn't left half done, and the next one goes on from there */
+    @Test
+    void aFlowThatNeverEndsCompletesWhatItTook()
+    {
+        var yaml = "steps: { rings: { type: com.acme.doors.rings }, look: { type: flow.sample, in: rings, config: { name: rang } } }";
+        var flow = this.flow(yaml);
+        this.schedule(flow, ALWAYS, Map.of(), true).statusCode(200);
+        var first = this.ringing(flow);
+        this.save(flow, 1, yaml.replace("rang", "heard"));
+        this.awaitState(first, State.SUCCEEDED);
+        var second = this.ringing(flow);
+        request().post("/api/activations/{id}/stop", second).then().statusCode(200).body("payload.stopAskedAt", notNullValue());
+        this.awaitState(second, State.SUCCEEDED);
+        assertFalse(this.schedules.find(flow.id()).orElseThrow().isOn());
+
+        var slow = yaml.replace("look:", "slowly: { type: flow.slow-down, in: rings, config: { each: PT1M } }, look:");
+        var third = this.run(flow, slow, Map.of());
+        this.await(() -> this.scheduler.progress(third).given().containsKey("rings"));
+        for (var isNow : List.of(false, false, true))
+        {
+            assertEquals(State.RUNNING, this.state(third));
+            request().post("/api/activations/{id}/stop?now={now}", third, isNow).then().statusCode(200);
+        }
+        this.awaitState(third, State.STOPPED);
+    }
+
+    private String ringing(SavedFlow flow)
+    {
+        this.await(() -> this.runs(flow, State.RUNNING).stream().anyMatch(run -> this.scheduler.progress(run.id()).given().containsKey("rings")));
+        return this.runs(flow, State.RUNNING).getFirst().id();
     }
 
     @Test
