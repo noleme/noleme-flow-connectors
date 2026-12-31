@@ -50,8 +50,9 @@ class DashboardsTest extends RunningPlayground
     void everyMetricThatTheyShowExists() throws IOException
     {
         this.awaitState(this.run(this.flow(STREAMS), STREAMS, Map.of()), State.SUCCEEDED);
-        /* The pauses are only there after the first one */
+        /* The pauses are only there after the first one, and a moment after it */
         System.gc();
+        this.await(() -> this.labels().containsKey("jvm_gc_pause_seconds_sum"));
 
         var given = this.labels();
         var missing = new TreeSet<String>();
