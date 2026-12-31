@@ -11,6 +11,9 @@ import org.junit.jupiter.api.Test;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
+import java.time.LocalTime;
+import java.time.ZoneId;
+import java.time.ZonedDateTime;
 import java.time.temporal.ChronoUnit;
 import java.util.List;
 import java.util.Map;
@@ -74,12 +77,13 @@ abstract class ScheduleTests extends RunningPlayground
         this.schedule(flow, EACH_SECOND, Map.of("day", "${test.nothing}"), true).statusCode(400).body("status.message", containsString("there is no value for ${test.nothing}"));
         /* It is given its inputs before it starts */
         this.schedule(flow, EACH_SECOND, Map.of("day", "${run.uid}"), true).statusCode(400).body("status.message", containsString("there is no value for ${run.uid}"));
-        /* Which is the 7th in Tokyo */
-        assertEquals(1, this.database.update("update schedules set next_at = ? where flow = ?", Instant.parse("2026-12-06T15:30:00Z").toEpochMilli(), flow.id()));
+        /* The last one that has come, as a run is only for that one: it is 1 January in Tokyo, and still 31 December in UTC */
+        var turn = ZonedDateTime.now(ZoneId.of("Asia/Tokyo")).minusMinutes(30).withDayOfYear(1).with(LocalTime.of(0, 30));
+        assertEquals(1, this.database.update("update schedules set next_at = ? where flow = ?", turn.toInstant().toEpochMilli(), flow.id()));
         this.await(() -> !this.runs(flow, State.SUCCEEDED).isEmpty());
         var run = this.runs(flow, State.SUCCEEDED).getFirst();
-        assertEquals(Map.of("day", "2026-12-07"), run.inputs());
-        assertThat(this.activations.detail(run.id()).orElseThrow().outcome().orElseThrow().toString(), containsString("2026-12-07 00-30-00 " + flow.name().orElseThrow() + " 2026-12-06T15:30:00Z " + run.id() + " " + run.startedAt().orElseThrow().toString().substring(0, 10)));
+        assertEquals(Map.of("day", turn.getYear() + "-01-01"), run.inputs());
+        assertThat(this.activations.detail(run.id()).orElseThrow().outcome().orElseThrow().toString(), containsString(turn.getYear() + "-01-01 00-30-00 " + flow.name().orElseThrow() + " " + (turn.getYear() - 1) + "-12-31T15:30:00Z " + run.id() + " " + run.startedAt().orElseThrow().toString().substring(0, 10)));
         request().delete("/api/flows/{id}/schedule", flow.id()).then().statusCode(204);
     }
 
