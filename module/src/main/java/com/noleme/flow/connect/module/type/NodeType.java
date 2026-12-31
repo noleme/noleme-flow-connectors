@@ -1,5 +1,6 @@
 package com.noleme.flow.connect.module.type;
 
+import com.noleme.flow.Endable;
 import com.noleme.flow.Flow;
 import com.noleme.flow.FlowOut;
 import com.noleme.flow.actor.accumulator.Accumulator;
@@ -107,7 +108,10 @@ public record NodeType<R, C extends Record>(
         return stream(name, description, step, through, false);
     }
 
-    /** Same as {@link #ofStream}, for a stream that goes on until its run is stopped, such as the messages to come. */
+    /**
+     * Same as {@link #ofStream}, for a stream that goes on until its run is stopped, such as the messages to come. When the run has to end,
+     * it stops there. One that has to give what it took first is {@link Endable}.
+     */
     public static <R, O, S extends Slice<?, ?>> NodeType<R, ?> ofEndlessStream(String name, String description, Class<S> step, BiFunction<S, UnaryOperator<Generator<O>>, S> through)
     {
         return stream(name, description, step, through, true);
@@ -213,7 +217,7 @@ public record NodeType<R, C extends Record>(
         public Object bind(R resource, C settings, List<Object> inputs, Supplier<Pace> pace)
         {
             var streams = this.actor.apply(resource, settings);
-            return node(inputs, 0).stream(value -> Held.of(streams.transform(value), pace));
+            return node(inputs, 0).stream(value -> Held.of(streams.transform(value), false, pace));
         }
     }
 
@@ -222,7 +226,7 @@ public record NodeType<R, C extends Record>(
         @Override
         public Object bind(R resource, Arguments settings, List<Object> inputs, Supplier<Pace> pace)
         {
-            var slice = this.through.apply((S) this.step.made().make(resource, settings), items -> Held.of(items, pace));
+            var slice = this.through.apply((S) this.step.made().make(resource, settings), items -> Held.of(items, this.isEndless, pace));
             return applied(slice, this.step, inputs);
         }
     }
