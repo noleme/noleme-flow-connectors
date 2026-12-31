@@ -42,16 +42,16 @@ function rename(to: string) {
   </div>
   <div class="setting">
     <label>
-      <span class="setting-title">takes</span>
+      <span class="setting-title">which failures</span>
       <select :value="kind" :disabled="!isEditable" @change="choose(($event.target as HTMLSelectElement).value)">
-        <option value="all">All failures</option>
-        <option value="matching">Those matching a text</option>
-        <option value="if">If a step gives true</option>
+        <option value="all">All of them</option>
+        <option value="matching">With a given message</option>
+        <option value="if">Chosen by another step</option>
       </select>
     </label>
   </div>
   <SettingField
-    v-if="kind === 'matching'" :path="['onError', name, 'matching']" :schema="{ type: 'string', description: 'A text to find in the error, or a regular expression', examples: ['returned 404'] }" :value="takes.matching"
+    v-if="kind === 'matching'" :path="['onError', name, 'matching']" :schema="{ type: 'string', description: 'A failure goes here if its error message contains this text. It can also be a regular expression', examples: ['returned 404'] }" :value="takes.matching"
     is-required :problems="problems" :is-editable="isEditable" @set="(_, value) => emit('set', { matching: String(value) })"
   />
   <div v-else-if="kind === 'if'" class="setting" :class="{ wrong: problemsAt(`${path}.if`).length }">
@@ -63,6 +63,7 @@ function rename(to: string) {
         <option v-for="output in offered" :key="output.ref" :value="output.ref">{{ output.ref }}: {{ shortType(output.type) }}</option>
       </select>
     </label>
+    <p class="setting-words">A failure goes here if this step gives <code>true</code> for the same value.</p>
     <p v-for="problem in problemsAt(`${path}.if`)" :key="problem.message" class="setting-wrong">{{ problem.message }}</p>
   </div>
   <p v-if="all.length > 1" class="branch-order">

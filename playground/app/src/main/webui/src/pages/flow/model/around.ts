@@ -25,9 +25,9 @@ const ON_ERROR = 'M4 7h6a4 4 0 0 1 4 4v6M10 13l4 4 4-4M14 7h6'
 const onError = (name: string, takes: Takes, description: string): Frame => ({ id: name, name, takes, description, pictogram: ON_ERROR, settings: {} })
 /** What a step can still have for its failures, as often as it takes: only one can be for all of them. */
 const NEW_BRANCHES = [
-  onError('on error', {}, 'Sends what it fails for to another step'),
-  onError('on error, matching', { matching: '' }, 'Sends what it fails for to another step, if the error has a text, such as `returned 404`'),
-  onError('on error, if', { if: '' }, 'Sends what it fails for to another step, if one more step gives true for that value'),
+  onError('on error', {}, 'Sends the values that it fails for to another step'),
+  onError('on error, by message', { matching: '' }, 'Sends the values that it fails for to another step, but only when the error message contains a text, such as `returned 404`'),
+  onError('on error, chosen by a step', { if: '' }, 'Sends the values that it fails for to another step, but only those for which a step that you choose gives `true`'),
 ]
 
 /** An input of a step has no space in its name. */

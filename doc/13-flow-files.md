@@ -120,8 +120,8 @@ Each name under `onError` is one more output of the step, here `answer.unknown`.
 | | |
 |---|---|
 | `{}` | all the failures |
-| `{ matching: returned 404 }` | those whose text has that, a regular expression |
-| `{ if: is-urgent }` | those of the values for which another step gives `true` |
+| `{ matching: returned 404 }` | those whose error message contains this text, or matches this regular expression |
+| `{ if: is-urgent }` | those of the values for which the step `is-urgent` gives `true` |
 
 They are tried in that order, and the first one that takes a failure is the only one to have it. If none does, the run fails.
 With `nonFatal: true`, it's left out instead, and logged as a warning, or [told to your application](#following-a-run).

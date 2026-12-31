@@ -33,9 +33,9 @@ it('has a wrapper for each output of the failures, the first that is tried the c
 
 it('offers one output for all the failures, and as many as it takes for some', () => {
   const type = typeWith('onError')
-  expect(namesOf(offered({}, type, frames))).toEqual(['on error', 'on error, matching', 'on error, if'])
+  expect(namesOf(offered({}, type, frames))).toEqual(['on error', 'on error, by message', 'on error, chosen by a step'])
   expect(namesOf(offered({ onError: { gone: { matching: '' } } }, type, frames))).toHaveLength(3)
-  expect(namesOf(offered({ onError: { other: null } }, type, frames))).toEqual(['on error, matching', 'on error, if'])
+  expect(namesOf(offered({ onError: { other: null } }, type, frames))).toEqual(['on error, by message', 'on error, chosen by a step'])
   expect(offered({}, type, frames, true)).toEqual([])
 })
 
