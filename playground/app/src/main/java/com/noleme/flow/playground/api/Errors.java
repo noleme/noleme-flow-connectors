@@ -8,6 +8,8 @@ import com.noleme.flow.playground.engine.access.Forbidden;
 import com.noleme.flow.playground.engine.access.key.InvalidLifetime;
 import com.noleme.flow.playground.engine.activation.RefusedActivation;
 import com.noleme.flow.playground.engine.endpoint.FailedCall;
+import com.noleme.flow.playground.engine.endpoint.WrongVerb;
+import jakarta.ws.rs.core.HttpHeaders;
 import jakarta.ws.rs.core.MediaType;
 import jakarta.ws.rs.core.Response;
 import org.jboss.resteasy.reactive.server.ServerExceptionMapper;
@@ -65,6 +67,12 @@ final class Errors
     Response conflict(Conflict e)
     {
         return error(409, e.getMessage(), Map.of());
+    }
+
+    @ServerExceptionMapper
+    Response wrong(WrongVerb e)
+    {
+        return Response.fromResponse(error(405, e.getMessage(), Map.of())).header(HttpHeaders.ALLOW, e.right()).build();
     }
 
     @ServerExceptionMapper

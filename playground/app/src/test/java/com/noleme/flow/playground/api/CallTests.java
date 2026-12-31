@@ -37,6 +37,8 @@ abstract class CallTests extends RunningPlayground
 {
     private final SampleWorld world = bean(SampleWorld.class);
 
+    private static final String PATH = "/api/flows/run/{id}";
+
     @Test
     void aFlowAnswersACall()
     {
@@ -85,6 +87,43 @@ abstract class CallTests extends RunningPlayground
             for (var site : List.of("https://example.com", "null"))
                 given().header("Content-Type", type).header("Origin", site).body("{}").post("/api/flows/run/{id}", flow.id()).then().statusCode(403);
         given().contentType(ContentType.JSON).body("{}").post("/api/flows/{id}/stop", flow.id()).then().statusCode(403);
+    }
+
+    @Test
+    void aFlowIsCalledWithTheVerbOfItsApi()
+    {
+        var flow = this.flow(ORDER);
+        for (var verb : List.of("POST", "PUT", "PATCH"))
+        {
+            this.called(flow, verb, "said").statusCode(200).body("payload.endpoint.verb", equalTo(verb));
+            assertEquals("\"Hello a, é, from here\"", given().contentType(ContentType.JSON).body("{\"who\": \"a\"}").request(verb, PATH, flow.id()).then().statusCode(200).header("Cache-Control", equalTo("no-store")).extract().asString());
+        }
+        given().get(PATH, flow.id()).then().statusCode(405).header("Allow", equalTo("PATCH")).body("status.message", equalTo("This flow is called with PATCH"));
+
+        for (var verb : List.of("GET", "DELETE"))
+        {
+            this.called(flow, verb, "all").statusCode(200);
+            assertEquals("{\"who\":\"Zoé & co\",\"many\":2.50,\"order\":{\"id\":1},\"tags\":[\"x\",\"y z\"]}",
+                given().queryParam("who", "Zoé & co").queryParam("many", "2.50").queryParam("order", "{\"id\":1}").queryParam("tags", "x", "y z").request(verb, PATH, flow.id()).then().statusCode(200).extract().asString());
+            assertEquals("{\"who\":\"a\",\"many\":1,\"order\":{},\"tags\":[\"x\"]}", given().queryParam("who", "a").queryParam("many", "").queryParam("tags", "x").request(verb, PATH, flow.id()).then().statusCode(200).extract().asString());
+            given().request(verb, PATH, flow.id()).then().statusCode(400).body("status.message", equalTo("who: a run needs a value for who"));
+            given().queryParam("who", "a").queryParam("shop", "b").request(verb, PATH, flow.id()).then().statusCode(400).body("status.message", startsWith("a call has no input shop"));
+        }
+        this.call(flow, "{\"who\": \"a\"}").statusCode(405);
+    }
+
+    /* A link or an image is enough to send a GET, and says nothing of JSON */
+    @Test
+    void anotherSiteCantCallAFlowWithAGet()
+    {
+        var flow = this.flow(ORDER);
+        this.called(flow, "GET", "said").statusCode(200);
+        for (var site : List.of("cross-site", "same-site"))
+            given().header("Sec-Fetch-Site", site).queryParam("who", "a").get(PATH, flow.id()).then().statusCode(403);
+        assertEquals(0, this.runs(flow, State.SUCCEEDED).size());
+        for (var own : List.of("same-origin", "none"))
+            given().header("Sec-Fetch-Site", own).queryParam("who", "a").get(PATH, flow.id()).then().statusCode(200);
+        given().header("Sec-Fetch-Site", "cross-site").get("/api/flows").then().statusCode(200);
     }
 
     /* As curl and HTTPie do, which don't say that it's JSON unless they are told to */
@@ -290,6 +329,11 @@ abstract class CallTests extends RunningPlayground
     private ValidatableResponse cached(SavedFlow flow, int seconds)
     {
         return request().body(Map.of("result", "said", "format", "TEXT", "asked", List.of("who"), "inputs", Map.of("shop", "here"), "cacheSeconds", seconds, "isOn", true)).put("/api/flows/{id}/endpoint", flow.id()).then();
+    }
+
+    private ValidatableResponse called(SavedFlow flow, String verb, String result)
+    {
+        return request().body(Map.of("verb", verb, "result", result, "asked", List.of("who", "many", "order", "tags"), "inputs", Map.of("shop", "here"), "isOn", true)).put("/api/flows/{id}/endpoint", flow.id()).then();
     }
 
     private void refusedEndpoint(SavedFlow flow, String result, List<String> asked, Map<String, String> inputs, String why)

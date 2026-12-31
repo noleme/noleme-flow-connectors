@@ -1,4 +1,5 @@
 import { ref, watch } from 'vue'
+import type { Verb } from '@/domain/endpoint'
 import { keep, readKept } from '@/services/tools/kept'
 
 /** What someone can send a request with, from a terminal. */
@@ -15,17 +16,34 @@ watch(tool, name => keep(KEY, name))
 const quoted = (text: string) => `'${text.replaceAll("'", String.raw`'\''`)}'`
 const plainOr = (text: string) => /^[\w.,/-]*$/.test(text) ? text : quoted(text)
 
-/** The command that sends a JSON object. */
-export function commandOf(tool: Tool, address: string, headers: Record<string, string>, body: Record<string, unknown>): string {
+export const isInAddress = (verb: Verb) => verb === 'GET' || verb === 'DELETE'
+
+/** The command that sends the inputs of a flow. */
+export function commandOf(tool: Tool, verb: Verb, address: string, headers: Record<string, string>, inputs: Record<string, unknown>): string {
+  if (isInAddress(verb)) {
+    const query = queryOf(inputs)
+    const whole = query ? quoted(`${address}?${query}`) : address
+    const lines = {
+      curl: () => [`curl ${verb === 'GET' ? '' : `-X ${verb} `}${whole}`, ...Object.entries(headers).map(([name, value]) => `-H "${name}: ${value}"`)],
+      httpie: () => [`http ${verb} ${whole}`, ...Object.entries(headers).map(([name, value]) => `${name}:${value}`)],
+    }
+    return lines[tool]().join(' \\\n  ')
+  }
   const lines = {
     curl: () => [
-      `curl ${address}`,
+      `curl ${verb === 'POST' ? '' : `-X ${verb} `}${address}`,
       ...Object.entries({ ...headers, 'Content-Type': 'application/json' }).map(([name, value]) => `-H "${name}: ${value}"`),
-      `-d ${quoted(JSON.stringify(body))}`,
+      `-d ${quoted(JSON.stringify(inputs))}`,
     ],
-    httpie: () => [`http POST ${address}`, ...Object.entries(headers).map(([name, value]) => `${name}:${value}`), ...itemsOf(body)],
+    httpie: () => [`http ${verb} ${address}`, ...Object.entries(headers).map(([name, value]) => `${name}:${value}`), ...itemsOf(inputs)],
   }
   return lines[tool]().join(' \\\n  ')
+}
+
+/** A list has its key once per item. */
+function queryOf(inputs: Record<string, unknown>): string {
+  const textOf = (value: unknown) => typeof value === 'string' ? value : JSON.stringify(value)
+  return new URLSearchParams(Object.entries(inputs).flatMap(([key, value]) => [value].flat().map(one => [key, textOf(one)]))).toString()
 }
 
 /** `key=text`, and `key:=JSON` for the rest. Other signs in a key would mean something to HTTPie, as would the first one of a text. */

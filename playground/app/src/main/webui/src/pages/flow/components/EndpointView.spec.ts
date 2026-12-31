@@ -11,7 +11,7 @@ const INPUTS: Checked['inputs'] = [
   { key: 'order', schema: { format: 'json' }, step: 'order', takenBy: [] },
 ]
 const told = (more: Partial<ToldEndpoint['endpoint']> = {}): ToldEndpoint => ({
-  endpoint: { flow: 'f', result: 'totals', format: 'TEXT', asked: ['day'], inputs: { codes: '["35"]', order: '{}' }, cacheSeconds: null, isOn: true, since: '2027-01-04T10:00:00Z', ...more }, path: '/api/flows/run/f', problems: [],
+  endpoint: { flow: 'f', verb: 'POST', result: 'totals', format: 'TEXT', asked: ['day'], inputs: { codes: '["35"]', order: '{}' }, cacheSeconds: null, isOn: true, since: '2027-01-04T10:00:00Z', ...more }, path: '/api/flows/run/f', problems: [],
 })
 const EVERYONE = me.value
 let sent: { method: string; url: string; body: WantedEndpoint }[]
@@ -59,7 +59,7 @@ it('starts with what a run needs, and adds and removes what a request can send',
   await one.get('textarea').setValue('{"id": 1}')
   await one.get('form').trigger('submit')
   await flushPromises()
-  expect(sent.at(-1)).toEqual({ method: 'PUT', url: '/api/flows/f/endpoint', body: { result: 'totals', format: 'JSON', asked: ['day', 'codes'], inputs: { order: '{"id": 1}' }, cacheSeconds: null, isOn: true } })
+  expect(sent.at(-1)).toEqual({ method: 'PUT', url: '/api/flows/f/endpoint', body: { verb: 'POST', result: 'totals', format: 'JSON', asked: ['day', 'codes'], inputs: { order: '{"id": 1}' }, cacheSeconds: null, isOn: true } })
   expect(one.emitted('changed')).toHaveLength(1)
 })
 
@@ -83,6 +83,18 @@ it('shows the one that it has, and tells it from what is changed', async () => {
   expect([sent.at(-1)!.method, one.emitted('changed')!.at(-1)]).toEqual(['DELETE', [null]])
 })
 
+it('is called with the verb that someone picks', async () => {
+  const one = await view(told())
+  await one.get('select').setValue('GET')
+  expect([buttons(one)[0], one.text().includes('use GET for flows that only read')]).toEqual(['Save the API', true])
+  expect(one.get('pre').text()).toContain(`'${window.location.origin}/api/flows/run/f?day=2026-12-25'`)
+  await one.get('form').trigger('submit')
+  await flushPromises()
+  expect(sent.at(-1)!.body.verb).toBe('GET')
+  await one.setProps({ told: told({ verb: 'PUT', since: '2027-01-05T10:00:00Z' }) })
+  expect(one.get<HTMLSelectElement>('select').element.value).toBe('PUT')
+})
+
 it('keeps the answers for as long as someone says', async () => {
   const one = await view(told({ cacheSeconds: 7200 }))
   expect([one.get<HTMLInputElement>('#cache-many').element.value, one.get<HTMLSelectElement>('[aria-label="Unit"]').element.value, buttons(one)[0]]).toEqual(['2', 'HOURS', 'Save the API (disabled)'])
@@ -101,5 +113,5 @@ it('tells why it can\'t be one, and keeps a result that is gone', async () => {
   refusal = 'it has no result named totals. It has other'
   const one = await view(told(), ['other'])
   expect([one.get('.form-error').text(), one.find('pre').exists()]).toEqual([refusal, false])
-  expect(one.findAll('option').map(option => option.text())).toEqual(['totals (not in the flow)', 'other'])
+  expect(one.findAll('.schedule-when option').map(option => option.text())).toEqual(['totals (not in the flow)', 'other'])
 })

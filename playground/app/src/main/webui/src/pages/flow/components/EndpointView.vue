@@ -6,12 +6,12 @@ import ChoiceSwitch from '@/components/ChoiceSwitch.vue'
 import CopyBlock from '@/components/CopyBlock.vue'
 import DropdownMenu from '@/components/DropdownMenu.vue'
 import MarkdownText from '@/components/MarkdownText.vue'
-import type { Format, ToldEndpoint, WantedEndpoint } from '@/domain/endpoint'
+import type { Format, ToldEndpoint, Verb, WantedEndpoint } from '@/domain/endpoint'
 import type { Checked, Setting } from '@/domain/flow'
 import RunInputs from '@/pages/flow/components/RunInputs.vue'
 import { exampleOf, givenAs, kindOf, toldOf } from '@/pages/flow/model/settings'
 import { checkEndpoint, removeEndpoint, setEndpoint } from '@/services/api/endpoints'
-import { commandOf, tool, TOOLS } from '@/services/tools/commands'
+import { commandOf, isInAddress, tool, TOOLS } from '@/services/tools/commands'
 import { mayRun, me, WHY_NOT_RUN } from '@/services/tools/me'
 import { useAttempt } from '@/services/tools/useAttempt'
 import { useCheck } from '@/services/tools/useCheck'
@@ -25,11 +25,13 @@ import { useCheck } from '@/services/tools/useCheck'
 const props = defineProps<{ flow: string; told: ToldEndpoint | null; inputs: Checked['inputs']; results: string[]; isChanged: boolean }>()
 const emit = defineEmits<{ changed: [told: ToldEndpoint | null] }>()
 
+const VERBS: Verb[] = ['GET', 'POST', 'PUT', 'PATCH', 'DELETE']
 const FORMATS: Record<Format, string> = { JSON: 'JSON', TEXT: 'Plain text' }
 /** In seconds. */
 const UNITS = { SECONDS: 1, MINUTES: 60, HOURS: 3600, DAYS: 86_400 }
 type Input = Checked['inputs'][number]
 
+const verb = ref<Verb>('POST')
 const picked = ref('')
 const format = ref<Format>('JSON')
 /** The keys that a request can send, once someone changed them here. */
@@ -50,6 +52,7 @@ const others = computed(() => props.inputs.filter(input => !asked.value.includes
 /** The others that have a value here, or need one. The flow has a value for the rest. */
 const fixed = computed(() => others.value.filter(input => input.schema.default === undefined || input.key in values.value))
 const wanted = computed<WantedEndpoint>(() => ({
+  verb: verb.value,
   result: result.value,
   format: format.value,
   asked: sent.value.map(input => input.key),
@@ -57,11 +60,12 @@ const wanted = computed<WantedEndpoint>(() => ({
   cacheSeconds: isCached.value ? (Math.floor(Number(many.value)) || 0) * UNITS[unit.value] : null,
   isOn: true,
 }))
-const textOf = ({ result, format, asked, inputs, cacheSeconds }: WantedEndpoint) => JSON.stringify([result, format, cacheSeconds, [...asked].sort(), Object.entries(inputs).sort()])
+const textOf = ({ verb, result, format, asked, inputs, cacheSeconds }: WantedEndpoint) => JSON.stringify([verb, result, format, cacheSeconds, [...asked].sort(), Object.entries(inputs).sort()])
 const isEdited = computed(() => !props.told || textOf(wanted.value) !== textOf(props.told.endpoint))
 
 const example = computed(() => commandOf(
   tool.value,
+  verb.value,
   `${window.location.origin}/api/flows/run/${props.flow}`,
   me.value.isLogin ? { 'X-API-Key': 'YOUR_KEY' } : {},
   Object.fromEntries(sent.value.map(input => [input.key, exampleOf(input.schema)]))
@@ -71,6 +75,7 @@ watch(() => props.told?.endpoint.since, () => {
   chosen.value = null
   if (!props.told)
     return
+  verb.value = props.told.endpoint.verb
   picked.value = props.told.endpoint.result
   format.value = props.told.endpoint.format
   values.value = { ...props.told.endpoint.inputs }
@@ -111,6 +116,14 @@ const remove = () => attempt(async () => {
     <fieldset class="schedule" :disabled="!mayRun">
       <p v-if="!mayRun" class="setting-words">{{ WHY_NOT_RUN }}.</p>
       <p class="setting-words">Let another program run this flow with an HTTP request. The request waits for the run to end, and gets one of its results as the answer.</p>
+
+      <section class="endpoint-part">
+        <h3>Request</h3>
+        <label class="form-field">HTTP verb
+          <select v-model="verb"><option v-for="one in VERBS" :key="one">{{ one }}</option></select>
+        </label>
+        <p class="setting-words">{{ isInAddress(verb) ? 'Inputs are sent in the address, after a question mark.' : 'Inputs are sent in the body, as a JSON object.' }}<template v-if="verb === 'GET'"> Opening the address runs the flow, so use GET for flows that only read.</template></p>
+      </section>
 
       <section class="endpoint-part">
         <h3>Answer</h3>

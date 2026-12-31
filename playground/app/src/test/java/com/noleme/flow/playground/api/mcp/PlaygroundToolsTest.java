@@ -91,8 +91,9 @@ class PlaygroundToolsTest
         try {
             assertEquals("null", this.call("api", Map.of("id", id)));
             assertTrue(this.refusal("setApi", Map.of("id", id, "result", "hello")).endsWith("it has no result named hello. It has greeting"));
-            var set = new JsonObject(this.call("setApi", Map.of("id", id, "result", "greeting", "format", "TEXT", "asked", List.of("who"))));
+            var set = new JsonObject(this.call("setApi", Map.of("id", id, "verb", "GET", "result", "greeting", "format", "TEXT", "asked", List.of("who"))));
             assertEquals("/api/flows/run/" + id, set.getString("path"));
+            assertEquals("GET", set.getJsonObject("endpoint").getString("verb"));
             assertEquals(set, new JsonObject(this.call("api", Map.of("id", id))));
             assertEquals(set, new JsonObject(this.call("removeApi", Map.of("id", id))));
             assertTrue(this.refusal("removeApi", Map.of("id", id)).endsWith("This flow has no API"));

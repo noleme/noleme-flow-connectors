@@ -7,6 +7,7 @@ import com.noleme.flow.playground.engine.activation.Activation.Origin;
 import com.noleme.flow.playground.engine.activation.Activation.State;
 import com.noleme.flow.playground.engine.activation.ActivationStore.Filter;
 import com.noleme.flow.playground.engine.endpoint.Endpoint.Format;
+import com.noleme.flow.playground.engine.endpoint.Endpoint.Verb;
 import com.noleme.flow.playground.engine.endpoint.Endpoints;
 import com.noleme.flow.playground.engine.endpoint.FailedCall;
 import com.noleme.flow.playground.engine.endpoint.FailedCall.Reason;
@@ -99,8 +100,8 @@ class TakeOverTest
               slow: { type: flow.slow-down, in: one, config: { each: PT1M } }
               said: { type: flow.collect, in: slow, config: { name: said } }
             """);
-        this.endpoints.set(flow, "said", Format.TEXT, Set.of(), Map.of(), Optional.empty(), true);
-        Callable<FailedCall> call = () -> assertThrows(FailedCall.class, () -> this.endpoints.call(flow, Formats.JSON.createObjectNode()));
+        this.endpoints.set(flow, Verb.POST, "said", Format.TEXT, Set.of(), Map.of(), Optional.empty(), true);
+        Callable<FailedCall> call = () -> assertThrows(FailedCall.class, () -> this.endpoints.call(flow, Verb.POST, Formats.JSON.createObjectNode()));
         try (var callers = Executors.newVirtualThreadPerTaskExecutor()) {
             var waits = callers.submit(call);
             while (!waits.isDone() && this.activations.latest(Filter.of(flow.id()), new Page.Wanted(1, 1)).items().stream().noneMatch(run -> run.state() == State.RUNNING))
