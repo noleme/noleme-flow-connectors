@@ -300,7 +300,7 @@ abstract class FlowTests extends RunningPlayground
         var told = "steps: { text: { type: flow.text, config: { text: '${flow.uid} ${now.date}' } }, kept: { type: flow.collect, in: text, config: { name: text } } }";
         request().body(Map.of("yaml", told, "name", "told", "flow", flow.id())).post("/api/java").then().statusCode(200)
             .body("payload.text", containsString("\"" + flow.id() + "\"")).body("payload.text", containsString("now.toLocalDate()"));
-        request().get("/api/variables").then().statusCode(200).body("payload.name", hasItems("now.date", "now.time", "flow.uid", "flow.name", "flow.title"));
+        request().get("/api/variables").then().statusCode(200).body("payload.name", hasItems("now.date", "now.time", "now.instant", "flow.uid", "flow.name", "flow.title", "run.uid", "run.started-at"));
         request().body(Map.of("yaml", TOTALS, "name", "totals")).post("/api/java").then().statusCode(200)
             .body("payload.problems[0].message", equalTo("only has steps that work in this application, so there is no Java to export"));
         var charted = """

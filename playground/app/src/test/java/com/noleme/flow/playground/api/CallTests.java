@@ -40,6 +40,18 @@ abstract class CallTests extends RunningPlayground
     private static final String PATH = "/api/flows/run/{id}";
 
     @Test
+    void aCallKnowsItsRun()
+    {
+        var flow = this.flow("steps: { text: { type: flow.text, config: { text: '${run.uid}' } }, kept: { type: flow.collect, in: text, config: { name: id } } }");
+        this.endpoint(flow, "id", "TEXT", List.of(), Map.of()).statusCode(200).body("payload.problems", equalTo(List.of()));
+        for (int i = 0; i < 2; i++)
+        {
+            var answer = this.call(flow, "{}").statusCode(200).extract();
+            assertEquals(answer.header("X-Run-Id"), answer.asString());
+        }
+    }
+
+    @Test
     void aFlowAnswersACall()
     {
         var flow = this.flow(ORDER);

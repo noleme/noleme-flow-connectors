@@ -248,6 +248,7 @@ public class Scheduler
     /**
      * A program asks for it, and waits here for its end. It takes no place from the others: who asks has a limit of their own.
      *
+     * @param id a new one, that the variables of the flow were told
      * @param checked the flow as it was last saved, with its inputs
      * @param connections those of its steps, which stay open
      * @param inputs those that it was given, as someone types them
@@ -256,6 +257,7 @@ public class Scheduler
      * @param onceOver called once nothing runs any more: before the answer, unless the flow can't be stopped. It can be called twice. Never, if this throws
      */
     public Called call(
+        String id,
         SavedFlow flow,
         Checked checked,
         OpenConnections connections,
@@ -265,7 +267,7 @@ public class Scheduler
         Runnable onceOver
     ) {
         var given = given(checked.inputs(), inputs);
-        var id = this.store.ask(flow.id(), flow.yaml(), given, Origin.CALL, moment);
+        this.store.ask(id, flow.id(), flow.yaml(), given, Origin.CALL, moment);
         this.own.add(id);
         var run = this.run(new Work(new Asked(id, flow.id(), flow.name(), flow.yaml(), given, Origin.CALL, moment), () -> new Ready(checked, connections, () -> {}), Optional.of(longest)));
         try {
@@ -363,7 +365,7 @@ public class Scheduler
         if (!checked.problems().isEmpty())
             throw new RefusedActivation(checked.problems());
         try {
-            var problems = this.flows.problems(this.flows.read(flow.workspace(), yaml).forRun(inputs, flow.at(moment)));
+            var problems = this.flows.problems(this.flows.read(flow.workspace(), yaml).forRun(inputs, flow.asIfStarted(moment)));
             if (!problems.isEmpty())
                 throw new RefusedActivation(problems);
         }
@@ -477,7 +479,7 @@ public class Scheduler
     private Ready ready(Asked asked)
     {
         var saved = this.flows.find(asked.flow()).orElseThrow();
-        var flow = this.flows.read(saved.workspace(), asked.yaml()).forRun(Formats.JSON.readValue(asked.inputs(), new TypeReference<>() {}), saved.at(asked.moment()));
+        var flow = this.flows.read(saved.workspace(), asked.yaml()).forRun(Formats.JSON.readValue(asked.inputs(), new TypeReference<>() {}), saved.at(asked.moment()).started(asked.id(), Instant.now()));
         var connections = this.flows.connect(flow);
         return new Ready(flow, connections, connections);
     }

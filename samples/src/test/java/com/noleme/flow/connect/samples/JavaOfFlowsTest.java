@@ -657,6 +657,22 @@ class JavaOfFlowsTest
         }
     }
 
+    /* The class has no application to give it one: each time it runs is another run */
+    @Test
+    void aRunOfTheClassHasAnIdOfItsOwn() throws Exception
+    {
+        var text = "steps: { text: { type: flow.text, config: { text: '%s' } }, kept: { type: flow.collect, in: text, config: { name: text } } }";
+        var types = new FlowTypes(FlowModule.all());
+        var id = written(types.check(FlowDefinition.ofYaml(text.formatted("${run.uid}"))).toJava("id", _ -> false)).text();
+        assertTrue(id.contains("of(UUID.randomUUID().toString())"), id);
+        assertFalse(id.contains("var now"), id);
+
+        var code = written(types.check(FlowDefinition.ofYaml(text.formatted("${run.uid} ${run.started-at} ${now.instant}"))).toJava("times", _ -> false));
+        var instant = "now.toInstant().truncatedTo(ChronoUnit.SECONDS).toString()";
+        assertTrue(code.text().contains("of(UUID.randomUUID().toString(), " + instant + ", " + instant + ")"), code.text());
+        assertEquals(List.of("\"a b c\""), List.copyOf(this.run(code, new Class<?>[] {String.class, String.class, String.class}, "a", "b", "c").values()));
+    }
+
     private static JavaCode withoutDflib(String yaml, Map<String, String> flows)
     {
         return typesOf(flows).check(FlowDefinition.ofYaml(yaml)).toJava("some", type -> type.getPackageName().startsWith("com.noleme.flow.connect.dflib"));

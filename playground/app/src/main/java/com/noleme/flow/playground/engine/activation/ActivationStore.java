@@ -49,8 +49,14 @@ public class ActivationStore
     public String ask(String flow, String yaml, String inputs, Origin origin, ZonedDateTime moment)
     {
         var id = UUID.randomUUID().toString();
-        this.database.update("insert into activations (id, flow, yaml, inputs, origin, state, asked_at, moment) values (?, ?, ?, ?, ?, 'QUEUED', ?, ?)", id, flow, yaml, inputs, origin.name(), System.currentTimeMillis(), moment.toString());
+        this.ask(id, flow, yaml, inputs, origin, moment);
         return id;
+    }
+
+    /** @param id a new one, for a run that has to know it before it is written */
+    public void ask(String id, String flow, String yaml, String inputs, Origin origin, ZonedDateTime moment)
+    {
+        this.database.update("insert into activations (id, flow, yaml, inputs, origin, state, asked_at, moment) values (?, ?, ?, ?, ?, 'QUEUED', ?, ?)", id, flow, yaml, inputs, origin.name(), System.currentTimeMillis(), moment.toString());
     }
 
     /** Empty if the flow runs or waits already. A call doesn't count: one that is called all the time would never have its turn. */

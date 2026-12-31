@@ -23,10 +23,16 @@ public record SavedFlow(String id, Optional<String> name, String title, String w
         layout = Map.copyOf(layout);
     }
 
-    /** What its variables are made from, for a run at that time. */
+    /** What its variables are made from, for a run at that time that hasn't started. */
     public RunContext at(ZonedDateTime time)
     {
         return new RunContext(Optional.of(this.id), this.name, Optional.of(this.title), time);
+    }
+
+    /** To check it before a run: what is only known once that starts has a value of the same form. */
+    public RunContext asIfStarted(ZonedDateTime time)
+    {
+        return this.at(time).started(this.id, time.toInstant());
     }
 
     public record Place(double x, double y) {}

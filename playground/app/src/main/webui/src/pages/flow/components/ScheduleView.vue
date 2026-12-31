@@ -22,6 +22,8 @@ const emit = defineEmits<{ changed: [told: ToldSchedule | null] }>()
 
 /** What the day of a turn gives. */
 const DAYS: Offered[] = ['today', 'yesterday'].map(key => ({ key, schema: { type: 'string', format: 'date' }, isVariable: true }))
+/* A run has its inputs before it starts, and those of run come after */
+const offered = computed(() => [...DAYS, ...props.variables.filter(({ key }) => !key.startsWith('run.'))])
 const KINDS: Record<When['kind'], string> = { every: 'At intervals', cron: 'Cron', always: 'Always active' }
 const ZONES = Intl.supportedValuesOf('timeZone')
 
@@ -85,7 +87,7 @@ const remove = () => attempt(async () => {
 
       <div v-if="inputs.length" class="run-inputs">
         <h3>Inputs of the scheduled runs</h3>
-        <RunInputs :inputs="inputs" :values="values" :problems="[]" :offered="[...DAYS, ...variables]" @set="(key, value) => values[key] = value" />
+        <RunInputs :inputs="inputs" :values="values" :problems="[]" :offered="offered" @set="(key, value) => values[key] = value" />
       </div>
 
       <p v-if="refused" class="form-error" role="alert">{{ refused }}</p>

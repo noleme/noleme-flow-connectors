@@ -30,11 +30,16 @@ const settle = async () => {
   await flushPromises()
 }
 async function view(told: ToldSchedule | null, inputs = INPUTS) {
-  const one = mount(ScheduleView, { props: { flow: 'f', told, inputs, variables: [{ key: 'now.date', schema: { type: 'string', format: 'date' }, isVariable: true }], isChanged: false } })
+  const one = mount(ScheduleView, { props: { flow: 'f', told, inputs, variables: [{ key: 'now.date', schema: { type: 'string', format: 'date' }, isVariable: true }, { key: 'run.uid', schema: { type: 'string' }, isVariable: true }], isChanged: false } })
   await settle()
   return one
 }
 const buttons = (one: Awaited<ReturnType<typeof view>>) => one.findAll('.schedule-buttons button').map(button => `${button.text()}${button.attributes('disabled') === undefined ? '' : ' (disabled)'}`)
+
+it('offers no variable that is only known once a run starts', async () => {
+  const one = await view(null, [{ key: 'name', schema: { type: 'string' }, step: 'name', takenBy: [] }])
+  expect(one.get('.setting-inputs').findAll('option').map(option => option.text())).toEqual(['${ }', 'today', 'yesterday', 'now.date'])
+})
 
 it('sets one, with the day before for a date', async () => {
   const one = await view(null)

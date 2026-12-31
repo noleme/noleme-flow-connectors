@@ -59,9 +59,12 @@ A setting can also use a few values that nobody has to give, because the run kno
 |---|---|
 | `${now.date}` | the date of the run, such as `2026-12-28` |
 | `${now.time}` | its time, such as `08-30-00`: without colons, so that the name of a file can have it |
+| `${now.instant}` | both of them in UTC, as an API takes them, such as `2026-12-28T07:30:00Z` |
 | `${flow.uid}` | the id of the flow, which never changes |
 | `${flow.name}` | the name that other flows use it by. A flow has none until you save it |
 | `${flow.title}` | the title of the flow |
+| `${run.uid}` | the id of the run, which no other run has |
+| `${run.started-at}` | when the run really started, in UTC |
 
 ```yaml
 target:
@@ -71,7 +74,8 @@ target:
 
 In the playground, they are in the `${ }` menu next to a setting, after the inputs.
 
-* The date and the time are the same for the whole run, however long it takes. For a scheduled run, they are the ones it was due at, in the time zone of its schedule, even if it starts later.
+* The date and the time are the same for the whole run, however long it takes. For a scheduled run, they are the ones it was due at, in the time zone of its schedule, even if it starts later: `${run.started-at}` tells when it did.
+* Two runs can have the same `${now.time}`, such as two calls of an API in the same second. Put `${run.uid}` in the name of a file that no other run may replace.
 * When a flow is a step of another, `flow.*` is about the one that you run.
 * An input can't have the name of a variable, nor use one in its settings.
 
