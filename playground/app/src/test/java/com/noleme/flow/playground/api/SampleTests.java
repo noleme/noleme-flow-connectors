@@ -146,6 +146,15 @@ abstract class SampleTests extends RunningPlayground
         assertEquals("[40,40,40]", results.get("files-to-database").at("/rows per file/value").toString());
         assertEquals("[10,10,5]", results.get("api-to-database").at("/rows per page/value").toString());
         assertEquals("visits/2026-12-26T08:00:00Z.jsonl.gz", results.get("topic-to-lake").at("/written/value/0/key").asString());
+        var refused = this.outcomeOfText("""
+            steps:
+              records: { type: kafka.available, config: { topic: visits-refused, group: tests, timed: false } }
+              refused: { type: commons.from-json, in: records }
+              result: { type: flow.collect-all, in: refused, config: { name: refused } }
+            """).at("/results/refused/value");
+        assertEquals(1, refused.size());
+        assertEquals("{\"customer\":\"bob\",\"page\":\"/products/SKU-1", refused.path(0).path("value").asString());
+        assertTrue(refused.path(0).path("error").asString().contains("Unexpected end-of-input"), refused.toString());
         assertEquals("products.jsonl.gz", results.get("database-export").at("/written/value/key").asString());
         assertEquals(91, results.get("report-from-files").at("/customers/value").valueStream().mapToInt(customer -> customer.path("sales").asInt()).sum());
         assertEquals(14, results.get("tell-a-channel").at("/messages/seen").asInt());
@@ -156,6 +165,32 @@ abstract class SampleTests extends RunningPlayground
         assertEquals(30, results.get("enrich-from-api").at("/sales/seen").asInt());
         assertTrue(results.get("enrich-from-api").at("/sales/value").valueStream().allMatch(sale -> sale.path("price").isNumber()));
         assertEquals(25, results.get("site-to-table").at("/products/seen").asInt());
+        assertEquals(List.of(0, 0), List.of(results.get("enrich-from-api").at("/unknown/seen").asInt(-1), results.get("database-to-api").at("/refused/seen").asInt(-1)));
+    }
+
+    @Test
+    void whatAnApiRefusesIsListedApart() throws Exception
+    {
+        /* A run can only take a few seconds here */
+        var enrich = this.blueprint("enrich-from-api").replace("busy/products/{sku}", "products/{customer}").replace("PT0.2S", "PT0.01S");
+        var unknown = this.outcomeOfText(enrich).path("results");
+        assertEquals(List.of(0, 30), List.of(unknown.at("/sales/seen").asInt(-1), unknown.at("/unknown/seen").asInt()));
+        assertTrue(unknown.at("/unknown/value/0/error").asString().contains("returned 404"), unknown.toString());
+        assertTrue(unknown.at("/unknown/value/0/value").has("sku"), unknown.toString());
+
+        var send = this.blueprint("database-to-api").replace("PT0.5S", "PT0.01S");
+        var refused = this.outcomeOfText(send.replace("listings/{sku}", "listings/{name}")).path("results");
+        assertTrue(refused.at("/refused/seen").asInt() >= 10, refused.toString());
+
+        /* Nobody answers: it isn't about a product */
+        var down = this.activations.detail(this.runToItsEnd(Workspace.DEFAULT, send.replace("http://localhost:8190/partner/", "http://127.0.0.1:1/"))).orElseThrow();
+        assertEquals(State.FAILED, down.activation().state());
+    }
+
+    private String blueprint(String name)
+    {
+        List<Map<String, String>> all = request().get("/api/blueprints").then().statusCode(200).extract().path("payload");
+        return all.stream().filter(one -> one.get("name").equals(name)).findFirst().orElseThrow().get("yaml");
     }
 
     /* On the database and the files that are in memory. The others need a broker or a folder */
@@ -244,12 +279,18 @@ abstract class SampleTests extends RunningPlayground
 
     private JsonNode outcomeIn(String workspace, String text) throws Exception
     {
+        var run = this.runToItsEnd(workspace, text);
+        var outcome = this.activations.detail(run).flatMap(Activation.Detail::outcome).orElseThrow();
+        assertEquals(State.SUCCEEDED, this.state(run), outcome.toString());
+        return outcome;
+    }
+
+    private String runToItsEnd(String workspace, String text) throws Exception
+    {
         var yaml = here(text);
         request().body(Map.of("yaml", yaml)).post("/api/check?workspace={id}", workspace).then().statusCode(200).body("payload.problems", equalTo(List.of()));
         var run = this.run(this.flows.create(workspace, "flow " + UUID.randomUUID(), yaml), yaml, Map.of());
         this.await(() -> this.state(run).isOver());
-        var outcome = this.activations.detail(run).flatMap(Activation.Detail::outcome).orElseThrow();
-        assertEquals(State.SUCCEEDED, this.state(run), outcome.toString());
-        return outcome;
+        return run;
     }
 }
