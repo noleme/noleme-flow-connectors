@@ -1,5 +1,6 @@
 package com.noleme.flow.connect.commons.generator;
 
+import com.noleme.flow.Endable;
 import com.noleme.flow.Flow;
 import com.noleme.flow.actor.generator.Generator;
 import com.noleme.flow.actor.generator.Next;
@@ -12,6 +13,7 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
 
 import java.io.IOException;
+import java.time.Duration;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Collections;
@@ -25,6 +27,7 @@ import java.util.stream.IntStream;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class BatchGeneratorTest
 {
@@ -76,6 +79,23 @@ class BatchGeneratorTest
         /* 2 was in a batch that wasn't complete */
         assertEquals(List.of(0, 1, 2, 3, 4), written);
         assertEquals(1, source.closed.get());
+    }
+
+    /* It is only told if it can be: a file goes on to its end */
+    @ParameterizedTest @EnumSource
+    void aSourceThatIsTold(Runner runner) throws Exception
+    {
+        assertFalse(BatchGenerator.of(Next::<Integer>end, 2) instanceof Endable);
+        for (Generator<Integer> source : List.of(new Queue(), new SharedQueue(new Queue())))
+        {
+            var written = Collections.synchronizedList(new ArrayList<List<Integer>>());
+            var run = runner.start(Flow.stream(() -> BatchGenerator.of(source, 100)).sink(written::add));
+            while (written.isEmpty())
+                Thread.sleep(1);
+            assertTrue(run.end(Duration.ofSeconds(20)));
+            /* What it already took comes, in a batch that isn't full */
+            assertEquals(List.of(-1, -2), written.getLast());
+        }
     }
 
     @ParameterizedTest @EnumSource
@@ -185,6 +205,49 @@ class BatchGeneratorTest
         public void close()
         {
             this.closed.incrementAndGet();
+        }
+    }
+
+    /* Numbers, endlessly. It has two more at hand once it is told */
+    private static final class Queue implements Generator<Integer>, Endable
+    {
+        private boolean isTold;
+        private int next;
+
+        @Override
+        public Next<Integer> next() throws InterruptedException
+        {
+            if (!this.isTold)
+            {
+                Thread.sleep(1);
+                return ++this.next % 3 == 0 ? Next.skip() : Next.item(this.next);
+            }
+            this.next = Math.min(this.next, 0) - 1;
+            return this.next < -2 ? Next.stop() : Next.item(this.next);
+        }
+
+        @Override
+        public void end()
+        {
+            this.isTold = true;
+        }
+    }
+
+    private record SharedQueue(Queue queue) implements Generator<Integer>, Rewindable, Endable
+    {
+        @Override
+        public Next<Integer> next() throws InterruptedException
+        {
+            return this.queue.next();
+        }
+
+        @Override
+        public void rewind() {}
+
+        @Override
+        public void end()
+        {
+            this.queue.end();
         }
     }
 

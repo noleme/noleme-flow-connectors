@@ -1,5 +1,6 @@
 package com.noleme.flow.connect.commons.generator;
 
+import com.noleme.flow.Endable;
 import com.noleme.flow.actor.generator.Generator;
 import com.noleme.flow.actor.generator.Next;
 import com.noleme.flow.actor.generator.Rewindable;
@@ -32,12 +33,17 @@ public final class BatchGenerator<T> implements Generator<List<T>>, AutoCloseabl
     }
 
     /**
-     * @return a generator of batches, whose stream may start over if that of {@code items} may
+     * @return a generator of batches, whose stream may start over if that of {@code items} may, and is told to end if that one can be
      */
     public static <T> Generator<List<T>> of(Generator<T> items, int size)
     {
         var batches = new BatchGenerator<>(items, size);
-        return items instanceof Rewindable source ? new RewindableBatches<>(batches, source) : batches;
+        return switch (items) {
+            case Rewindable start when items instanceof Endable stream -> new SharedBatches<>(batches, start, stream);
+            case Rewindable start -> new RewindableBatches<>(batches, start);
+            case Endable stream -> new EndableBatches<>(batches, stream);
+            default -> batches;
+        };
     }
 
     @Override
@@ -86,24 +92,50 @@ public final class BatchGenerator<T> implements Generator<List<T>>, AutoCloseabl
         }
     }
 
-    private record RewindableBatches<T>(BatchGenerator<T> batches, Rewindable source) implements Generator<List<T>>, Rewindable, AutoCloseable
+    /** The runtime tells by its type what a stream can do. */
+    private interface Batches<T> extends Generator<List<T>>, AutoCloseable
     {
+        BatchGenerator<T> batches();
+
         @Override
-        public Next<List<T>> next() throws Exception
+        default Next<List<T>> next() throws Exception
         {
-            return this.batches.next();
+            return this.batches().next();
         }
 
         @Override
-        public void rewind() throws Exception
+        default void close() throws Exception
         {
-            this.source.rewind();
-        }
-
-        @Override
-        public void close() throws Exception
-        {
-            this.batches.close();
+            this.batches().close();
         }
     }
+
+    private interface StartingOver extends Rewindable
+    {
+        Rewindable start();
+
+        @Override
+        default void rewind() throws Exception
+        {
+            this.start().rewind();
+        }
+    }
+
+    /** No batch waits here between two items: what the other generator still gives makes the last ones. */
+    private interface Ending extends Endable
+    {
+        Endable stream();
+
+        @Override
+        default void end()
+        {
+            this.stream().end();
+        }
+    }
+
+    private record RewindableBatches<T>(BatchGenerator<T> batches, Rewindable start) implements Batches<T>, StartingOver {}
+
+    private record EndableBatches<T>(BatchGenerator<T> batches, Endable stream) implements Batches<T>, Ending {}
+
+    private record SharedBatches<T>(BatchGenerator<T> batches, Rewindable start, Endable stream) implements Batches<T>, StartingOver, Ending {}
 }
