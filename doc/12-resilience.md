@@ -11,7 +11,7 @@ It relies on [`with`](https://github.com/noleme/noleme-flow/blob/master/doc/03-c
 </dependency>
 ```
 
-It requires `noleme-flow` 0.20+, as there is no `with` before that.
+It requires `noleme-flow` 0.21+.
 
 > 🚨 Only the step right before `with` is called again, with the same input, and an input that was partially read stays that way.
 > In `.open(FlowHttp.get(client)).pipe(InputStream::readAllBytes).with(FlowResilience.retry(retry))`, if the connection drops halfway the second attempt reads on from there, and gives the end of the content **without any error**.
@@ -132,16 +132,20 @@ Nothing here can know about it, only add a `retry` to a step that can be done ag
 ## When All Attempts Have Failed
 
 Once the wrappers have given up, the step fails with the last exception, and the run with it.
-`nonFatal` and `orElse` work as they do for any other step:
+`nonFatal`, `onError` and `failures` work as they do for any other step. Here, the backup is only read once there is a failure, and tells why:
 
 ```java
 static Recipient<Order[]> withBackup(HttpClient client, URI orders, Path backup, TimeLimiter limiter, Retry retry)
 {
     var resilient = FlowResilience.limit(limiter).andThen(FlowResilience.retry(retry)); // for several steps to share
 
-    return Flow.from(() -> orders)
-        .pipe(FlowHttp.getBytes(client)).with(resilient).nonFatal(letter -> System.err.println("using the backup: " + letter.cause().getMessage()))
-        .orElse(() -> Files.readAllBytes(backup))
+    var answer = Flow.from(() -> orders).pipe(FlowHttp.getBytes(client)).with(resilient);
+    var saved = answer.failures().pipe(letter -> {
+        System.err.println("using the backup: " + letter.cause().getMessage());
+        return Files.readAllBytes(backup);
+    });
+
+    return answer.or(saved)
         .pipe(FlowJson.parseBytes(Order[].class))
         .collect()
     ;

@@ -190,9 +190,9 @@ public final class FlowKafka
     }
 
     /**
-     * Sends the records that a step fails on to another topic, for {@code nonFatal(…)}. They are as they came, their
-     * time included, so that topic has to keep records for longer than the oldest one that is read. A header,
-     * {@value #REFUSED_BECAUSE}, tells why the step failed.
+     * Sends the records that a step fails on to another topic, for {@code nonFatal(…)}, or for {@code failures(…).sink(…)} if only
+     * some of them go there. They are as they came, their time included, so that topic has to keep records for longer than the
+     * oldest one that is read. A header, {@value #REFUSED_BECAUSE}, tells why the step failed.
      */
     public static Loader<DeadLetter<ConsumerRecord<byte[], byte[]>>> refuse(Producer<byte[], byte[]> producer, String topic)
     {

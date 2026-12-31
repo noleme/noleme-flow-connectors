@@ -35,7 +35,7 @@ Then open <http://localhost:8190> and pick the workspace *Open data*. When it's 
 
 ## I. Installation
 
-The library requires Java 25+ and `noleme-flow` 0.20+.
+The library requires Java 25+ and `noleme-flow` 0.21+.
 Each connector is a library of its own. To use one, add the following to your `pom.xml`:
 
 ```xml
@@ -217,6 +217,7 @@ Examples which [combine several connectors](doc/08-combining.md):
 
 ### Migration
 
+* [Migrating from 0.12](doc/21-from-0.12.md)
 * [Migrating from 0.10](doc/20-from-0.10.md)
 * [Migrating from 0.8](doc/09-from-0.8.md)
 

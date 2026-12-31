@@ -71,6 +71,18 @@ A few things to know about it:
 * all the topics of a run share a single consumer, and are committed together
 * a new partition is found within 10 seconds, and read from its start
 
+A service that stops has to end its flow first, or what is in progress is cut, and handled again by the next one:
+
+```java
+static AutoCloseable service(Extractor<KafkaReader> kafka, Producer<byte[], byte[]> producer)
+{
+    var run = Flow.createParallel(Concurrency.of(16), topicToTopic(kafka, producer)).start();
+    return () -> run.end(Duration.ofSeconds(20)); // what isn't done by then is interrupted, and read again at the next start
+}
+```
+
+Close it in a shutdown hook, or wherever your framework tells that it stops. Nothing more is read from then on, and what was read is done and committed.
+
 `readAvailable` is for a job that is started from time to time, and stops once it has read everything:
 
 ```java
@@ -121,6 +133,7 @@ static Node refusedRecords(Extractor<KafkaReader> kafka, Producer<byte[], byte[]
 ```
 
 They are sent as they came, along with a `refused-because` header.
+To send only some of the failures there, `refuse` also ends [a branch](https://github.com/noleme/noleme-flow/blob/master/doc/03-control-flow-interruption.md#onerror-experimental): `orders.failures(JacksonException.class).sink(FlowKafka.refuse(…))`.
 
 ## Sending
 
@@ -329,7 +342,7 @@ steps:
 * What a run has done is remembered for its `group`, and the next one goes on from there. Give each flow its own.
 * `start` is for a group that has read nothing yet: from the oldest records, or with `LATEST`, from those to come.
 * An hour ends even if nothing comes after it. `late` is how long to wait for the records of an hour that is over, a minute by default.
-* `nonFatal` leaves out what isn't JSON. Otherwise the run fails, and so does the next one.
+* `nonFatal` leaves out what isn't JSON. Otherwise the run fails, and so does the next one. To keep it, [send it to another topic](13-flow-files.md#when-a-step-fails).
 
 A flow in a file reads all the partitions of a topic. To [share them](#several-instances) between several instances, write it in Java.
 

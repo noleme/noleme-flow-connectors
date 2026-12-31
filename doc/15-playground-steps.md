@@ -100,22 +100,25 @@ These steps decide which values continue:
 
 ## When a Step Fails
 
-By default, a failure stops the run. Two options change that for a step:
+By default, a failure stops the run. Three options change that for a step:
 
 ```yaml
 page:
   type: http.get-each
   in: name
   nonFatal: true
+  onError:
+    gone: { matching: returned 404 }
   with:
     resilience.retry: { attempts: 5 }
     resilience.limit: { after: PT10S }
 ```
 
 * `nonFatal: true` skips the values that fail. The results list them, with the reason.
+* `onError` gives them to other steps, here to those that have `in: page.gone`. In the graph, each of its outputs is a frame around the step, with a red port. A frame can take all the failures, those that match a text, or those for which another step gives `true`: link that one to the port on its left. A failure goes to the first that takes it, and `nonFatal` is for the others: see [Flow Files](13-flow-files.md#when-a-step-fails).
 * `with` calls the step through a wrapper of the [`resilience`](12-resilience.md) module. The time limit applies to each attempt, whatever the order in the file.
 
-Steps that start or gather a stream, slices, and flows used as steps can't have wrappers.
+Steps that start or gather a stream, slices, and flows used as steps can't have wrappers nor `onError`.
 
 ## Joining Values
 

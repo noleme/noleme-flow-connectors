@@ -43,6 +43,7 @@ steps:
 | `connection` | which one it uses, when there are several of its type |
 | `maxParallelism` | for a step that starts a stream |
 | `nonFatal` | `true` for leaving out a value that it fails on |
+| `onError` | the outputs that have [what it fails on](#when-a-step-fails) |
 | `with` | what it is called through, such as `resilience.retry` |
 | `inside` | for a step that is [another flow](#several-flows), what to change in the steps of that one |
 
@@ -91,7 +92,7 @@ You can also [add your own](#your-own-variables).
 
 ### When a Step Fails
 
-By default, the run fails. A step can also be tried again, and leave out the values that it fails on:
+By default, the run fails. A step can also be tried again, and give the values that it fails on to other steps:
 
 ```yaml
 connections:
@@ -105,12 +106,42 @@ steps:
     in: sku
     config: { path: "products/{}" }
     with: { resilience.retry: { attempts: 3 } }
-    nonFatal: true
-  found:  { type: commons.parse-json, in: answer }
-  result: { type: flow.collect-all, in: found, config: { name: products } }
+    onError:
+      unknown: { matching: returned 404 }
+  found:   { type: commons.parse-json, in: answer }
+  result:  { type: flow.collect-all, in: found, config: { name: products } }
+  missing: { type: flow.collect-all, in: answer.unknown, config: { name: unknown } }
 ```
 
-What is in `with` comes from [`resilience`](12-resilience.md#in-a-file). What `nonFatal` leaves out is logged as a warning, or [told to your application](#following-a-run).
+What is in `with` comes from [`resilience`](12-resilience.md#in-a-file).
+
+Each name under `onError` is one more output of the step, here `answer.unknown`. It takes:
+
+| | |
+|---|---|
+| `{}` | all the failures |
+| `{ matching: returned 404 }` | those whose text has that, a regular expression |
+| `{ if: is-urgent }` | those of the values for which another step gives `true` |
+
+They are tried in that order, and the first one that takes a failure is the only one to have it. If none does, the run fails.
+With `nonFatal: true`, it's left out instead, and logged as a warning, or [told to your application](#following-a-run).
+
+An output gives an item with the fields `error`, a text, and `value`, what the step was given. When the next step needs the value itself, `flow.wait-for` gives it, only once it was refused. Here are the lines of a file that aren't JSON, as they were:
+
+```yaml
+steps:
+  name:    { type: flow.text, config: { text: orders.jsonl } }
+  file:    { type: files.read, in: name }
+  lines:   { type: commons.lines, in: file }
+  text:    { type: commons.open-text, in: lines }
+  orders:  { type: commons.parse-json, in: text, onError: { refused: {} } }
+  result:  { type: flow.collect-all, in: orders, config: { name: orders } }
+  as-is:   { type: flow.wait-for, in: [lines, orders.refused] }
+  refused: { type: flow.collect-all, in: as-is, config: { name: refused } }
+```
+
+A branch can also give what the step couldn't: `flow.or` brings it back with the rest.
+Like `with` and `nonFatal`, `onError` is for a step that is a single call, and not for one that starts or gathers a stream, a slice or a flow.
 
 ## Several Flows
 
@@ -172,7 +203,7 @@ static Output follow(Path file, Watcher watcher, SecretResolver secrets) throws 
 }
 ```
 
-* `failed` has what a `nonFatal` step left out.
+* `failed` has what a `nonFatal` step left out. What goes to `onError` isn't there.
 * `saw` has what goes through each `flow.sample`, such as the last values of a stream that never ends.
 * `paceOf` is asked before each item of a stream. `WAIT` holds it back until it's asked again. `STOP` ends it there, and what follows completes with what it gave.
 * `flow.streams()` tells which steps can be held back, and `flow.endless()` which ones only stop with the run, such as `kafka.read`.
