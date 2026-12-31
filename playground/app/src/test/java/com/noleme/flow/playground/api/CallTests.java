@@ -96,34 +96,18 @@ abstract class CallTests extends RunningPlayground
         for (var verb : List.of("POST", "PUT", "PATCH"))
         {
             this.called(flow, verb, "said").statusCode(200).body("payload.endpoint.verb", equalTo(verb));
-            assertEquals("\"Hello a, é, from here\"", given().contentType(ContentType.JSON).body("{\"who\": \"a\"}").request(verb, PATH, flow.id()).then().statusCode(200).header("Cache-Control", equalTo("no-store")).extract().asString());
+            assertEquals("\"Hello a, é, from here\"", given().contentType(ContentType.JSON).body("{\"who\": \"a\"}").request(verb, PATH, flow.id()).then().statusCode(200).extract().asString());
         }
-        given().get(PATH, flow.id()).then().statusCode(405).header("Allow", equalTo("PATCH")).body("status.message", equalTo("This flow is called with PATCH"));
+        this.call(flow, "{}").statusCode(405).header("Allow", equalTo("PATCH")).body("status.message", equalTo("This flow is called with PATCH"));
 
-        for (var verb : List.of("GET", "DELETE"))
-        {
-            this.called(flow, verb, "all").statusCode(200);
-            assertEquals("{\"who\":\"Zoé & co\",\"many\":2.50,\"order\":{\"id\":1},\"tags\":[\"x\",\"y z\"]}",
-                given().queryParam("who", "Zoé & co").queryParam("many", "2.50").queryParam("order", "{\"id\":1}").queryParam("tags", "x", "y z").request(verb, PATH, flow.id()).then().statusCode(200).extract().asString());
-            assertEquals("{\"who\":\"a\",\"many\":1,\"order\":{},\"tags\":[\"x\"]}", given().queryParam("who", "a").queryParam("many", "").queryParam("tags", "x").request(verb, PATH, flow.id()).then().statusCode(200).extract().asString());
-            given().request(verb, PATH, flow.id()).then().statusCode(400).body("status.message", equalTo("who: a run needs a value for who"));
-            given().queryParam("who", "a").queryParam("shop", "b").request(verb, PATH, flow.id()).then().statusCode(400).body("status.message", startsWith("a call has no input shop"));
-        }
+        this.called(flow, "DELETE", "all").statusCode(200);
+        assertEquals("{\"who\":\"Zoé & co\",\"many\":2.50,\"order\":{\"id\":1},\"tags\":[\"x\",\"y z\"]}",
+            given().queryParam("who", "Zoé & co").queryParam("many", "2.50").queryParam("order", "{\"id\":1}").queryParam("tags", "x", "y z").delete(PATH, flow.id()).then().statusCode(200).extract().asString());
+        assertEquals("{\"who\":\"a\",\"many\":1,\"order\":{},\"tags\":[\"x\"]}", given().queryParam("who", "a").queryParam("many", "").queryParam("tags", "x").delete(PATH, flow.id()).then().statusCode(200).extract().asString());
+        given().delete(PATH, flow.id()).then().statusCode(400).body("status.message", equalTo("who: a run needs a value for who"));
+        given().queryParam("who", "a").queryParam("shop", "b").delete(PATH, flow.id()).then().statusCode(400).body("status.message", startsWith("a call has no input shop"));
+        given().get(PATH, flow.id()).then().statusCode(405);
         this.call(flow, "{\"who\": \"a\"}").statusCode(405);
-    }
-
-    /* A link or an image is enough to send a GET, and says nothing of JSON */
-    @Test
-    void anotherSiteCantCallAFlowWithAGet()
-    {
-        var flow = this.flow(ORDER);
-        this.called(flow, "GET", "said").statusCode(200);
-        for (var site : List.of("cross-site", "same-site"))
-            given().header("Sec-Fetch-Site", site).queryParam("who", "a").get(PATH, flow.id()).then().statusCode(403);
-        assertEquals(0, this.runs(flow, State.SUCCEEDED).size());
-        for (var own : List.of("same-origin", "none"))
-            given().header("Sec-Fetch-Site", own).queryParam("who", "a").get(PATH, flow.id()).then().statusCode(200);
-        given().header("Sec-Fetch-Site", "cross-site").get("/api/flows").then().statusCode(200);
     }
 
     /* As curl and HTTPie do, which don't say that it's JSON unless they are told to */

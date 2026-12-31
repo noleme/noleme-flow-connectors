@@ -23,16 +23,9 @@ final class LocalRequests
     Optional<Response> check(ContainerRequestContext request)
     {
         boolean isRead = List.of("GET", "HEAD", "OPTIONS").contains(request.getMethod());
-        if ((isRead ? !isCallOfAnotherSite(request) : isCall(request)) || OWN_HEADERS.stream().anyMatch(header -> request.getHeaderString(header) != null))
+        if (isRead || isCall(request) || OWN_HEADERS.stream().anyMatch(header -> request.getHeaderString(header) != null))
             return Optional.empty();
         return Optional.of(Response.status(403).entity(Answer.error("This request doesn't come from the page of the playground", Map.of())).type("application/json").build());
-    }
-
-    /** A GET can run a flow, and a link or an image of another site sends one without an Origin. Browsers tell it here instead: none is for an address that someone typed. */
-    private static boolean isCallOfAnotherSite(ContainerRequestContext request)
-    {
-        var site = request.getHeaderString("Sec-Fetch-Site");
-        return request.getUriInfo().getPath().startsWith(CallResource.PATH) && site != null && !List.of("same-origin", "none").contains(site);
     }
 
     /** A program that calls a flow, or a flow that calls the demo, whatever its headers are: only a browser tells which site a request comes from. A site can't send JSON either, unless this one agrees. */

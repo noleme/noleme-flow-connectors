@@ -32,15 +32,12 @@ public record Endpoint(String flow, Verb verb, String result, Format format, Set
 
     public enum Verb
     {
-        GET, POST, PUT, PATCH, DELETE;
+        POST, PUT, PATCH, DELETE;
 
         /** Whether the inputs of a call are in its address, and not in its body. */
         public boolean isInAddress()
         {
-            return switch (this) {
-                case GET, DELETE -> true;
-                case POST, PUT, PATCH -> false;
-            };
+            return this == DELETE;
         }
     }
 }

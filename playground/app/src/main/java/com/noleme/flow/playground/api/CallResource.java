@@ -10,13 +10,11 @@ import com.noleme.flow.playground.engine.endpoint.Endpoints;
 import com.noleme.flow.playground.engine.endpoint.FailedCall;
 import io.smallrye.common.annotation.RunOnVirtualThread;
 import jakarta.ws.rs.DELETE;
-import jakarta.ws.rs.GET;
 import jakarta.ws.rs.PATCH;
 import jakarta.ws.rs.POST;
 import jakarta.ws.rs.PUT;
 import jakarta.ws.rs.Path;
 import jakarta.ws.rs.core.Context;
-import jakarta.ws.rs.core.HttpHeaders;
 import jakarta.ws.rs.core.MediaType;
 import jakarta.ws.rs.core.Response;
 import jakarta.ws.rs.core.UriInfo;
@@ -49,12 +47,6 @@ public class CallResource
     {
         this.endpoints = endpoints;
         this.access = access;
-    }
-
-    @GET
-    public Response get(String id, @Context UriInfo address)
-    {
-        return this.call(Verb.GET, id, inputs(address));
     }
 
     @POST
@@ -93,8 +85,7 @@ public class CallResource
             .orElseGet(Response::noContent)
         ;
         answered.age().ifPresent(age -> response.header(AGE, age.toSeconds()));
-        /* What is between a program and this server could keep the answer to a GET, and give it to those who can't call the flow */
-        return response.header(RUN, answered.run()).header(HttpHeaders.CACHE_CONTROL, "no-store").build();
+        return response.header(RUN, answered.run()).build();
     }
 
     /** An input that is there several times has a line for each, as someone types a list. */

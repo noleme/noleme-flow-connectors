@@ -339,10 +339,10 @@ public final class PlaygroundTools
         return this.endpoints.one(id).payload();
     }
 
-    @Tool(description = "Makes a flow an API, in place of the one that it has, if any. A program then calls it on its path, with its inputs as an object in JSON, or in the query of the address for GET and DELETE, and an API key in the header X-API-Key if there is a login. Each call runs the last saved version for real, and is answered with one of its results. A flow with a stream that never ends can't be one")
+    @Tool(description = "Makes a flow an API, in place of the one that it has, if any. A program then calls it on its path, with its inputs as an object in JSON, or in the query of the address for DELETE, and an API key in the header X-API-Key if there is a login. Each call runs the last saved version for real, and is answered with one of its results. A flow with a stream that never ends can't be one")
     public EndpointResource.Told setApi(
         @ToolArg(description = FLOW) String id,
-        @ToolArg(description = "the HTTP verb that it's called with. GET is for a flow that only reads: opening the address runs it", defaultValue = "POST") Verb verb,
+        @ToolArg(description = "the HTTP verb that it's called with", defaultValue = "POST") Verb verb,
         @ToolArg(description = "the name of the result that is sent back, as flow.collect names it") String result,
         @ToolArg(description = "JSON for application/json, or TEXT for text/plain", defaultValue = "JSON") Format format,
         @ToolArg(description = "the keys of the inputs that a call can give. None when absent", required = false) Set<String> asked,

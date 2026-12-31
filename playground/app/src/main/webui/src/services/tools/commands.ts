@@ -16,15 +16,13 @@ watch(tool, name => keep(KEY, name))
 const quoted = (text: string) => `'${text.replaceAll("'", String.raw`'\''`)}'`
 const plainOr = (text: string) => /^[\w.,/-]*$/.test(text) ? text : quoted(text)
 
-export const isInAddress = (verb: Verb) => verb === 'GET' || verb === 'DELETE'
-
 /** The command that sends the inputs of a flow. */
 export function commandOf(tool: Tool, verb: Verb, address: string, headers: Record<string, string>, inputs: Record<string, unknown>): string {
-  if (isInAddress(verb)) {
+  if (verb === 'DELETE') {
     const query = queryOf(inputs)
     const whole = query ? quoted(`${address}?${query}`) : address
     const lines = {
-      curl: () => [`curl ${verb === 'GET' ? '' : `-X ${verb} `}${whole}`, ...Object.entries(headers).map(([name, value]) => `-H "${name}: ${value}"`)],
+      curl: () => [`curl -X ${verb} ${whole}`, ...Object.entries(headers).map(([name, value]) => `-H "${name}: ${value}"`)],
       httpie: () => [`http ${verb} ${whole}`, ...Object.entries(headers).map(([name, value]) => `${name}:${value}`)],
     }
     return lines[tool]().join(' \\\n  ')

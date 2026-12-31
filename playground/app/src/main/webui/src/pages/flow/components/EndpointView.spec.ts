@@ -85,12 +85,12 @@ it('shows the one that it has, and tells it from what is changed', async () => {
 
 it('is called with the verb that someone picks', async () => {
   const one = await view(told())
-  await one.get('select').setValue('GET')
-  expect([buttons(one)[0], one.text().includes('use GET for flows that only read')]).toEqual(['Save the API', true])
+  await one.get('select').setValue('DELETE')
+  expect([buttons(one)[0], one.text().includes('sent in the address')]).toEqual(['Save the API', true])
   expect(one.get('pre').text()).toContain(`'${window.location.origin}/api/flows/run/f?day=2026-12-25'`)
   await one.get('form').trigger('submit')
   await flushPromises()
-  expect(sent.at(-1)!.body.verb).toBe('GET')
+  expect(sent.at(-1)!.body.verb).toBe('DELETE')
   await one.setProps({ told: told({ verb: 'PUT', since: '2027-01-05T10:00:00Z' }) })
   expect(one.get<HTMLSelectElement>('select').element.value).toBe('PUT')
 })

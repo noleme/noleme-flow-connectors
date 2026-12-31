@@ -11,7 +11,7 @@ import type { Checked, Setting } from '@/domain/flow'
 import RunInputs from '@/pages/flow/components/RunInputs.vue'
 import { exampleOf, givenAs, kindOf, toldOf } from '@/pages/flow/model/settings'
 import { checkEndpoint, removeEndpoint, setEndpoint } from '@/services/api/endpoints'
-import { commandOf, isInAddress, tool, TOOLS } from '@/services/tools/commands'
+import { commandOf, tool, TOOLS } from '@/services/tools/commands'
 import { mayRun, me, WHY_NOT_RUN } from '@/services/tools/me'
 import { useAttempt } from '@/services/tools/useAttempt'
 import { useCheck } from '@/services/tools/useCheck'
@@ -25,7 +25,7 @@ import { useCheck } from '@/services/tools/useCheck'
 const props = defineProps<{ flow: string; told: ToldEndpoint | null; inputs: Checked['inputs']; results: string[]; isChanged: boolean }>()
 const emit = defineEmits<{ changed: [told: ToldEndpoint | null] }>()
 
-const VERBS: Verb[] = ['GET', 'POST', 'PUT', 'PATCH', 'DELETE']
+const VERBS: Verb[] = ['POST', 'PUT', 'PATCH', 'DELETE']
 const FORMATS: Record<Format, string> = { JSON: 'JSON', TEXT: 'Plain text' }
 /** In seconds. */
 const UNITS = { SECONDS: 1, MINUTES: 60, HOURS: 3600, DAYS: 86_400 }
@@ -122,7 +122,7 @@ const remove = () => attempt(async () => {
         <label class="form-field">HTTP verb
           <select v-model="verb"><option v-for="one in VERBS" :key="one">{{ one }}</option></select>
         </label>
-        <p class="setting-words">{{ isInAddress(verb) ? 'Inputs are sent in the address, after a question mark.' : 'Inputs are sent in the body, as a JSON object.' }}<template v-if="verb === 'GET'"> Opening the address runs the flow, so use GET for flows that only read.</template></p>
+        <p class="setting-words">{{ verb === 'DELETE' ? 'Inputs are sent in the address, after a question mark.' : 'Inputs are sent in the body, as a JSON object.' }}</p>
       </section>
 
       <section class="endpoint-part">

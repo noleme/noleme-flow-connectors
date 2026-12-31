@@ -26,7 +26,7 @@ To try it, set its schedule to *Always active*. The orders and the files appear 
 
 A flow can also be an API: a program sends it inputs over HTTP, and gets one of its results. Enable it in the same window, under *API*. There you choose:
 
-* **the HTTP verb**: `POST` by default, or `GET`, `PUT`, `PATCH` or `DELETE`. The API only answers to that one
+* **the HTTP verb**: `POST` by default, or `PUT`, `PATCH` or `DELETE`. The API only answers to that one
 * **the answer**: one of the results that `flow.collect` keeps, as JSON or as plain text
 * **the inputs that callers can send**: click *Add input* for each of them. You can give it a default value, for the requests that don't send it. The other inputs keep the flow's own default value
 
@@ -40,14 +40,13 @@ curl https://flows.example.com/api/flows/run/2ef6456c-1932-4149-9917-67ab6e8a214
   -d '{ "day": "2026-12-28", "customers": ["c1", "c2"] }'
 ```
 
-With `GET` and `DELETE`, the inputs are in the address instead. Repeat an input to send a list:
+With `DELETE`, the inputs are in the address instead. Repeat an input to send a list:
 
 ```
-curl 'https://flows.example.com/api/flows/run/2ef6456c-1932-4149-9917-67ab6e8a214a?day=2026-12-28&customers=c1&customers=c2'
+curl -X DELETE 'https://flows.example.com/api/flows/run/2ef6456c-1932-4149-9917-67ab6e8a214a?day=2026-12-28&customers=c1&customers=c2'
 ```
 
-* **Use `GET` only for flows that read.** Opening the address is enough to run the flow, and a link preview can do it too. A link or a page of another site gets a 403, as long as the playground is on HTTPS or on `localhost`: browsers don't tell where a request comes from otherwise.
-* **Don't send secrets this way**: servers often write addresses in their logs. An address is also limited to about 4,000 characters.
+Don't send secrets this way: servers often write addresses in their logs.
 
 The answer is the result itself, without anything around it. If the playground [has a login](team.md), add an [API key](team.md#api-keys): one that can only call APIs is enough.
 
