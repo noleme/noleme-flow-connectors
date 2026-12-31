@@ -4,8 +4,6 @@ import java.io.FilterInputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.net.http.HttpTimeoutException;
-import java.util.Objects;
-import java.util.stream.Stream;
 
 /**
  * The answer of a server, which is over once the time limit of its request is. Any other failure stays one.
@@ -44,7 +42,7 @@ public final class EndAtTimeout extends FilterInputStream
     /* The JDK's client says that the answer is closed, because of the timeout */
     private static int endOf(IOException e) throws IOException
     {
-        if (Stream.<Throwable>iterate(e, Objects::nonNull, Throwable::getCause).anyMatch(HttpTimeoutException.class::isInstance))
+        if (Causes.find(e, HttpTimeoutException.class).isPresent())
             return END;
         throw e;
     }

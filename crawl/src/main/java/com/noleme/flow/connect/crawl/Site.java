@@ -1,5 +1,6 @@
 package com.noleme.flow.connect.crawl;
 
+import com.noleme.flow.connect.commons.internal.Causes;
 import org.jsoup.Jsoup;
 import org.jsoup.parser.Parser;
 
@@ -80,8 +81,8 @@ final class Site
             return this.page(address, depth);
         }
         catch (IOException e) {
-            /* It is the cause of another one when the page has started to come */
-            var isLate = e instanceof HttpTimeoutException || e.getCause() instanceof HttpTimeoutException;
+            /* The JDK's client can be the first to stop waiting. Its timeout is then under other exceptions, if the page has started to come */
+            var isLate = Causes.find(e, HttpTimeoutException.class).isPresent();
             return new Answer.Silence(isLate ? "it takes more than " + this.properties.timeout().toMillis() / 1000. + " s" : "the site doesn't answer: " + e);
         }
     }

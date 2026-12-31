@@ -119,6 +119,14 @@ class FlowCrawlTest
     }
 
     @Test
+    void aPageThatIsCutIsNotAShortOne()
+    {
+        this.web.put("/cut", FakeWeb.cut(200, "<title>Half"));
+        var why = assertThrows(IOException.class, () -> FlowCrawl.read(PROPERTIES).transform(this.web.uri("/cut"))).getMessage();
+        assertTrue(why.contains("/cut can't be read: the site doesn't answer: "), why);
+    }
+
+    @Test
     void itemsAreTakenFromAnXmlDocument() throws Exception
     {
         var feed = parsed("""
