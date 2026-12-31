@@ -243,6 +243,7 @@ final class MethodWriter
         var values = new JavaValues(this.file.types(), named);
         step.step().onError().forEach((branch, takes) -> {
             var condition = Optional.ofNullable(step.conditions().get(branch)).map(link -> this.source(link, false).chain().write() + ", " + this.file.types().name(Boolean.class) + ".TRUE::equals")
+                .or(() -> takes.type().map(type -> failed.text() + ".ofType(" + values.of(type, String.class, "onError." + branch + ".type") + ")"))
                 .or(() -> takes.matching().map(text -> failed.text() + ".matching(" + values.of(text, String.class, "onError." + branch + ".matching") + ")"))
                 .orElse("");
             var variable = this.names.of(branch, "Of" + Names.ofClass(name));

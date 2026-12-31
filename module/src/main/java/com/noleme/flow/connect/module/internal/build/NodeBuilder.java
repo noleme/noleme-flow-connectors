@@ -109,6 +109,7 @@ public final class NodeBuilder
     private static <I, N extends Fallible<I, N>> Pipe<?, Failed> branch(Fallible<I, N> node, FlowDefinition.Branch takes, Optional<FlowOut<Object>> condition)
     {
         return condition.map(other -> node.failures(other, Boolean.TRUE::equals))
+            .or(() -> takes.type().map(type -> node.failures(Failed.ofType(type))))
             .or(() -> takes.matching().map(text -> node.failures(Failed.matching(text))))
             .orElseGet(node::failures)
             .pipe(Failed::of)

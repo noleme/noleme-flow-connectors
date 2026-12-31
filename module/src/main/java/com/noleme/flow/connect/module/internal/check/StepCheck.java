@@ -38,6 +38,7 @@ final class StepCheck
 
     /* A dot is for its outputs, and noleme-flow uses # and / in the path of a node */
     private static final Pattern NAME = Pattern.compile("[\\w-]+");
+    private static final Pattern CLASS = Pattern.compile("[\\w$.]+", Pattern.UNICODE_CHARACTER_CLASS);
     private static final String NAMED = "a name is made of letters, digits, - and _";
 
     private StepCheck(String name, FlowDefinition.Step step, Set<String> open, Around around)
@@ -230,6 +231,7 @@ final class StepCheck
         {
             var name = one.getKey();
             var path = "onError." + name;
+            var type = one.getValue().type();
             var matching = one.getValue().matching();
             var condition = one.getValue().condition();
             if (!NAME.matcher(name).matches())
@@ -238,10 +240,12 @@ final class StepCheck
                 this.tell(path, "is already what " + this.step.type() + " gives. It needs another name");
             if (last.isPresent())
                 this.tell(path, "never takes anything: " + last.get() + ", which comes before it, takes all the failures");
-            if (matching.isPresent() && condition.isPresent())
-                this.tell(path, "has either matching or if, not both");
-            if (matching.isEmpty() && condition.isEmpty())
+            long given = Stream.of(type, matching, condition).filter(Optional::isPresent).count();
+            if (given > 1)
+                this.tell(path, "takes only one of type, matching and if");
+            if (given == 0)
                 last = Optional.of(name);
+            type.filter(CLASS.asMatchPredicate().negate()).ifPresent(_ -> this.tell(path + ".type", "isn't the name of an exception, such as ConnectException"));
             matching.flatMap(StepCheck::problemOf).ifPresent(problem -> this.tell(path + ".matching", problem));
             condition.filter(from -> !from.isBlank()).ifPresentOrElse(
                 from -> this.link(from, Optional.of(new Port(path + ".if", Boolean.class))).ifPresent(link -> conditions.put(name, link)),

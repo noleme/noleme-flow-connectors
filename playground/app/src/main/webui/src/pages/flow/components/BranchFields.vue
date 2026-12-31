@@ -5,7 +5,7 @@ import NameField from '@/components/NameField.vue'
 import type { Problem } from '@/domain/flow'
 import { shortType } from '@/domain/families'
 import SettingField from '@/pages/flow/components/SettingField.vue'
-import { frameOf, isForAll } from '@/pages/flow/model/around'
+import { decidedOn, frameOf } from '@/pages/flow/model/around'
 import { whyNotNamed, type Takes } from '@/pages/flow/model/edit'
 import type { Reference } from '@/pages/flow/model/fits'
 
@@ -18,7 +18,7 @@ import type { Reference } from '@/pages/flow/model/fits'
 const props = defineProps<{ name: string; takes: Takes; all: string[]; taken: Record<string, unknown>; offered: Reference[]; problems: Problem[]; isEditable: boolean }>()
 const emit = defineEmits<{ rename: [to: string]; set: [takes: Takes]; move: [by: -1 | 1] }>()
 
-const kind = computed(() => isForAll(props.takes) ? 'all' : props.takes.matching === undefined || props.takes.matching === null ? 'if' : 'matching')
+const kind = computed(() => decidedOn(props.takes) ?? 'all')
 const path = computed(() => frameOf(props.name))
 const problemsAt = (setting: string) => props.problems.filter(problem => problem.setting === setting)
 const decider = computed(() => String(props.takes.if ?? ''))
@@ -45,13 +45,18 @@ function rename(to: string) {
       <span class="setting-title">which failures</span>
       <select :value="kind" :disabled="!isEditable" @change="choose(($event.target as HTMLSelectElement).value)">
         <option value="all">All of them</option>
+        <option value="type">With a given type</option>
         <option value="matching">With a given message</option>
         <option value="if">Chosen by another step</option>
       </select>
     </label>
   </div>
   <SettingField
-    v-if="kind === 'matching'" :path="['onError', name, 'matching']" :schema="{ type: 'string', description: 'A failure goes here if its error message contains this text. It can also be a regular expression', examples: ['returned 404'] }" :value="takes.matching"
+    v-if="kind === 'type'" :path="['onError', name, 'type']" :schema="{ type: 'string', description: 'A failure goes here if its exception is of this type or of a subtype. One that caused it counts too', examples: ['ConnectException'] }" :value="takes.type"
+    is-required :problems="problems" :is-editable="isEditable" @set="(_, value) => emit('set', { type: String(value) })"
+  />
+  <SettingField
+    v-else-if="kind === 'matching'" :path="['onError', name, 'matching']" :schema="{ type: 'string', description: 'A failure goes here if its `error` contains this text. It can also be a regular expression', examples: ['returned 404'] }" :value="takes.matching"
     is-required :problems="problems" :is-editable="isEditable" @set="(_, value) => emit('set', { matching: String(value) })"
   />
   <div v-else-if="kind === 'if'" class="setting" :class="{ wrong: problemsAt(`${path}.if`).length }">

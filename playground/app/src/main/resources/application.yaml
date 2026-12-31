@@ -280,7 +280,8 @@ quarkus:
           resilience.retry). The type flows.NAME is another flow, as a step: under inside, by the names of its steps, are changes to
           them (config, connection, maxParallelism, nonFatal, with), for that use only. Under connections are those of the flow only.
           onError sends what a step fails for to others, each kind to an output of its own, as in onError: { gone: { matching: returned 404 },
-          late: { if: is-late }, other: {} }. gone takes the errors whose text has that, or matches it as a regular expression, late the
+          late: { if: is-late }, away: { type: ConnectException }, other: {} }. gone takes the errors whose text has that, or matches it as a regular expression,
+          away the exceptions of that type, or caused by one, late the
           values for which the step is-late gives true, and other all the rest: the first that takes a failure is the only one. Another
           step then has in: name.gone, and is given the error, a text, and the value. A failure that none takes stops the run, or only
           loses its value with nonFatal, which leaves it in the log. To change a flow: read it, read the modules of the steps

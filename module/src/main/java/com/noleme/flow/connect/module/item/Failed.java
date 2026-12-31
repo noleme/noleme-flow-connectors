@@ -54,12 +54,31 @@ public record Failed(String error, Object value)
         return failure -> matching.matcher(told(failure)).find();
     }
 
+    /**
+     * What a branch takes, for {@code step.failures(Failed.ofType("ConnectException"))}. An exception that another one wraps is found too,
+     * unlike with {@code step.failures(ConnectException.class)}.
+     *
+     * @param name that of the class or of a parent of it, with its package or without
+     */
+    public static Transformer<Exception, Boolean> ofType(String name)
+    {
+        return failure -> causes(failure)
+            .flatMap(cause -> Stream.<Class<?>>iterate(cause.getClass(), Objects::nonNull, Class::getSuperclass))
+            .anyMatch(type -> type.getName().equals(name) || type.getSimpleName().equals(name))
+        ;
+    }
+
+    /** The failure, then what is behind it. */
+    private static Stream<Throwable> causes(Throwable failure)
+    {
+        return Stream.iterate(failure, Objects::nonNull, Throwable::getCause).limit(DEEPEST);
+    }
+
     /** Tells a failure with what is behind it, which can be the only part to say why: a pool can't connect, because the server isn't there. */
     public static String told(Throwable failure)
     {
         var told = new StringBuilder(failure.toString());
-        Stream.iterate(failure, Objects::nonNull, Throwable::getCause)
-            .limit(DEEPEST)
+        causes(failure)
             /* Many repeat the message of their cause */
             .filter(cause -> told.indexOf(cause.getMessage() == null ? cause.toString() : cause.getMessage()) < 0)
             .forEach(cause -> told.append(", because of ").append(cause))

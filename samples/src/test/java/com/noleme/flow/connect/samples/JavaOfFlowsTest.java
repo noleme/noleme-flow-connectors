@@ -453,7 +453,7 @@ class JavaOfFlowsTest
               lines:  { type: commons.lines, in: file }
               line:   { type: commons.open-text, in: lines }
               read:   { type: commons.parse-json, in: line, onError: { failed: } }
-              late:   { type: flow.field, in: read, config: { field: late }, onError: { failed: } }
+              late:   { type: flow.field, in: read, config: { field: late }, onError: { failed: { type: RuntimeException } } }
               is-late: { type: flow.or-else, in: late, config: { value: false } }
               id:
                 type: flow.field

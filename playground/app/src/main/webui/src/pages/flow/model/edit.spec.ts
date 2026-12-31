@@ -114,6 +114,7 @@ describe('a graph edit', () => {
     expect(branches(moveBranch(text, 'checked', 'gone', 1)).map(([name]) => name)).toEqual(['late', 'gone', 'other'])
     expect(moveBranch(text, 'checked', 'gone', -1)).toBe(text)
     expect(branches(setBranch(text, 'checked', 'late', { matching: '' }))[1]).toEqual(['late', { matching: '' }])
+    expect(branches(addBranch(setBranch(text, 'checked', 'late', { type: 'IOException' }), 'checked', 'more', { type: '' })).slice(1)).toEqual([['late', { type: 'IOException' }], ['more', { type: '' }], ['other', {}]])
 
     const renamed = readFlow(renameBranch(text, 'checked', 'gone', 'unknown'))!.steps!
     expect([Object.keys(renamed.checked!.onError!), renamed.convert!.in]).toEqual([['unknown', 'late', 'other'], ['checked.valid', 'checked.unknown']])

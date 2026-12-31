@@ -25,17 +25,17 @@ it('offers what the type can have, and the step has not', () => {
 })
 
 it('has a wrapper for each output of the failures, the first that is tried the closest', () => {
-  const step = { nonFatal: true, with: { 'safe.retry': {} }, onError: { gone: { matching: 'HTTP 404' }, late: { if: 'is-late' }, other: null } }
+  const step = { nonFatal: true, with: { 'safe.retry': {} }, onError: { gone: { matching: 'HTTP 404' }, late: { if: 'is-late' }, away: { type: 'ConnectException' }, other: null } }
   const all = around(step, frames)
-  expect(all.map(({ id, input, output }) => [id, input, output])).toEqual([['nonFatal', undefined, undefined], ['onError.other', undefined, 'other'], ['onError.late', 'if late', 'late'], ['onError.gone', undefined, 'gone'], ['safe.retry', undefined, undefined]])
-  expect(all.map(told)).toEqual(['', 'any', 'if', 'HTTP 404', ''])
+  expect(all.map(({ id, input, output }) => [id, input, output])).toEqual([['nonFatal', undefined, undefined], ['onError.other', undefined, 'other'], ['onError.away', undefined, 'away'], ['onError.late', 'if late', 'late'], ['onError.gone', undefined, 'gone'], ['safe.retry', undefined, undefined]])
+  expect(all.map(told)).toEqual(['', 'any', 'ConnectException', 'if', 'HTTP 404', ''])
 })
 
 it('offers one output for all the failures, and as many as it takes for some', () => {
   const type = typeWith('onError')
-  expect(namesOf(offered({}, type, frames))).toEqual(['on error', 'on error, by message', 'on error, chosen by a step'])
-  expect(namesOf(offered({ onError: { gone: { matching: '' } } }, type, frames))).toHaveLength(3)
-  expect(namesOf(offered({ onError: { other: null } }, type, frames))).toEqual(['on error, by message', 'on error, chosen by a step'])
+  expect(namesOf(offered({}, type, frames))).toEqual(['on error', 'on error, by type', 'on error, by message', 'on error, chosen by a step'])
+  expect(namesOf(offered({ onError: { gone: { matching: '' } } }, type, frames))).toHaveLength(4)
+  expect(namesOf(offered({ onError: { other: null } }, type, frames))).toEqual(['on error, by type', 'on error, by message', 'on error, chosen by a step'])
   expect(offered({}, type, frames, true)).toEqual([])
 })
 

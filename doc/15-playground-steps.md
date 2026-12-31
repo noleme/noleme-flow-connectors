@@ -115,7 +115,7 @@ page:
 ```
 
 * `nonFatal: true` skips the values that fail. The results list them, with the reason.
-* `onError` gives them to other steps, here to those that have `in: page.gone`. In the graph, each of its outputs is a frame around the step, with a red port. A frame can take all the failures, only those whose error message contains a text, or only those of the values for which another step gives `true`. Link that step to the port on the left of the frame. A failure goes to the first that takes it, and `nonFatal` is for the others: see [Flow Files](13-flow-files.md#when-a-step-fails).
+* `onError` gives them to other steps, here to those that have `in: page.gone`. In the graph, each of its outputs is a frame around the step, with a red port. A frame can take all the failures, only those with a type of exception or a text, or only those of the values for which another step gives `true`. Link that step to the port on the left of the frame. A failure goes to the first that takes it, and `nonFatal` is for the others: see [Flow Files](13-flow-files.md#when-a-step-fails).
 * `with` calls the step through a wrapper of the [`resilience`](12-resilience.md) module. The time limit applies to each attempt, whatever the order in the file.
 
 Steps that start or gather a stream, slices, and flows used as steps can't have wrappers nor `onError`.

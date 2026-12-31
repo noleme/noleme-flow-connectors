@@ -115,15 +115,18 @@ steps:
 
 What is in `with` comes from [`resilience`](12-resilience.md#in-a-file).
 
-Each name under `onError` is one more output of the step, here `answer.unknown`. It takes:
+Each name under `onError` is one more output of the step, here `answer.unknown`. It takes one of these:
 
 | | |
 |---|---|
 | `{}` | all the failures |
-| `{ matching: returned 404 }` | those whose error message contains this text, or matches this regular expression |
+| `{ matching: returned 404 }` | those whose `error` contains this text, or matches this regular expression |
+| `{ type: ConnectException }` | those whose exception is of this type or of a subtype. One that caused it counts too |
 | `{ if: is-urgent }` | those of the values for which the step `is-urgent` gives `true` |
 
-They are tried in that order, and the first one that takes a failure is the only one to have it. If none does, the run fails.
+The name of a type can have its package, as in `java.net.ConnectException`. Nothing tells you if it's misspelled: it then takes no failure.
+
+The outputs are tried in their order in the file, and the first one that takes a failure is the only one to have it. If none does, the run fails.
 With `nonFatal: true`, it's left out instead, and logged as a warning, or [told to your application](#following-a-run).
 
 An output gives an item with the fields `error`, a text, and `value`, what the step was given. When the next step needs the value itself, `flow.wait-for` gives it, only once it was refused. Here are the lines of a file that aren't JSON, as they were:

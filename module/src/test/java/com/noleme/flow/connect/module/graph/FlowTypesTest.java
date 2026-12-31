@@ -50,6 +50,7 @@ import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.PrintStream;
 import java.math.BigDecimal;
+import java.net.ConnectException;
 import java.net.http.HttpClient;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
@@ -852,6 +853,31 @@ class FlowTypesTest
     }
 
     @Test
+    void aBranchTakesATypeWhateverWrapsIt() throws Exception
+    {
+        var refused = new ConnectException("no server");
+        for (var type : List.of("ConnectException", "java.net.ConnectException", "IOException"))
+            assertTrue(Failed.ofType(type).transform(refused), type);
+        /* The text of this one doesn't tell what it comes from */
+        var wrapped = new IllegalStateException("no server", refused);
+        assertTrue(Failed.ofType("IOException").transform(wrapped));
+        assertFalse(Failed.matching("ConnectException").transform(wrapped));
+        for (var type : List.of("Connect", "net.ConnectException", "connectexception", "SQLException"))
+            assertFalse(Failed.ofType(type).transform(wrapped), type);
+
+        var flow = read("""
+            steps:
+              text:    { type: flow.input-string, config: { key: text } }
+              split:   { type: words.split, in: text, config: { separator: " " } }
+              greeted: { type: words.greet, in: split, onError: { states: { type: IllegalStateException }, refused: { type: RuntimeException } } }
+              result:  { type: flow.collect-all, in: greeted.refused, config: { name: result } }
+              none:    { type: flow.collect-all, in: greeted.states, config: { name: none } }
+            """);
+        var output = Flow.createPipeline(TYPES.check(flow).build(WORDS.with(new Greeter("hello", "world")))).run(Input.of("text", "a world"));
+        assertEquals("[Failed[error=java.lang.IllegalArgumentException: not world, value=world]] []", output.get("result") + " " + output.get("none"));
+    }
+
+    @Test
     void whatABranchGivesCanBeWritten()
     {
         var failure = new IllegalStateException("no pool", new IllegalArgumentException("no server"));
@@ -873,7 +899,8 @@ class FlowTypesTest
             "one onError.value: never takes anything: a b, which comes before it, takes all the failures",
             "one onError.value.matching: isn't a regular expression: Unclosed group",
             "one onError.both: never takes anything: a b, which comes before it, takes all the failures",
-            "one onError.both: has either matching or if, not both",
+            "one onError.both: takes only one of type, matching and if",
+            "one onError.both.type: isn't the name of an exception, such as ConnectException",
             "one onError.both.matching: has no text to find",
             "one onError.both.if: isn't linked",
             "one onError.both: isn't followed by any step, so its failures would be lost. To only have them in the log, use nonFatal",
@@ -886,7 +913,7 @@ class FlowTypesTest
             steps:
               text:   { type: flow.text, config: { text: a } }
               length: { type: words.length, in: text }
-              one:    { type: words.greet, in: text, onError: { a b: , value: { matching: "(" }, both: { matching: "", if: "" } } }
+              one:    { type: words.greet, in: text, onError: { a b: , value: { matching: "(" }, both: { type: "IOException|SQLException", matching: "", if: "" } } }
               two:    { type: words.greet, in: text, onError: { other: { if: length }, no: { if: nowhere } } }
               all:    { type: flow.all, in: text, onError: { failed: } }
               three:  { type: words.greet, in: one.a b }
@@ -1674,9 +1701,10 @@ class FlowTypesTest
     private static Map<String, FlowDefinition.Branch> branches(String text)
     {
         var branches = new LinkedHashMap<String, FlowDefinition.Branch>();
-        branches.put("some", new FlowDefinition.Branch(Optional.of(text), null));
-        branches.put("others", new FlowDefinition.Branch(null, Optional.of(text)));
-        branches.put("all", new FlowDefinition.Branch(null, null));
+        branches.put("some", new FlowDefinition.Branch(Optional.of(text), null, null));
+        branches.put("more", new FlowDefinition.Branch(null, Optional.of(text), null));
+        branches.put("others", new FlowDefinition.Branch(null, null, Optional.of(text)));
+        branches.put("all", new FlowDefinition.Branch(null, null, null));
         return branches;
     }
 

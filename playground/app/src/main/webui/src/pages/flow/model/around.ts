@@ -1,5 +1,5 @@
 import type { Module, Setting, Step, StepType } from '@/domain/flow'
-import type { Takes } from '@/pages/flow/model/edit'
+import { TAKES, type Takes } from '@/pages/flow/model/edit'
 import { shortOf, titleOf, toldOf } from '@/pages/flow/model/settings'
 
 /** What can go around a step, and deals with its failures: what it is called through, where they go, or going on without the values that it fails for. */
@@ -26,6 +26,7 @@ const onError = (name: string, takes: Takes, description: string): Frame => ({ i
 /** What a step can still have for its failures, as often as it takes: only one can be for all of them. */
 const NEW_BRANCHES = [
   onError('on error', {}, 'Sends the values that it fails for to another step'),
+  onError('on error, by type', { type: '' }, 'Sends the values that it fails for to another step, but only for one type of exception, such as `ConnectException`'),
   onError('on error, by message', { matching: '' }, 'Sends the values that it fails for to another step, but only when the error message contains a text, such as `returned 404`'),
   onError('on error, chosen by a step', { if: '' }, 'Sends the values that it fails for to another step, but only those for which a step that you choose gives `true`'),
 ]
@@ -48,7 +49,9 @@ export const branches = (step: Step): FrameSet[] => Object.entries(step.onError 
 })).reverse()
 
 const isSet = (value: unknown) => value !== undefined && value !== null
-export const isForAll = (takes: Takes | null | undefined): boolean => !isSet(takes?.matching) && !isSet(takes?.if)
+/** What decides which ones go there. Undefined if they all do. */
+export const decidedOn = (takes: Takes | null | undefined): keyof Takes | undefined => TAKES.find(key => isSet(takes?.[key]))
+export const isForAll = (takes: Takes | null | undefined): boolean => decidedOn(takes) === undefined
 
 const nameOf = (wrapper: string) => wrapper.slice(wrapper.lastIndexOf('.') + 1)
 
@@ -79,6 +82,6 @@ export const offered = (step: Step, type: StepType | undefined, frames: Frame[],
 }
 
 /** What it is set to, in a few words, such as `after 10s`. */
-export const told = ({ set, settings, output }: FrameSet): string => output !== undefined ? (isSet(set.matching) ? String(set.matching) : isSet(set.if) ? 'if' : 'any') : Object.entries(set)
+export const told = ({ set, settings, output }: FrameSet): string => output !== undefined ? (isSet(set.if) ? 'if' : String(set.type ?? set.matching ?? 'any')) : Object.entries(set)
   .map(([name, value]) => `${titleOf(name)} ${settings.properties?.[name]?.format === 'duration' ? shortOf(value) : toldOf(value)}`)
   .join(', ')

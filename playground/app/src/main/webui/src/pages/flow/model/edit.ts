@@ -146,13 +146,14 @@ export function setOption(text: string, step: string, option: Option, value: unk
 
 /* ── Where the failures of a step go ── */
 
-/** Which ones: those with a text, those for which another step gives true, or all. */
-export interface Takes { matching?: string | null; if?: string | null }
+/** Which ones: those of a type, those with a text, those for which another step gives true, or all. */
+export interface Takes { type?: string | null; matching?: string | null; if?: string | null }
+export const TAKES = ['type', 'matching', 'if'] as const
 
 /** Before one that takes them all, after which none is left. */
 export function addBranch(text: string, step: string, branch: string, takes: Takes): string {
   return edited(text, document => {
-    const { items } = branchesOf(document, step), last = items.findIndex(({ value }) => !isMap(value) || !['matching', 'if'].some(key => isGiven(value.get(key))))
+    const { items } = branchesOf(document, step), last = items.findIndex(({ value }) => !isMap(value) || !TAKES.some(key => isGiven(value.get(key))))
     items.splice(last < 0 ? items.length : last, 0, new Pair(new Scalar(branch), document.createNode(takes, { flow: true })))
   })
 }
@@ -160,7 +161,7 @@ export function addBranch(text: string, step: string, branch: string, takes: Tak
 export function setBranch(text: string, step: string, branch: string, takes: Takes): string {
   return edited(text, document => {
     const node = childOf(document, branchesOf(document, step), branch)
-    for (const key of ['matching', 'if'] as const) {
+    for (const key of TAKES) {
       isGiven(takes[key]) ? node?.set(key, takes[key]) : node?.delete(key)
       /* The quotes of an empty text would stay around the next one */
       const value = node?.get(key, true) as unknown

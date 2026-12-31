@@ -152,18 +152,20 @@ public record FlowDefinition(Optional<String> description, Map<String, Connectio
 
     /**
      * What takes some of the failures of a step, and gives them to those that follow it as an output of that step. Without anything, it takes
-     * them all.
+     * them all. It has one of these at most.
      *
+     * @param type the class of the exception, or of one that it comes from, such as {@code ConnectException}. It can be a parent of it
      * @param matching a regular expression, to find in the text of the failure
      * @param condition what gives true if it takes the failure: a step, or one of its outputs. It is {@code if} in a file
      */
     @JsonInclude(JsonInclude.Include.NON_EMPTY)
-    public record Branch(Optional<String> matching, @JsonProperty("if") Optional<String> condition)
+    public record Branch(Optional<String> type, Optional<String> matching, @JsonProperty("if") Optional<String> condition)
     {
-        private static final Branch ALL = new Branch(null, null);
+        private static final Branch ALL = new Branch(null, null, null);
 
         public Branch
         {
+            type = type == null ? Optional.empty() : type;
             matching = matching == null ? Optional.empty() : matching;
             condition = condition == null ? Optional.empty() : condition;
         }
