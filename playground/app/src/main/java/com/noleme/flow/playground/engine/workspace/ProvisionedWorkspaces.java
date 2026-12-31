@@ -37,7 +37,7 @@ public interface ProvisionedWorkspaces
 
         Optional<String> description();
 
-        /** One or two letters, or the name of a pictogram. By default, the letters of its name. */
+        /** One or two letters, or the name of a pictogram, then maybe a color, as in {@code truck:teal}. By default, the letters of its name. */
         Optional<String> badge();
 
         /** The YAML file of the connections that only it has, as a flow writes them. */

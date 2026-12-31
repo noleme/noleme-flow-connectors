@@ -11,7 +11,7 @@ enableAutoUnmount(afterEach)
 it('changes the connections of a workspace, and saves them with what else its text has', async () => {
   const saved: unknown[] = []
   vi.stubGlobal('fetch', vi.fn(async (url: string, options: RequestInit = {}) => {
-    const workspace = { id: 'team', name: 'Team', description: '', version: 3, yaml: YAML, flows: 1 }
+    const workspace = { id: 'team', name: 'Team', description: '', badge: '', version: 3, yaml: YAML, flows: 1 }
     if (options.method === 'PUT')
       saved.push(JSON.parse(String(options.body)))
     const payload = url.endsWith('/check') ? [{ name: 'store', type: 'web', config: {}, scope: 'WORKSPACE', problems: [] }, { name: 'of-all', type: 'web', config: {}, scope: 'EVERYWHERE', problems: [] }, { name: 'given', type: 'web', config: { token: { secret: 'SHOP_TOKEN' } }, scope: 'PROVISIONED', problems: [] }]
@@ -32,7 +32,7 @@ it('changes the connections of a workspace, and saves them with what else its te
   await page.get('.dropdown-item').trigger('click')
   await page.get('form').trigger('submit')
   await flushPromises()
-  expect(saved).toEqual([{ version: 3, name: 'Team', description: '', yaml: YAML.replace('base: a', 'base: b').trimEnd() + '\n  my-web:\n    type: web\n' }])
+  expect(saved).toEqual([{ version: 3, name: 'Team', description: '', badge: '', yaml: YAML.replace('base: a', 'base: b').trimEnd() + '\n  my-web:\n    type: web\n' }])
   expect(page.get('[type="submit"]').attributes('disabled')).toBeDefined()
   expect(page.get('.workspace-actions .btn-danger').attributes('disabled')).toBeDefined()
 })

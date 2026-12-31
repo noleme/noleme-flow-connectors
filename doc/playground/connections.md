@@ -119,6 +119,7 @@ playground:
 
 The playground creates the workspace at its next start, if there is none with this id. After that, it's like any other: change its flows in the page, as the files aren't read again.
 
+* `badge` is optional: one or two letters, or the name of a pictogram. A color can follow, as in `bank:teal`: `blue`, `teal`, `green`, `ochre`, `orange`, `red`, `pink` or `violet`.
 * `connections` is optional: a file with the connections that only this workspace has, under `connections:` as in a flow.
 * `enabled: false` leaves a workspace out.
 * `everyone: true` makes everyone who signs in an operator of the workspace. Otherwise, only admins and [members](team.md) can open it.
