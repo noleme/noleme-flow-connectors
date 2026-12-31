@@ -90,6 +90,8 @@ export interface Step {
   nonFatal?: boolean | null
   /** What it's called through, such as a retry, with the settings of each. */
   with?: Record<string, Record<string, unknown> | null> | null
+  /** Its failures that go on, by the name of their output. The first that takes one does: those that match a text, those for which another step gives true, or all. */
+  onError?: Record<string, { matching?: string | null; if?: string | null } | null> | null
   /** For a flow used as a step: what changes in its steps, by name, for this use only. */
   inside?: Record<string, Step | null> | null
 }
@@ -207,7 +209,7 @@ export interface StepType {
   outputs: Port[]
   /** A JSON schema. */
   settings: Setting
-  /** What else a step can have: `maxParallelism`, `nonFatal`, `with`. */
+  /** What else a step can have: `maxParallelism`, `nonFatal`, `with`, `onError`. */
   options: string[]
   /** The type of the connection that it uses, if any. */
   connection: string | null

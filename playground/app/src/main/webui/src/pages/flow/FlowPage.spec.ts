@@ -111,6 +111,49 @@ it('puts a retry around a step, and takes it off', async () => {
   expect(text()).toBe(YAML)
 })
 
+it('sends what a step fails for to others', async () => {
+  const FAILED = 'com.noleme.flow.connect.module.item.Failed'
+  const go = type('x.go', ['value']), over = { ...type('x.is-over', ['value']), outputs: [{ name: 'value', type: 'java.lang.Boolean' }] }
+  go.options.push('onError')
+  go.inputs[0]!.accepts.push(FAILED)
+  answers['/api/modules'] = [{ name: 'x', description: '', pictogram: null, connection: null, types: [type('x.start', []), go, over], wrappers: [] }]
+  answers['/api/flows/f'] = { id: 'f', name: 'flow', title: 'flow', workspace: 'default', version: 1, yaml: YAML.replace('in: b }', 'in: b }\n  over: { type: x.is-over, in: a }'), updatedAt: '', layout: {} }
+  const { page, canvas, text, act } = await open()
+  const wrap = async (index: number) => {
+    await act('add', { x: index, y: 0, after: 'b', at: null, link: null, isAround: true })
+    await page.findAll('.menu-type')[index]!.trigger('click')
+    await flushPromises()
+  }
+  const card = (name: string) => page.get(`[data-frame="onError.${name}"]`)
+  await wrap(1)
+  expect(text()).toContain('b: { type: x.go, in: a, onError: { failed: {} } }')
+  await act('link', 'b', 'failed', 'c', 'value')
+  expect(text()).toContain('c: { type: x.go, in: b.failed }')
+
+  await card('failed').get('input').setValue('value')
+  expect(card('failed').get('.setting-wrong').text()).toBe('The step already gives value')
+  await card('failed').get('input').setValue('late')
+  expect(text()).toContain('c: { type: x.go, in: b.late }')
+
+  await card('late').get('select').setValue('matching')
+  await card('late').get('[aria-label="matching"]').setValue('HTTP 404')
+  expect(text()).toContain('late: { matching: HTTP 404 }')
+  await card('late').get('select').setValue('if')
+  expect(card('late').findAll('select')[1]!.findAll('option').map(one => one.text())).toEqual(['Not linked', 'over: Boolean'])
+  await act('link', 'over', 'value', 'b', 'if late')
+  expect(text()).toContain('late: { if: over }')
+  await act('remove', [], (canvas.props('graph') as Graph).links.filter(link => link.input === 'if late'))
+  expect(text()).toContain('late: { if: "" }')
+
+  await wrap(1)
+  expect(text()).toContain('onError: { late: { if: "" }, failed: {} }')
+  await card('failed').get('[aria-label="Try failed sooner"]').trigger('click')
+  expect(text()).toContain('onError: { failed: {}, late: { if: "" } }')
+  await act('unframe', 'b', 'onError.failed')
+  await card('late').get('[aria-label="Remove late"]').trigger('click')
+  expect(text()).toContain('b: { type: x.go, in: a }\n  c: { type: x.go }')
+})
+
 it('adds a step after another, and takes it back', async () => {
   const { page, canvas, text, act } = await open()
   await act('add', { x: 0, y: 0, after: 'c', at: null, link: null })

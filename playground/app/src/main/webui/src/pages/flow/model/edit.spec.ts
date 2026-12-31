@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { addConnection, addStep, copySteps, link, pasteSteps, readFlow, removeConnection, removeSteps, renameConnection, renameStep, setConnectionSetting, setOption, setSetting, setWith } from '@/pages/flow/model/edit'
+import { addBranch, addConnection, addStep, copySteps, link, moveBranch, pasteSteps, readFlow, removeBranch, removeConnection, removeSteps, renameBranch, renameConnection, renameStep, setBranch, setConnectionSetting, setOption, setSetting, setWith } from '@/pages/flow/model/edit'
 
 const FLOW = `# The orders of a day
 description: Orders   # why
@@ -96,6 +96,43 @@ describe('a graph edit', () => {
     expect(readFlow(setWith(text, 'orders', ['resilience.retry'], undefined))).toEqual(readFlow(FLOW))
     /* Written by hand, with nothing after it */
     expect(readFlow(setWith('steps:\n  a:\n    with:\n      x.y:\n', 'a', ['x.y', 'z'], 1))!.steps!.a!.with).toEqual({ 'x.y': { z: 1 } })
+  })
+
+  it('sends the failures of a step to others', () => {
+    const branches = (text: string) => Object.entries(readFlow(text)!.steps!.checked!.onError ?? {})
+    let text = addBranch(FLOW, 'checked', 'other', {})
+    expect(text).toContain('    in: orders\n    onError: { other: {} }\n')
+    /* Before the one that would leave it nothing */
+    text = addBranch(text, 'checked', 'gone', { matching: '' })
+    text = addBranch(text, 'checked', 'late', { if: '' })
+    text = setBranch(text, 'checked', 'gone', { matching: 'HTTP 404' })
+    text = setBranch(text, 'checked', 'late', { if: 'rates' })
+    text = link(text, 'convert', 1, 'checked.gone')
+    expect(branches(text)).toEqual([['gone', { matching: 'HTTP 404' }], ['late', { if: 'rates' }], ['other', {}]])
+
+    expect(branches(moveBranch(text, 'checked', 'late', -1)).map(([name]) => name)).toEqual(['late', 'gone', 'other'])
+    expect(branches(moveBranch(text, 'checked', 'gone', 1)).map(([name]) => name)).toEqual(['late', 'gone', 'other'])
+    expect(moveBranch(text, 'checked', 'gone', -1)).toBe(text)
+    expect(branches(setBranch(text, 'checked', 'late', { matching: '' }))[1]).toEqual(['late', { matching: '' }])
+
+    const renamed = readFlow(renameBranch(text, 'checked', 'gone', 'unknown'))!.steps!
+    expect([Object.keys(renamed.checked!.onError!), renamed.convert!.in]).toEqual([['unknown', 'late', 'other'], ['checked.valid', 'checked.unknown']])
+    text = removeBranch(text, 'checked', 'gone')
+    expect(readFlow(text)!.steps!.convert!.in).toEqual(['checked.valid'])
+    text = removeBranch(removeBranch(text, 'checked', 'late'), 'checked', 'other')
+    expect(readFlow(text)!.steps!.checked).toEqual({ type: 'shop.check-orders', in: 'orders' })
+  })
+
+  it('follows what decides on a failure', () => {
+    const text = 'steps:\n  a: { type: x.y } # first\n  b:\n    type: x.y\n    onError:\n      404: { if: a.out } # gone\n      other:\n  c: { type: x.z, in: b.404 }\n'
+    const decides = (text: string, step = 'b') => readFlow(text)!.steps![step]!.onError!['404']
+    expect(renameStep(text, 'a', 'z')).toBe(text.replace('  a:', '  z:').replace('a.out', 'z.out'))
+    expect(decides(removeSteps(text, ['a']))).toEqual({ if: '' })
+    expect(decides(copySteps(text, ['b', 'c']))).toEqual({ if: '' })
+    expect(decides(pasteSteps(text, text, () => false).text, 'b-2')).toEqual({ if: 'a-2.out' })
+    expect(renameBranch(text, 'b', '404', 'gone')).toContain('gone: { if: a.out } # gone')
+    expect(readFlow('steps:\n  a: { onError: 3 }')).toBeNull()
+    expect(readFlow('steps:\n  a: { onError: { b: text } }')).toBeNull()
   })
 
   it('puts the connections of a flow before its steps', () => {

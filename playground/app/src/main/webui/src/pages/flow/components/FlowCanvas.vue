@@ -77,7 +77,7 @@ watch(() => [props.graph, props.selected, props.adding] as const, () => {
     target: link.to,
     targetHandle: link.input,
     selected: chosen.includes(link.id),
-    class: near(link),
+    class: `${link.isFailure ? 'of-failure ' : ''}${near(link)}`,
   }))
   edges.value.push(...props.graph.settings.map(link => ({
     id: link.id, source: link.from, sourceHandle: link.output, target: link.to, targetHandle: link.input,
@@ -240,6 +240,7 @@ defineExpose({ press, placeAt, center, recenter })
     <Panel position="top-left" class="canvas-legend">
       <span v-for="{ family, kinds } in families" :key="family" :class="`of-${family}`"><KindIcon v-for="kind in kinds" :key="kind" :kind="kind" />{{ FAMILY_NAMES[family] }}</span>
       <span v-if="graph.settings.length"><svg class="for-settings" width="18" height="4" aria-hidden="true"><path d="M1 2H18" /></svg>in a setting</span>
+      <span v-if="graph.links.some(link => link.isFailure)"><svg class="of-failure" width="18" height="4" aria-hidden="true"><path d="M1 2H18" /></svg>on error</span>
     </Panel>
     <Panel position="top-right" class="canvas-tools">
       <button type="button" class="btn-small" :disabled="!isEditable" title="You can also right-click the canvas" @click="openBelow"><AppIcon name="add" />Add a step</button>

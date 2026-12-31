@@ -43,6 +43,18 @@ describe('graphOf', () => {
     expect(rowsOf(steps[2]!)).toBe(3)
   })
 
+  it('links the failures of a step, and what decides on them', () => {
+    const steps = { s: { type: 'start' }, two: { type: 'split', in: 's', onError: { late: { if: 's' }, lost: { if: 'gone' }, other: null } }, one: { type: 'join', in: ['two.other', 'two.right'] } }
+    const { steps: views, links } = graphOf({ steps }, TYPES, [])
+    expect(links).toEqual([
+      { id: 'two/0', from: 's', output: 'value', to: 'two', input: 'value' },
+      { id: 'one/0', from: 'two', output: 'other', to: 'one', input: 'a', isFailure: true },
+      { id: 'one/1', from: 'two', output: 'right', to: 'one', input: 'b' },
+      { id: 'two/if late', from: 's', output: 'value', to: 'two', input: 'if late' },
+    ])
+    expect(views[1]!.around.map(frame => frame.output)).toEqual(['other', 'lost', 'late'])
+  })
+
   it('draws nothing from nothing', () => {
     expect(graphOf({}, TYPES, [])).toEqual({ steps: [], links: [], settings: [] })
   })

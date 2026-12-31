@@ -34,10 +34,13 @@ function named<T extends Connection>(section: unknown): Record<string, T> | null
   return Object.values(all).every(one => isStep(one)) ? all : null
 }
 
-const isStep = (one: unknown): boolean => isRecord(one) && [one.config, one.with, one.inside].every(part => isRecord(part ?? {})) && Object.values(one.inside ?? {}).every(inner => isStep(inner ?? {}))
+const isStep = (one: unknown): boolean => isRecord(one) && [one.config, one.with, one.inside, one.onError, ...Object.values(one.onError ?? {})].every(part => isRecord(part ?? {})) && Object.values(one.inside ?? {}).every(inner => isStep(inner ?? {}))
 
 /** Those that a step takes its values from, in the order of its inputs. */
 export const refs = (step: Step): string[] => (step.in === undefined || step.in === null ? [] : [step.in].flat()).map(ref => String(ref ?? ''))
+
+/** Those that decide on its failures, by the name of the output that these go to. */
+export const conditions = (step: Step): [branch: string, ref: string][] => Object.entries(step.onError ?? {}).flatMap(([name, takes]) => takes?.if === undefined || takes.if === null ? [] : [[name, String(takes.if)]])
 
 export const stepOf = (ref: string): string => ref.split('.')[0]!
 
@@ -139,6 +142,69 @@ export function setOption(text: string, step: string, option: Option, value: unk
       map.set(option, isPlain(value) ? value : document.createNode(value, { flow: true }))
     prune(document, step)
   })
+}
+
+/* ── Where the failures of a step go ── */
+
+/** Which ones: those with a text, those for which another step gives true, or all. */
+export interface Takes { matching?: string | null; if?: string | null }
+
+/** Before one that takes them all, after which none is left. */
+export function addBranch(text: string, step: string, branch: string, takes: Takes): string {
+  return edited(text, document => {
+    const { items } = branchesOf(document, step), last = items.findIndex(({ value }) => !isMap(value) || !['matching', 'if'].some(key => isGiven(value.get(key))))
+    items.splice(last < 0 ? items.length : last, 0, new Pair(new Scalar(branch), document.createNode(takes, { flow: true })))
+  })
+}
+
+export function setBranch(text: string, step: string, branch: string, takes: Takes): string {
+  return edited(text, document => {
+    const node = childOf(document, branchesOf(document, step), branch)
+    for (const key of ['matching', 'if'] as const) {
+      isGiven(takes[key]) ? node?.set(key, takes[key]) : node?.delete(key)
+      /* The quotes of an empty text would stay around the next one */
+      const value = node?.get(key, true) as unknown
+      if (isScalar(value))
+        delete value.type
+    }
+  })
+}
+
+/** What followed it follows it under its new name. */
+export function renameBranch(text: string, step: string, from: string, to: string): string {
+  return edited(text, document => {
+    const key = branchesOf(document, step).items.find(one => keyOf(one) === from)?.key
+    if (isScalar(key))
+      key.value = to
+    eachRefs(document, all => all.map(ref => ref === `${step}.${from}` ? `${step}.${to}` : ref))
+  })
+}
+
+/** What followed it isn't linked any more. */
+export function removeBranch(text: string, step: string, branch: string): string {
+  return edited(text, document => {
+    const branches = branchesOf(document, step)
+    branches.items = branches.items.filter(one => keyOf(one) !== branch)
+    if (!branches.items.length)
+      mapOf(document, step).delete('onError')
+    eachRefs(document, all => all.map(ref => ref === `${step}.${branch}` ? '' : ref))
+  })
+}
+
+/** @param by -1 for it to be tried before the one that comes before it, and 1 for after the next one */
+export function moveBranch(text: string, step: string, branch: string, by: -1 | 1): string {
+  return edited(text, document => {
+    const { items } = branchesOf(document, step), at = items.findIndex(one => keyOf(one) === branch)
+    if (items[at + by])
+      items.splice(at + by, 0, ...items.splice(at, 1))
+  })
+}
+
+function branchesOf(document: Document.Parsed, step: string): YAMLMap {
+  const map = mapOf(document, step)
+  if (!isMap(map.get('onError', true)))
+    map.set('onError', document.createNode({}, { flow: true }))
+  return map.get('onError', true) as unknown as YAMLMap
 }
 
 /** A step inside is as its flow says again. */
@@ -331,12 +397,16 @@ function prune(document: Document.Parsed, at: string) {
 
 function eachRefs(document: Document.Parsed, change: (all: string[]) => string[]) {
   for (const { value } of stepsOf(document).items) {
-    if (!isMap(value) || !value.has('in'))
+    if (!isMap(value))
       continue
-    const all = refs(value.toJS(document) as Step)
-    const next = change(all)
+    const step = value.toJS(document) as Step, all = refs(step), next = change(all)
     if (next.some((ref, index) => ref !== all[index]))
       setRefs(document, value, next)
+    for (const [branch, ref] of conditions(step)) {
+      const [changed] = change([ref])
+      if (changed !== ref)
+        childOf(document, value.get('onError', true) as unknown as YAMLMap, branch)!.set('if', changed)
+    }
   }
 }
 
@@ -357,4 +427,5 @@ function setRefs(document: Document.Parsed, step: YAMLMap, all: string[]) {
 }
 
 const keyOf = (pair: Pair<unknown, unknown>): string => String(isScalar(pair.key) ? pair.key.value : pair.key)
+const isGiven = (value: unknown) => value !== undefined && value !== null
 const isPlain = (value: unknown) => value === null || typeof value !== 'object'

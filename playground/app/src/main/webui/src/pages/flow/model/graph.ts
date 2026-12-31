@@ -1,7 +1,7 @@
 import type { FlowDefinition, Place, Problem, RunInput, Step, StepType } from '@/domain/flow'
-import { around, offered, type Frame, type FrameSet } from '@/pages/flow/model/around'
+import { around, conditionOf, offered, type Frame, type FrameSet } from '@/pages/flow/model/around'
 import { changed, problemsOf } from '@/pages/flow/model/changes'
-import { refs, stepOf } from '@/pages/flow/model/edit'
+import { conditions, refs, stepOf } from '@/pages/flow/model/edit'
 import type { InsideView } from '@/pages/flow/model/inside'
 import { arrange, settle, type Size } from '@/pages/flow/model/layout'
 
@@ -33,6 +33,7 @@ export interface LinkView {
   output: string
   to: string
   input: string
+  isFailure?: true
 }
 
 /** An input of the run that a step has in a setting: nothing goes through it, and the text of the setting makes it. */
@@ -58,11 +59,22 @@ export function graphOf(definition: FlowDefinition, types: Map<string, StepType>
   const links = names.flatMap(name => refs(steps[name]!).flatMap((ref, index): LinkView[] => {
     const from = stepOf(ref), port = ref.slice(from.length + 1)
     const source = views.get(from), input = views.get(name)!.inputs[index]
-    if (!source || !input || !source.outputs.length)
+    if (!source || !input)
       return []
-    const output = source.outputs.find(one => one.name === port) ?? source.outputs[0]!
-    return [{ id: `${name}/${index}`, from, output: output.name, to: name, input: input.name }]
+    if (source.around.some(frame => frame.output === port))
+      return [{ id: `${name}/${index}`, from, output: port, to: name, input: input.name, isFailure: true }]
+    const output = source.outputs.find(one => one.name === port) ?? source.outputs[0]
+    return !output ? [] : [{ id: `${name}/${index}`, from, output: output.name, to: name, input: input.name }]
   }))
+
+  for (const name of names) {
+    for (const [branch, ref] of conditions(steps[name]!)) {
+      const from = stepOf(ref), source = views.get(from), input = conditionOf(branch)
+      const output = source?.outputs.find(one => one.name === ref.slice(from.length + 1)) ?? source?.outputs[0]
+      if (output)
+        links.push({ id: `${name}/${input}`, from, output: output.name, to: name, input })
+    }
+  }
 
   const settings = inputs.flatMap(({ step, takenBy }): SettingView[] => {
     const output = views.get(step)?.outputs[0]

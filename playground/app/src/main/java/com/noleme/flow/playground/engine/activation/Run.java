@@ -10,6 +10,7 @@ import com.noleme.flow.connect.module.definition.InvalidFlow.Problem;
 import com.noleme.flow.connect.module.graph.Checked;
 import com.noleme.flow.connect.module.graph.FlowTypes;
 import com.noleme.flow.connect.module.graph.OpenConnections;
+import com.noleme.flow.connect.module.item.Failed;
 import com.noleme.flow.connect.module.run.StepPath;
 import com.noleme.flow.io.output.Output;
 import com.noleme.flow.listener.FlowListener;
@@ -351,7 +352,7 @@ final class Run
             boolean isStopped = this.stopped.get() != null && (Thread.interrupted() || e.getCause() instanceof InterruptedException);
             var cause = e instanceof RunException && e.getCause() != null ? e.getCause() : e;
             var step = StepPath.stepOf(String.valueOf(e.getMessage()));
-            return new Result(isStopped ? State.STOPPED : State.FAILED, this.log.outcome(List.of(new Problem(step, Optional.empty(), isStopped ? "It was stopped" : Outcome.told(cause))), results), Optional.empty(), false);
+            return new Result(isStopped ? State.STOPPED : State.FAILED, this.log.outcome(List.of(new Problem(step, Optional.empty(), isStopped ? "It was stopped" : Failed.told(cause))), results), Optional.empty(), false);
         }
         finally {
             LogCapture.CURRENT.remove();

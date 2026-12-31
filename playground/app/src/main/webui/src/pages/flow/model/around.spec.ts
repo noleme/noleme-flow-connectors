@@ -24,6 +24,21 @@ it('offers what the type can have, and the step has not', () => {
   expect(offered({}, undefined, frames)).toEqual([])
 })
 
+it('has a wrapper for each output of the failures, the first that is tried the closest', () => {
+  const step = { nonFatal: true, with: { 'safe.retry': {} }, onError: { gone: { matching: 'HTTP 404' }, late: { if: 'is-late' }, other: null } }
+  const all = around(step, frames)
+  expect(all.map(({ id, input, output }) => [id, input, output])).toEqual([['nonFatal', undefined, undefined], ['onError.other', undefined, 'other'], ['onError.late', 'if late', 'late'], ['onError.gone', undefined, 'gone'], ['safe.retry', undefined, undefined]])
+  expect(all.map(told)).toEqual(['', 'any', 'if', 'HTTP 404', ''])
+})
+
+it('offers one output for all the failures, and as many as it takes for some', () => {
+  const type = typeWith('onError')
+  expect(namesOf(offered({}, type, frames))).toEqual(['on error', 'on error, matching', 'on error, if'])
+  expect(namesOf(offered({ onError: { gone: { matching: '' } } }, type, frames))).toHaveLength(3)
+  expect(namesOf(offered({ onError: { other: null } }, type, frames))).toEqual(['on error, matching', 'on error, if'])
+  expect(offered({}, type, frames, true)).toEqual([])
+})
+
 it('tells what it is set to', () => {
   const [limit] = around({ with: { 'safe.limit': { after: 'PT1M30S', maxCalls: 4 } } }, frames)
   expect(told(limit!)).toBe('after 1m30s, max calls 4')

@@ -1,5 +1,5 @@
 const CLASS = String.raw`(?:[\w$]+\.)+[A-Z][\w$]*`
-/* How the server joins an exception to its cause, in Outcome.told. Someone's own sentence can have these words too */
+/* How the server joins an exception to its cause, in Failed.told. Someone's own sentence can have these words too */
 const CAUSE = new RegExp(`, because of (?=${CLASS}(?::|, because of |$))`)
 const THROWN = new RegExp(`^(${CLASS})(?:: ?|$)`)
 /* One that only wraps another has the name of that one as its message */

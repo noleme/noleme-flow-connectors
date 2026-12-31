@@ -1,7 +1,7 @@
 import type { Edge } from '@xyflow/vue'
 import { flushPromises, mount } from '@vue/test-utils'
 import { expect, it, vi } from 'vitest'
-import type { StepType } from '@/domain/flow'
+import type { Step, StepType } from '@/domain/flow'
 import FlowCanvas from '@/pages/flow/components/FlowCanvas.vue'
 import { framesOf } from '@/pages/flow/model/around'
 import { graphOf } from '@/pages/flow/model/graph'
@@ -66,6 +66,23 @@ it('puts something around the step that is selected, and takes it off', async ()
   expect(canvas.emitted('unframe')).toEqual([['b', 'x.retry']])
   await canvas.setProps({ isEditable: false })
   expect(canvas.findAll('.frame-add')).toHaveLength(0)
+  canvas.unmount()
+})
+
+it('has ports on what goes on when a step fails', async () => {
+  const canvas = canvasOf([])
+  const failing = (onError: Step['onError']) => graphOf({ steps: { a: { type: 'x.go' }, b: { type: 'x.go', onError }, c: { type: 'x.go', in: 'b.late' } } }, new Map([['x.go', TYPE]]), [{ step: 'b', setting: 'onError.other', message: 'is wrong' }])
+  await canvas.setProps({ graph: failing({ late: { if: 'a' }, other: {} }), given: { b: { late: 3 } } })
+  await flushPromises()
+  const ports = () => canvas.findAll('.frame .vue-flow__handle').map(port => [port.attributes('data-handleid'), port.classes('target')])
+  expect(ports()).toEqual([['other', false], ['if late', true], ['late', false]])
+  expect(canvas.findAll('.frame-output').map(one => one.text())).toEqual(['other', 'late 3'])
+  expect(canvas.findAll('.frame.wrong')).toHaveLength(1)
+  /* What decides is a value like any other */
+  expect((canvas.findComponent({ name: 'VueFlow' }).props('edges') as Edge[]).map(edge => [edge.id, edge.class])).toEqual([['c/0', 'of-failure '], ['b/if late', '']])
+  expect(canvas.get('.canvas-legend').text()).toContain('on error')
+  await canvas.setProps({ graph: failing({ late: { matching: 'x' }, other: {} }) })
+  expect(ports()).toEqual([['other', false], ['late', false]])
   canvas.unmount()
 })
 

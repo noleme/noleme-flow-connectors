@@ -11,9 +11,7 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.Objects;
 import java.util.function.UnaryOperator;
-import java.util.stream.Stream;
 
 /**
  * What came out of an activation.
@@ -26,9 +24,6 @@ public record Outcome(List<Problem> problems, Map<String, Kept> results, Map<Str
 {
     public static final Outcome NONE = new Outcome(List.of(), Map.of(), Map.of(), Map.of());
 
-    /* A cause can lead back to itself */
-    private static final int DEEPEST = 20;
-
     /** With as much of each value as fits in that many bytes. */
     public Outcome within(int bytes)
     {
@@ -40,19 +35,6 @@ public record Outcome(List<Problem> problems, Map<String, Kept> results, Map<Str
         var part = new LinkedHashMap<>(all);
         part.replaceAll((_, one) -> change.apply(one));
         return part;
-    }
-
-    /** Tells a failure with what is behind it, which can be the only part to say why: a pool can't connect, because the server isn't there. */
-    public static String told(Throwable failure)
-    {
-        var told = new StringBuilder(failure.toString());
-        Stream.iterate(failure, Objects::nonNull, Throwable::getCause)
-            .limit(DEEPEST)
-            /* Many repeat the message of their cause */
-            .filter(cause -> told.indexOf(cause.getMessage() == null ? cause.toString() : cause.getMessage()) < 0)
-            .forEach(cause -> told.append(", because of ").append(cause))
-        ;
-        return told.toString();
     }
 
     /** With another reason for its end. */

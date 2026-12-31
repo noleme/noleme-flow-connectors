@@ -276,7 +276,12 @@ quarkus:
           s3.open, and may have in (the step it takes its value from, or a list of them; name.output for one that gives several),
           config (its settings), connection (when several are of its type), maxParallelism, nonFatal, and with (wrappers, such as
           resilience.retry). The type flows.NAME is another flow, as a step: under inside, by the names of its steps, are changes to
-          them (config, connection, maxParallelism, nonFatal, with), for that use only. Under connections are those of the flow only. To change a flow: read it, read the modules of the steps
+          them (config, connection, maxParallelism, nonFatal, with), for that use only. Under connections are those of the flow only.
+          onError sends what a step fails for to others, each kind to an output of its own, as in onError: { gone: { matching: returned 404 },
+          late: { if: is-late }, other: {} }. gone takes the errors whose text has that, or matches it as a regular expression, late the
+          values for which the step is-late gives true, and other all the rest: the first that takes a failure is the only one. Another
+          step then has in: name.gone, and is given the error, a text, and the value. A failure that none takes stops the run, or only
+          loses its value with nonFatal, which leaves it in the log. To change a flow: read it, read the modules of the steps
           you need, change the text, check it, then save it. Someone may have it open in the page: they see a new version when they
           open it again. A run is for real. A flow can also run by itself, at times or all the time: setSchedule. Programs can call one that is an API: setApi. A connection that several flows need is shared by their workspace: saveConnections sets it up,
           and in the default workspace it's for the flows of all of them.
