@@ -1,5 +1,6 @@
 package com.noleme.flow.connect.wikidata;
 
+import com.noleme.flow.connect.commons.internal.Causes;
 import com.noleme.flow.connect.wikidata.Term.Entity;
 import com.noleme.flow.connect.wikidata.Term.Text;
 import com.noleme.flow.connect.wikidata.Term.Value;
@@ -235,7 +236,8 @@ public final class Wikidata implements AutoCloseable
             throw this.tooSlow();
         }
         catch (ExecutionException e) {
-            if (e.getCause() instanceof HttpTimeoutException)
+            /* It is under others once the answer has started to come */
+            if (Causes.find(e, HttpTimeoutException.class).isPresent())
                 throw this.tooSlow();
             throw new IOException("Wikidata can't be read, or answers with more than " + this.properties.largestAnswer() + " bytes: " + e.getCause().getMessage(), e.getCause());
         }

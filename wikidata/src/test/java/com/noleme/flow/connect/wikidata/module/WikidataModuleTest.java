@@ -262,6 +262,14 @@ class WikidataModuleTest
         }
     }
 
+    @Test
+    void anAnswerThatIsCutIsNotAShortOne()
+    {
+        this.web.put("/sparql", FakeWeb.cut(200, "{"));
+        var why = assertThrows(IOException.class, () -> new WikidataQuery(this.wikidata, "SELECT …").extract()).getMessage();
+        assertTrue(why.startsWith("Wikidata can't be read, or answers with more than "), why);
+    }
+
     private WikidataProperties asked(Duration timeout)
     {
         var usual = WikidataProperties.DEFAULT;
