@@ -25,6 +25,7 @@ import java.util.Optional;
 import java.util.concurrent.atomic.AtomicInteger;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class KafkaModuleTest
 {
@@ -53,6 +54,26 @@ class KafkaModuleTest
             }
             assertEquals(committed, this.broker.committed("orders", 0));
         }
+    }
+
+    @ParameterizedTest @EnumSource
+    void aRunThatIsEndedBeforeItsLimit(Runner runner) throws Exception
+    {
+        this.broker.send("orders", 0, "o");
+        var flow = this.flow("""
+            steps:
+              records: { type: kafka.read, config: { topic: orders, group: totals, limit: 2, timed: false } }
+              all: { type: flow.all, in: records }
+              result: { type: flow.collect, in: all, config: { name: read } }
+            """);
+        try (var connections = flow.connect(NO_SECRETS)) {
+            var run = runner.start(flow.build(connections.and()));
+            while (this.broker.delivered("orders") == 0)
+                Thread.sleep(5);
+            assertTrue(run.end(Duration.ofSeconds(20)));
+            assertEquals(1, ((List<?>) run.output().get("read")).size());
+        }
+        assertEquals(1, this.broker.committed("orders", 0));
     }
 
     /* Nothing comes after them. The run is ended then, which gives what it kept */
