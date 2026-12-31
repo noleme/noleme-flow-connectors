@@ -39,6 +39,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.Semaphore;
 import java.util.stream.Collectors;
@@ -160,7 +161,7 @@ public class Endpoints
                 problems.add(Problem.ofFlow("it has no result to send back: add a flow.collect step"));
             else if (!checked.results().containsKey(endpoint.result()))
                 problems.add(Problem.ofFlow("it has no result named " + endpoint.result() + ". It has " + String.join(", ", checked.results().keySet())));
-            problems.addAll(problemsOfInputs(checked, endpoint, flow.at(ZonedDateTime.now())));
+            problems.addAll(problemsOfInputs(checked, endpoint, flow.asIfStarted(ZonedDateTime.now())));
             return problems;
         }
         catch (InvalidFlow e) {
@@ -239,12 +240,13 @@ public class Endpoints
             /* It can take time, which the answer doesn't wait for */
             over.thenRunAsync(ready::close, Thread::startVirtualThread);
             var inputs = inputs(ready.flow().inputs(), endpoint, given);
+            var id = UUID.randomUUID().toString();
             var now = ZonedDateTime.now();
-            var run = ready.flow().forRun(inputs, flow.at(now));
+            var run = ready.flow().forRun(inputs, flow.at(now).started(id, now.toInstant()));
             /* Of a setting that takes an input, for the value that this call gives */
             if (!run.problems().isEmpty())
                 throw new InvalidFlow(run.problems());
-            return this.scheduler.call(flow, run, ready.connections(), inputs, now, this.properties.timeout(), () -> over.complete(null));
+            return this.scheduler.call(id, flow, run, ready.connections(), inputs, now, this.properties.timeout(), () -> over.complete(null));
         }
         catch (RuntimeException | Error e) {
             over.complete(null);

@@ -26,6 +26,7 @@ import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.ZonedDateTime;
 import java.time.format.DateTimeFormatter;
+import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.LinkedHashMap;
@@ -33,6 +34,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import java.util.UUID;
 import java.util.function.Predicate;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
@@ -123,7 +125,7 @@ public final class JavaWriter
     /** Whether it is made from the time of the run. */
     boolean isOfNow(String variable)
     {
-        return this.variable(variable) instanceof CoreVariable core && core.inJava().isPresent();
+        return this.variable(variable) instanceof CoreVariable core && core.inJava().filter(java -> java.startsWith(NOW + ".")).isPresent();
     }
 
     JavaTypes types()
@@ -249,8 +251,8 @@ public final class JavaWriter
     /** One that is neither of the time nor of the flow has its example, to replace. */
     private String valueOf(VariableProvider variable)
     {
-        /* For its import, if it is in the text */
-        this.types.name(DateTimeFormatter.class);
+        /* For their imports, if they are in the text */
+        List.of(DateTimeFormatter.class, ChronoUnit.class, UUID.class).forEach(this.types::name);
         if (variable instanceof CoreVariable core)
             return core.inJava().orElseGet(() -> this.values.of(core.valueFor(this.known).<Object>map(value -> value).orElse(core.example())));
         return this.values.ofAny(variable.example(), variable.example().getClass(), "");

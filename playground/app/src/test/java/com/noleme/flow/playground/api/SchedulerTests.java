@@ -15,6 +15,7 @@ import java.time.ZonedDateTime;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.UUID;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.stream.IntStream;
 
@@ -115,7 +116,7 @@ abstract class SchedulerTests extends RunningPlayground
         for (int i = 0; i < 20; i++)
         {
             var isOver = new AtomicBoolean();
-            var called = this.scheduler.call(flow, checked, connections, inputs, now, PATIENCE, () -> isOver.set(true));
+            var called = this.scheduler.call(UUID.randomUUID().toString(), flow, checked, connections, inputs, now, PATIENCE, () -> isOver.set(true));
             assertTrue(isOver.get(), "call " + i);
             assertEquals(State.SUCCEEDED, called.state());
         }

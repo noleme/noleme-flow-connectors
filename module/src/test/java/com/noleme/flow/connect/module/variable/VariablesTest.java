@@ -12,6 +12,7 @@ import com.noleme.flow.connect.module.type.NodeType;
 import org.junit.jupiter.api.Test;
 
 import java.math.BigDecimal;
+import java.time.Instant;
 import java.time.ZonedDateTime;
 import java.util.List;
 import java.util.Map;
@@ -49,6 +50,18 @@ class VariablesTest
         assertEquals(List.of(), flow.inputs());
         assertThrows(IllegalStateException.class, flow::build);
         assertEquals("2027-01-06 00-30-00 f1 orders The orders winter 1.50, not ${now.date}", run(flow.forRun(Map.of(), RUN)));
+    }
+
+    /* It was for a time, and starts later */
+    @Test
+    void whatIsKnownOnceARunStartsHasNoValueBefore() throws Exception
+    {
+        var flow = textOf(TYPES, "${now.instant} ${run.uid} ${run.started-at}");
+        assertEquals(List.of(), flow.problems());
+        var started = RUN.started("r1", Instant.parse("2027-01-05T23:42:10.123456Z"));
+        assertEquals("2027-01-05T23:30:00Z r1 2027-01-05T23:42:10Z", run(flow.forRun(Map.of(), started)));
+        assertEquals("r1", run(textOf(TYPES, "${run.uid}").forRun(Map.of(), started.named("other"))));
+        assertEquals(List.of("run.uid", "run.started-at"), flow.forRun(Map.of(), RUN).problems().stream().map(problem -> problem.message().replaceAll(".*\\$\\{(.*)}, and this run has no value for it.*", "$1")).toList());
     }
 
     @Test
@@ -99,7 +112,7 @@ class VariablesTest
     {
         assertEquals("orders-2027-01-06 at 1.50, ${else}", TYPES.variables().fill("${flow.name}-${now.date} at ${app.rate}, ${else}", RUN));
         assertEquals("there is no value for ${flow.name}", assertThrows(IllegalStateException.class, () -> TYPES.variables().fill("${flow.name}", RunContext.now())).getMessage());
-        assertEquals(List.of("now.date", "now.time", "flow.uid", "flow.name", "flow.title", "shop.season", "app.rate"), TYPES.variables().describe().stream().map(one -> one.name()).toList());
+        assertEquals(List.of("now.date", "now.time", "now.instant", "flow.uid", "flow.name", "flow.title", "run.uid", "run.started-at", "shop.season", "app.rate"), TYPES.variables().describe().stream().map(one -> one.name()).toList());
     }
 
     private record Fixed(String name, Object example, Function<RunContext, Optional<?>> value) implements VariableProvider

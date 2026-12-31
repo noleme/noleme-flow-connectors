@@ -71,14 +71,14 @@ A file can also be in JSON, with the same names. `FlowDefinition.ofYaml(text)` r
 
 ### Variables
 
-`${now.date}`, `${now.time}`, `${flow.uid}`, `${flow.name}` and `${flow.title}` [need no input](15-playground-steps.md#variables). Tell the run what they are made from:
+`${now.*}`, `${flow.*}` and `${run.*}` [need no input](15-playground-steps.md#variables). Tell the run what they are made from:
 
 ```java
 var run = new RunContext(Optional.empty(), Optional.of("orders-of-the-day"), Optional.empty(), ZonedDateTime.now());
 return TYPES.check(FlowDefinition.read(file)).forRun(inputs, run);
 ```
 
-With `forRun(inputs)` alone, the date and the time are those of the call, and `flow.*` has no value. A run that uses a variable without a value has a problem that says so.
+With `forRun(inputs)` alone, the date and the time are those of the call, and `flow.*` and `run.*` have no value. For `run.*`, give the run an id and its start: `run.started(id, Instant.now())`. A run that uses a variable without a value has a problem that says so.
 
 You can also [add your own](#your-own-variables).
 
@@ -238,7 +238,7 @@ It supports the steps of every connector, and [your own](#your-own-steps):
 
 * a flow that is a step is a method of its own, such as `ordersOfTheDay(store, day).right()`
 * `${key}` in a setting is the argument that has its value, as in `"reports/" + name + ".csv"` or `pages.intValueExact()`. In SQL, `${key}` stays in the text, and the value is passed separately: `Map.of("day", day)`
-* a variable is an argument too. `main` gives the date and the time at which it runs. For `flow.*`, it has what you pass as a `RunContext` to `toJava`, and for [your own variables](#your-own-variables), their example, which you replace
+* a variable is an argument too. `main` gives the date and the time at which it runs, and a new `run.uid` each time. For `flow.*`, it has what you pass as a `RunContext` to `toJava`, and for [your own variables](#your-own-variables), their example, which you replace
 * `flow.sample` logs the first values
 
 If some steps only exist in your application, say which ones: `toJava("orders-of-the-day", type -> type.getPackageName().startsWith("com.example.app"))` writes them as comments, along with the steps that depend on them.
@@ -401,4 +401,4 @@ Any setting can then use `${acme.quarter}`.
 
 * A name can only be used once: `new FlowTypes(…)` fails if two variables have the same one. Start yours with a word of your own, such as `acme`.
 * Flows are checked with the example before they run. It's a `String`, a `BigDecimal` or a `LocalDate`, and the values have to be of the same class.
-* `RunContext` has the time of the run, and the id, the name and the title of the flow when they are known. Return `Optional.empty()` if there is no value: the run is then refused.
+* `RunContext` has the time of the run, and when they are known, the id, the name and the title of the flow, and the id and the start of the run. Return `Optional.empty()` if there is no value: the run is then refused.
