@@ -95,8 +95,10 @@ abstract class WorkspaceTests extends RunningPlayground
         request().body(edited).put("/api/workspaces/{id}", id).then().statusCode(409);
         request().body(Map.of("version", 2, "name", "Renamed", "description", "", "yaml", "steps: { a: { type: b } }")).put("/api/workspaces/{id}", id).then().statusCode(400).body("status.message", equalTo("A workspace can only have connections, not steps"));
         request().body(Map.of("version", 2, "name", "Renamed", "description", "", "badge", "a b", "yaml", "")).put("/api/workspaces/{id}", id).then().statusCode(400);
-        request().body(Map.of("version", 2, "name", "Renamed", "description", "", "badge", "truck", "yaml", "")).put("/api/workspaces/{id}", id).then().statusCode(200).body("payload.badge", equalTo("truck"));
-        request().get("/api/workspaces").then().body("payload.find { it.id == '" + id + "' }.badge", equalTo("truck"));
+        request().body(Map.of("version", 2, "name", "Renamed", "description", "", "badge", "truck:", "yaml", "")).put("/api/workspaces/{id}", id).then().statusCode(400);
+        request().body(Map.of("version", 2, "name", "Renamed", "description", "", "badge", "truck:#fff", "yaml", "")).put("/api/workspaces/{id}", id).then().statusCode(400);
+        request().body(Map.of("version", 2, "name", "Renamed", "description", "", "badge", "truck:teal", "yaml", "")).put("/api/workspaces/{id}", id).then().statusCode(200).body("payload.badge", equalTo("truck:teal"));
+        request().get("/api/workspaces").then().body("payload.find { it.id == '" + id + "' }.badge", equalTo("truck:teal"));
         request().body(Map.of("version", 3, "name", "Renamed", "description", "", "badge", "truck", "yaml", "connections: { a: { type: files, config: { path: /tmp } }, b: { type: files } }")).put("/api/workspaces/{id}", id).then().statusCode(200);
         request().get("/api/workspaces").then().body("payload.find { it.id == '" + id + "' }.connections", equalTo(2));
 
