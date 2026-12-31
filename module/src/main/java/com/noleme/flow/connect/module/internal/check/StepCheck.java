@@ -6,6 +6,7 @@ import com.noleme.flow.connect.module.definition.InvalidFlow.Problem;
 import com.noleme.flow.connect.module.internal.check.Catalogue.Declared;
 import com.noleme.flow.connect.module.internal.core.CoreModule;
 import com.noleme.flow.connect.module.internal.settings.Settings;
+import com.noleme.flow.connect.module.item.Failed;
 import com.noleme.flow.connect.module.settings.None;
 import com.noleme.flow.connect.module.type.NodeType.Port;
 import com.noleme.flow.connect.module.type.WrapperType;
@@ -19,6 +20,8 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.regex.Pattern;
+import java.util.regex.PatternSyntaxException;
+import java.util.stream.Stream;
 
 /**
  * Finds what is wrong with one step, and gets it ready.
@@ -35,6 +38,7 @@ final class StepCheck
 
     /* A dot is for its outputs, and noleme-flow uses # and / in the path of a node */
     private static final Pattern NAME = Pattern.compile("[\\w-]+");
+    private static final String NAMED = "a name is made of letters, digits, - and _";
 
     private StepCheck(String name, FlowDefinition.Step step, Set<String> open, Around around)
     {
@@ -64,7 +68,7 @@ final class StepCheck
     private Optional<ReadyStep> check()
     {
         if (!NAME.matcher(this.name).matches())
-            this.tell("a name is made of letters, digits, - and _");
+            this.tell(NAMED);
         var ports = this.around.portsOf(this.name, this.step);
         if (ports.isEmpty())
             this.tell(this.step.type() == null ? "has no type" : (this.around.within().contains(this.step.type()) ? "a flow can't be a step of itself: " : "there is no type ") + this.step.type());
@@ -118,7 +122,11 @@ final class StepCheck
             return Optional.empty(); /* told by that step */
 
         var outputs = ports.get().outputs();
-        var output = outputs.stream().filter(port -> dot < 0 ? outputs.size() == 1 : port.name().equals(in.substring(dot + 1))).findFirst();
+        var branches = other.onError().keySet().stream().map(branch -> new Port(branch, Failed.class));
+        var output = dot < 0
+            ? outputs.stream().filter(_ -> outputs.size() == 1).findFirst()
+            : Stream.concat(outputs.stream(), branches).filter(port -> port.name().equals(in.substring(dot + 1))).findFirst()
+        ;
         if (output.isEmpty())
         {
             this.tell(from + " gives " + (outputs.isEmpty() ? "nothing" : names(outputs) + (dot < 0 ? ": which one?" : ", not " + in)));
@@ -142,8 +150,11 @@ final class StepCheck
             this.tell("with can't be used on " + this.step.type() + ", which is of the kind " + type.kind());
         if (!this.step.inside().isEmpty())
             this.tell("inside is for a flow, and " + this.step.type() + " isn't one");
+        if (!this.step.onError().isEmpty() && !options.contains("onError"))
+            this.tell("onError can't be used on " + this.step.type() + ", which is of the kind " + type.kind());
+        var conditions = this.branches(type.outputs());
         var wrappings = this.wrappings();
-        return this.read(declared.read(this.step.config()), "").map(settings -> new ReadyStep.OfModule<>(this.step, declared, settings, links, connection, wrappings));
+        return this.read(declared.read(this.step.config()), "").map(settings -> new ReadyStep.OfModule<>(this.step, declared, settings, links, connection, wrappings, conditions));
     }
 
     /** The one that the step names, or the only one there is. Without any, the application may give its own. */
@@ -210,6 +221,51 @@ final class StepCheck
         };
     }
 
+    /** What its error branches depend on, by the names of those that do. */
+    private Map<String, Link> branches(List<Port> outputs)
+    {
+        Map<String, Link> conditions = new LinkedHashMap<>();
+        var last = Optional.<String>empty();
+        for (var one : this.step.onError().entrySet())
+        {
+            var name = one.getKey();
+            var path = "onError." + name;
+            var matching = one.getValue().matching();
+            var condition = one.getValue().condition();
+            if (!NAME.matcher(name).matches())
+                this.tell(path, NAMED);
+            if (names(outputs).contains(name))
+                this.tell(path, "is already what " + this.step.type() + " gives. It needs another name");
+            if (last.isPresent())
+                this.tell(path, "never takes anything: " + last.get() + ", which comes before it, takes all the failures");
+            if (matching.isPresent() && condition.isPresent())
+                this.tell(path, "has either matching or if, not both");
+            if (matching.isEmpty() && condition.isEmpty())
+                last = Optional.of(name);
+            matching.flatMap(StepCheck::problemOf).ifPresent(problem -> this.tell(path + ".matching", problem));
+            condition.filter(from -> !from.isBlank()).ifPresentOrElse(
+                from -> this.link(from, Optional.of(new Port(path + ".if", Boolean.class))).ifPresent(link -> conditions.put(name, link)),
+                () -> condition.ifPresent(_ -> this.tell(path + ".if", "isn't linked"))
+            );
+            if (this.around.flow().steps().values().stream().noneMatch(step -> step.in().contains(this.name + "." + name)))
+                this.tell(path, "isn't followed by any step, so its failures would be lost. To only have them in the log, use nonFatal");
+        }
+        return conditions;
+    }
+
+    private static Optional<String> problemOf(String matching)
+    {
+        if (matching.isBlank())
+            return Optional.of("has no text to find");
+        try {
+            Pattern.compile(matching);
+            return Optional.empty();
+        }
+        catch (PatternSyntaxException e) {
+            return Optional.of("isn't a regular expression: " + e.getDescription());
+        }
+    }
+
     private ReadyStep checkFlow(CheckedFlow flow, Map<String, Link> links)
     {
         if (this.step.connection().isPresent())
@@ -220,6 +276,8 @@ final class StepCheck
             this.tell("nonFatal can't be used on " + this.step.type() + ", which is a flow");
         if (!this.step.with().isEmpty())
             this.tell("with can't be used on " + this.step.type() + ", which is a flow");
+        if (!this.step.onError().isEmpty())
+            this.tell("onError can't be used on " + this.step.type() + ", which is a flow");
         flow.problems().forEach(this::tellInside);
         this.step.inside().keySet().forEach(changed -> this.checkChange(changed, flow));
         return new ReadyStep.OfFlow(this.step.type(), flow, links, this.given(flow, links));

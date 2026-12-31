@@ -47,7 +47,7 @@ final class Parts
         var places = this.flow.steps().keySet().stream().flatMap(this::placesOf).toList();
         this.flow.steps().forEach((name, step) -> {
             switch (step) {
-                case ReadyStep.OfModule<?, ?> one -> one.links().forEach(link -> this.join(this.from(link), new Place(name, 0)));
+                case ReadyStep.OfModule<?, ?> one -> one.needs().forEach(link -> this.join(this.from(link), new Place(name, 0)));
                 case ReadyStep.OfFlow used -> used.linked().forEach((key, link) -> {
                     if (!this.isValue.test(link))
                         this.partOf(name, part -> part.inputs().contains(key)).ifPresent(to -> this.join(this.from(link), to));

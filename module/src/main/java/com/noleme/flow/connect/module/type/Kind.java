@@ -32,7 +32,7 @@ public enum Kind
     {
         return switch (this) {
             case STREAM -> List.of("maxParallelism");
-            case FROM, PIPE, OPEN, JOIN, SINK -> List.of("nonFatal", "with");
+            case FROM, PIPE, OPEN, JOIN, SINK -> List.of("nonFatal", "with", "onError");
             case INPUT, ACCUMULATE, WAIT_FOR, OR, COLLECT, SAMPLE, SLICE -> List.of();
         };
     }

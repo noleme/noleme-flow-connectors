@@ -297,7 +297,7 @@ final class References
 
     private static Step with(Step step, ObjectNode config, Map<String, ObjectNode> with, Map<String, Change> inside)
     {
-        return new Step(step.type(), step.connection(), step.in(), config, step.maxParallelism(), step.nonFatal(), with, inside);
+        return new Step(step.type(), step.connection(), step.in(), config, step.maxParallelism(), step.nonFatal(), with, inside, step.onError());
     }
 
     /** What an input of the flow, or a variable, stands for in its settings. */

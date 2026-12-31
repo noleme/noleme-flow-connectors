@@ -2,6 +2,7 @@ package com.noleme.flow.connect.module.definition;
 
 import com.fasterxml.jackson.annotation.JsonFormat;
 import com.fasterxml.jackson.annotation.JsonInclude;
+import com.fasterxml.jackson.annotation.JsonProperty;
 import com.noleme.flow.connect.module.definition.InvalidFlow.Problem;
 import tools.jackson.core.JacksonException;
 import tools.jackson.databind.node.ObjectNode;
@@ -33,7 +34,7 @@ public record FlowDefinition(Optional<String> description, Map<String, Connectio
     {
         description = description == null ? Optional.empty() : description;
         connections = filled(connections, new Connection(null, null));
-        steps = filled(steps, new Step(null, Optional.empty(), List.of(), null, Optional.empty(), Optional.empty(), null, null));
+        steps = filled(steps, new Step(null, Optional.empty(), List.of(), null, Optional.empty(), Optional.empty(), null, null, null));
     }
 
     /**
@@ -89,7 +90,7 @@ public record FlowDefinition(Optional<String> description, Map<String, Connectio
     public FlowDefinition alone(String step)
     {
         return new FlowDefinition(Optional.empty(), this.connections, Optional.ofNullable(this.steps.get(step))
-            .map(one -> Map.of(step, new Step(one.type(), one.connection(), List.of(), one.config(), one.maxParallelism(), one.nonFatal(), one.with(), one.inside())))
+            .map(one -> Map.of(step, new Step(one.type(), one.connection(), List.of(), one.config(), one.maxParallelism(), one.nonFatal(), one.with(), one.inside(), Map.of())))
             .orElse(Map.of()));
     }
 
@@ -122,6 +123,8 @@ public record FlowDefinition(Optional<String> description, Map<String, Connectio
      * @param with the settings of each wrapper it is called through, by names such as {@code resilience.retry}, for a
      *             type that makes one node. Their order doesn't matter
      * @param inside changes to the steps of the flow that it is, by their names. The flow itself, and its other uses, stay as they are
+     * @param onError the outputs that its failures go to, by their names, for a type that makes one node. The first that takes a failure has it:
+     *                {@code nonFatal} is for the others
      */
     @JsonInclude(JsonInclude.Include.NON_EMPTY)
     public record Step(
@@ -132,7 +135,8 @@ public record FlowDefinition(Optional<String> description, Map<String, Connectio
         Optional<Integer> maxParallelism,
         Optional<Boolean> nonFatal,
         Map<String, ObjectNode> with,
-        Map<String, Change> inside
+        Map<String, Change> inside,
+        Map<String, Branch> onError
     ) {
         public Step
         {
@@ -142,6 +146,26 @@ public record FlowDefinition(Optional<String> description, Map<String, Connectio
             nonFatal = nonFatal == null ? Optional.empty() : nonFatal;
             with = filled(with, Formats.JSON.createObjectNode());
             inside = filled(inside, Change.NONE);
+            onError = filled(onError, Branch.ALL);
+        }
+    }
+
+    /**
+     * What takes some of the failures of a step, and gives them to those that follow it as an output of that step. Without anything, it takes
+     * them all.
+     *
+     * @param matching a regular expression, to find in the text of the failure
+     * @param condition what gives true if it takes the failure: a step, or one of its outputs. It is {@code if} in a file
+     */
+    @JsonInclude(JsonInclude.Include.NON_EMPTY)
+    public record Branch(Optional<String> matching, @JsonProperty("if") Optional<String> condition)
+    {
+        private static final Branch ALL = new Branch(null, null);
+
+        public Branch
+        {
+            matching = matching == null ? Optional.empty() : matching;
+            condition = condition == null ? Optional.empty() : condition;
         }
     }
 

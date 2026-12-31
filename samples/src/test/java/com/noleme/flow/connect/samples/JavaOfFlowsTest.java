@@ -442,6 +442,43 @@ class JavaOfFlowsTest
         this.assertGivesTheSame(yaml, Map.of(), Map.of(), new Class<?>[] {BigDecimal.class}, new BigDecimal(2));
     }
 
+    /* Of a list, a line that isn't JSON, a number and a text, which have no fields */
+    @Test
+    void theFailuresOfAStepHaveVariables() throws Exception
+    {
+        var yaml = """
+            steps:
+              text:   { type: flow.text, config: { text: "{\\"id\\": 1, \\"late\\": true}\\n{\\n{\\"late\\": true}\\n{\\"late\\": false}\\n[]" } }
+              file:   { type: commons.open-text, in: text }
+              lines:  { type: commons.lines, in: file }
+              line:   { type: commons.open-text, in: lines }
+              read:   { type: commons.parse-json, in: line, onError: { failed: } }
+              late:   { type: flow.field, in: read, config: { field: late }, onError: { failed: } }
+              is-late: { type: flow.or-else, in: late, config: { value: false } }
+              id:
+                type: flow.field
+                in: read
+                config: { field: id }
+                nonFatal: true
+                onError:
+                  early: { matching: 'late.*false' }
+                  other: { if: late }
+              bad:    { type: flow.wait-for, in: [lines, read.failed] }
+              r1: { type: flow.collect-all, in: bad, config: { name: bad } }
+              r2: { type: flow.collect-all, in: id, config: { name: ids } }
+              r3: { type: flow.collect-all, in: id.early, config: { name: early } }
+              r4: { type: flow.collect-all, in: id.other, config: { name: other } }
+              r5: { type: flow.collect-all, in: late.failed, config: { name: neither } }
+            """;
+        var code = written("branched", yaml);
+        assertTrue(code.text().contains("""
+            \n        var early = id.failures(Failed.matching("late.*false")).pipe(Failed::of);
+                    var other = id.failures(late, Boolean.TRUE::equals).pipe(Failed::of);
+                    id.nonFatal();
+            """), code.text());
+        this.assertGivesTheSame(yaml, Map.of(), Map.of(), new Class<?>[0]);
+    }
+
     @Test
     void aFlowThatIsAStepIsAMethod() throws Exception
     {
