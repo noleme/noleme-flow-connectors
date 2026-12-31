@@ -74,6 +74,7 @@ import java.util.stream.Collectors;
 import java.util.stream.IntStream;
 import java.util.stream.Stream;
 
+import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
@@ -857,6 +858,9 @@ class FlowTypesTest
         assertEquals(new Failed("java.lang.IllegalStateException: no pool, because of java.lang.IllegalArgumentException: no server", "a"), Failed.of(new DeadLetter<>("a", failure)));
         /* What was read can't be again */
         assertNull(Failed.of(new DeadLetter<>(new ByteArrayInputStream(new byte[1]), failure)).value());
+        /* A record that can't be read, whose bytes would be in base64 in JSON */
+        assertEquals("{\"né", Failed.of(new DeadLetter<>("{\"né".getBytes(StandardCharsets.UTF_8), failure)).value());
+        assertArrayEquals(new byte[] { -1, 1 }, (byte[]) Failed.of(new DeadLetter<>(new byte[] { -1, 1 }, failure)).value());
         assertNull(Failed.of(new DeadLetter<>(null, failure)).value());
     }
 

@@ -3,6 +3,9 @@ package com.noleme.flow.connect.module.item;
 import com.noleme.flow.DeadLetter;
 import com.noleme.flow.actor.transformer.Transformer;
 
+import java.nio.ByteBuffer;
+import java.nio.charset.CharacterCodingException;
+import java.nio.charset.StandardCharsets;
 import java.util.Objects;
 import java.util.regex.Pattern;
 import java.util.stream.Stream;
@@ -11,8 +14,8 @@ import java.util.stream.Stream;
  * What an error branch of a step gives.
  *
  * @param error the text of the failure: see {@link #told}
- * @param value what the step was given, the first of them for a step that takes several. A table is the list of its rows. Null for a step that takes
- *              nothing, and for a content, which can't be read twice
+ * @param value what the step was given, the first of them for a step that takes several. A table is the list of its rows, and bytes are a text if
+ *              they can be. Null for a step that takes nothing, and for a content, which can't be read twice
  */
 public record Failed(String error, Object value)
 {
@@ -21,8 +24,23 @@ public record Failed(String error, Object value)
 
     public static Failed of(DeadLetter<?> letter)
     {
-        var value = letter.value() instanceof AutoCloseable ? null : letter.value();
-        return new Failed(told(letter.cause()), Items.rows(value).<Object>map(Rows::all).orElse(value));
+        return new Failed(told(letter.cause()), switch (letter.value()) {
+            case null -> null;
+            case AutoCloseable _ -> null;
+            case byte[] bytes -> readable(bytes);
+            case Object value -> Items.rows(value).<Object>map(Rows::all).orElse(value);
+        });
+    }
+
+    /** In JSON, bytes are in base64: nobody would see what is wrong with a record. */
+    private static Object readable(byte[] bytes)
+    {
+        try {
+            return StandardCharsets.UTF_8.newDecoder().decode(ByteBuffer.wrap(bytes)).toString();
+        }
+        catch (CharacterCodingException _) {
+            return bytes;
+        }
     }
 
     /**
