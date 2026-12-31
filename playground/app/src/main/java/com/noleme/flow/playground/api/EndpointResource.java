@@ -5,6 +5,7 @@ import com.noleme.flow.playground.api.access.Access;
 import com.noleme.flow.playground.engine.access.Role;
 import com.noleme.flow.playground.engine.endpoint.Endpoint;
 import com.noleme.flow.playground.engine.endpoint.Endpoint.Format;
+import com.noleme.flow.playground.engine.endpoint.Endpoint.Verb;
 import com.noleme.flow.playground.engine.endpoint.Endpoints;
 import com.noleme.flow.playground.engine.flow.SavedFlow;
 import io.smallrye.common.annotation.RunOnVirtualThread;
@@ -48,7 +49,7 @@ public class EndpointResource
     public Answer<Told> set(String id, Wanted wanted)
     {
         SavedFlow flow = this.access.flow(Role.OPERATOR, id);
-        return Answer.of(told(this.endpoints.set(flow, wanted.result(), wanted.format(), wanted.asked(), wanted.inputs(), Optional.ofNullable(wanted.cacheSeconds()), wanted.isOn()), List.of()));
+        return Answer.of(told(this.endpoints.set(flow, wanted.verb(), wanted.result(), wanted.format(), wanted.asked(), wanted.inputs(), Optional.ofNullable(wanted.cacheSeconds()), wanted.isOn()), List.of()));
     }
 
     /** What it would be. */
@@ -57,7 +58,7 @@ public class EndpointResource
     public Answer<Told> check(String id, Wanted wanted)
     {
         SavedFlow flow = this.access.flow(Role.VIEWER, id);
-        return Answer.of(told(this.endpoints.check(flow, wanted.result(), wanted.format(), wanted.asked(), wanted.inputs(), Optional.ofNullable(wanted.cacheSeconds()), wanted.isOn()), List.of()));
+        return Answer.of(told(this.endpoints.check(flow, wanted.verb(), wanted.result(), wanted.format(), wanted.asked(), wanted.inputs(), Optional.ofNullable(wanted.cacheSeconds()), wanted.isOn()), List.of()));
     }
 
     @DELETE
@@ -71,11 +72,15 @@ public class EndpointResource
         return new Told(endpoint, CallResource.PATH + endpoint.flow(), problems);
     }
 
-    /** @param cacheSeconds null if each call runs the flow */
-    public record Wanted(String result, Format format, Set<String> asked, Map<String, String> inputs, Integer cacheSeconds, boolean isOn)
+    /**
+     * @param verb {@code POST} if it's null
+     * @param cacheSeconds null if each call runs the flow
+     */
+    public record Wanted(Verb verb, String result, Format format, Set<String> asked, Map<String, String> inputs, Integer cacheSeconds, boolean isOn)
     {
         public Wanted
         {
+            verb = Objects.requireNonNullElse(verb, Verb.POST);
             format = Objects.requireNonNullElse(format, Format.JSON);
             asked = Objects.requireNonNullElse(asked, Set.of());
             inputs = Objects.requireNonNullElse(inputs, Map.of());

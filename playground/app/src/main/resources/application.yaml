@@ -158,7 +158,7 @@ playground:
     max-bytes: 1000000
     # How long the timelines and the metrics are kept. They can be older than the runs that are
     metrics-retention: 30D
-  # The flows that are APIs: programs call them with POST /api/flows/run/ID
+  # The flows that are APIs: programs call them at /api/flows/run/ID
   endpoints:
     # How long a call waits for its run, which is stopped then
     timeout: 30S

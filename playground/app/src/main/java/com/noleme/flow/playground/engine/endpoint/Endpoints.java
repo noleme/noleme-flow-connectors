@@ -14,6 +14,7 @@ import com.noleme.flow.playground.engine.activation.Scheduler.Called;
 import com.noleme.flow.playground.engine.activation.outcome.Values;
 import com.noleme.flow.playground.engine.activation.value.ValueStore.Room;
 import com.noleme.flow.playground.engine.endpoint.Endpoint.Format;
+import com.noleme.flow.playground.engine.endpoint.Endpoint.Verb;
 import com.noleme.flow.playground.engine.endpoint.FailedCall.Reason;
 import com.noleme.flow.playground.engine.endpoint.KeptAnswers.Asked;
 import com.noleme.flow.playground.engine.endpoint.ReadyFlows.Ready;
@@ -96,6 +97,7 @@ public class Endpoints
      */
     public Endpoint check(
         SavedFlow flow,
+        Verb verb,
         String result,
         Format format,
         Set<String> asked,
@@ -107,7 +109,7 @@ public class Endpoints
             throw new Conflict("Save this flow first: calls run its last saved version");
         if (cacheSeconds.filter(seconds -> seconds < 1 || seconds > Endpoint.MAX_CACHE_SECONDS).isPresent())
             throw new InvalidFlow(List.of(Problem.ofFlow("an answer can be cached from 1 second to 1 day")));
-        var endpoint = new Endpoint(flow.id(), result, format, asked, inputs, cacheSeconds, isOn, Instant.now().truncatedTo(ChronoUnit.MILLIS));
+        var endpoint = new Endpoint(flow.id(), verb, result, format, asked, inputs, cacheSeconds, isOn, Instant.now().truncatedTo(ChronoUnit.MILLIS));
         var problems = isOn ? this.problems(flow, endpoint) : List.<Problem>of();
         if (!problems.isEmpty())
             throw new InvalidFlow(problems);
@@ -117,6 +119,7 @@ public class Endpoints
     /** In place of the one that the flow has, if any. As {@link #check} for what it refuses. */
     public Endpoint set(
         SavedFlow flow,
+        Verb verb,
         String result,
         Format format,
         Set<String> asked,
@@ -124,7 +127,7 @@ public class Endpoints
         Optional<Integer> cacheSeconds,
         boolean isOn
     ) {
-        var endpoint = this.check(flow, result, format, asked, inputs, cacheSeconds, isOn);
+        var endpoint = this.check(flow, verb, result, format, asked, inputs, cacheSeconds, isOn);
         this.store.set(endpoint);
         if (!isOn)
             this.ready.forget(flow.id());
@@ -195,15 +198,18 @@ public class Endpoints
     /**
      * Runs a flow, and waits for its result. If its endpoint keeps its answers, the same call gets the same one for a while, without a run.
      *
-     * @param given the inputs of the call, by key. {@code null} is the same as leaving one out
+     * @param given the inputs of the call, by key. {@code null} is the same as leaving one out. Those of an address are texts, as someone types them
      * @throws Absent if the flow has no endpoint that is on
+     * @throws WrongVerb if it's called with another one
      * @throws InvalidFlow with what is wrong with the inputs
      * @throws Conflict if the flow can't be called as it was last saved
      * @throws FailedCall if there is no answer
      */
-    public Answered call(SavedFlow flow, ObjectNode given)
+    public Answered call(SavedFlow flow, Verb verb, ObjectNode given)
     {
         var endpoint = this.store.find(flow.id()).filter(Endpoint::isOn).orElseThrow(() -> new Absent("This flow has no enabled API"));
+        if (endpoint.verb() != verb)
+            throw new WrongVerb(endpoint.verb());
         if (this.schedules.isAlwaysActive(flow.id()))
             throw new Conflict("This flow is always active, so it can't be called");
         return endpoint.cacheSeconds().isEmpty()
@@ -269,7 +275,7 @@ public class Endpoints
             throw new InvalidFlow(refused.stream().map(key -> Problem.ofFlow("a call has no input " + key + (endpoint.asked().isEmpty() ? "" : ". It takes " + endpoint.asked().stream().sorted().collect(Collectors.joining(", "))))).toList());
         var all = new HashMap<>(endpoint.inputs());
         for (var input : inputs)
-            Optional.ofNullable(given.get(input.key())).filter(value -> !value.isNull()).ifPresent(value -> all.put(input.key(), input.written(value)));
+            Optional.ofNullable(given.get(input.key())).filter(value -> !value.isNull()).ifPresent(value -> all.put(input.key(), endpoint.verb().isInAddress() ? value.stringValue() : input.written(value)));
         return all;
     }
 

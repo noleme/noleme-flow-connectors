@@ -445,12 +445,12 @@ it('tells that a flow is an API, and what answers a call', async () => {
   answers['/api/flows/f'] = { ...answers['/api/flows/f'] as object, yaml: 'steps:\n  a: { type: x.keep, config: { name: first } }\n  b: { type: x.keep }\n  c: { type: x.start, config: { name: other } }\n  d: { type: x.keep, config: { name: last } }\n' }
   const [x] = answers['/api/modules'] as { types: StepType[] }[]
   x!.types.push({ ...type('x.keep', ['value']), kind: 'collect' })
-  endpoint = { endpoint: { flow: 'f', result: 'last', format: 'JSON', asked: [], inputs: {}, cacheSeconds: null, isOn: true, since: '2027-01-04T10:00:00Z' }, path: '/api/flows/run/f', problems: [] }
+  endpoint = { endpoint: { flow: 'f', verb: 'POST', result: 'last', format: 'JSON', asked: [], inputs: {}, cacheSeconds: null, isOn: true, since: '2027-01-04T10:00:00Z' }, path: '/api/flows/run/f', problems: [] }
   const { page } = await open()
   expect([page.get('.flow-schedule').text(), page.get('.flow-schedule').classes('wrong')]).toEqual(['API', false])
   await page.get('.flow-schedule').trigger('click')
   await flushPromises()
-  expect(page.findAll('.run-section[open] option').map(one => one.text())).toEqual(['first', 'last'])
+  expect(page.findAll('.run-section[open] .schedule-when option').map(one => one.text())).toEqual(['first', 'last'])
 
   /* What is saved can take away what it needs */
   endpoint = { ...endpoint, problems: [{ step: null, setting: null, message: 'it has no result named last' }] }

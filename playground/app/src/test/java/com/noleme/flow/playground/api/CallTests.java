@@ -37,6 +37,8 @@ abstract class CallTests extends RunningPlayground
 {
     private final SampleWorld world = bean(SampleWorld.class);
 
+    private static final String PATH = "/api/flows/run/{id}";
+
     @Test
     void aFlowAnswersACall()
     {
@@ -85,6 +87,27 @@ abstract class CallTests extends RunningPlayground
             for (var site : List.of("https://example.com", "null"))
                 given().header("Content-Type", type).header("Origin", site).body("{}").post("/api/flows/run/{id}", flow.id()).then().statusCode(403);
         given().contentType(ContentType.JSON).body("{}").post("/api/flows/{id}/stop", flow.id()).then().statusCode(403);
+    }
+
+    @Test
+    void aFlowIsCalledWithTheVerbOfItsApi()
+    {
+        var flow = this.flow(ORDER);
+        for (var verb : List.of("POST", "PUT", "PATCH"))
+        {
+            this.called(flow, verb, "said").statusCode(200).body("payload.endpoint.verb", equalTo(verb));
+            assertEquals("\"Hello a, é, from here\"", given().contentType(ContentType.JSON).body("{\"who\": \"a\"}").request(verb, PATH, flow.id()).then().statusCode(200).extract().asString());
+        }
+        this.call(flow, "{}").statusCode(405).header("Allow", equalTo("PATCH")).body("status.message", equalTo("This flow is called with PATCH"));
+
+        this.called(flow, "DELETE", "all").statusCode(200);
+        assertEquals("{\"who\":\"Zoé & co\",\"many\":2.50,\"order\":{\"id\":1},\"tags\":[\"x\",\"y z\"]}",
+            given().queryParam("who", "Zoé & co").queryParam("many", "2.50").queryParam("order", "{\"id\":1}").queryParam("tags", "x", "y z").delete(PATH, flow.id()).then().statusCode(200).extract().asString());
+        assertEquals("{\"who\":\"a\",\"many\":1,\"order\":{},\"tags\":[\"x\"]}", given().queryParam("who", "a").queryParam("many", "").queryParam("tags", "x").delete(PATH, flow.id()).then().statusCode(200).extract().asString());
+        given().delete(PATH, flow.id()).then().statusCode(400).body("status.message", equalTo("who: a run needs a value for who"));
+        given().queryParam("who", "a").queryParam("shop", "b").delete(PATH, flow.id()).then().statusCode(400).body("status.message", startsWith("a call has no input shop"));
+        given().get(PATH, flow.id()).then().statusCode(405);
+        this.call(flow, "{\"who\": \"a\"}").statusCode(405);
     }
 
     /* As curl and HTTPie do, which don't say that it's JSON unless they are told to */
@@ -290,6 +313,11 @@ abstract class CallTests extends RunningPlayground
     private ValidatableResponse cached(SavedFlow flow, int seconds)
     {
         return request().body(Map.of("result", "said", "format", "TEXT", "asked", List.of("who"), "inputs", Map.of("shop", "here"), "cacheSeconds", seconds, "isOn", true)).put("/api/flows/{id}/endpoint", flow.id()).then();
+    }
+
+    private ValidatableResponse called(SavedFlow flow, String verb, String result)
+    {
+        return request().body(Map.of("verb", verb, "result", result, "asked", List.of("who", "many", "order", "tags"), "inputs", Map.of("shop", "here"), "isOn", true)).put("/api/flows/{id}/endpoint", flow.id()).then();
     }
 
     private void refusedEndpoint(SavedFlow flow, String result, List<String> asked, Map<String, String> inputs, String why)

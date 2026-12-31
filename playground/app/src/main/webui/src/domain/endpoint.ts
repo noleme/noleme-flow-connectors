@@ -3,7 +3,11 @@ import type { Problem } from '@/domain/flow'
 /** `TEXT` sends a text as it is, and anything else as JSON. */
 export type Format = 'JSON' | 'TEXT'
 
+/** What a request is sent with. The inputs of `DELETE` are in the address, and those of the others in a JSON object. */
+export type Verb = 'POST' | 'PUT' | 'PATCH' | 'DELETE'
+
 export interface WantedEndpoint {
+  verb: Verb
   /** The name that the flow gives to what is sent back. */
   result: string
   format: Format

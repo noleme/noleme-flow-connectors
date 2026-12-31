@@ -25,6 +25,7 @@ import com.noleme.flow.playground.engine.activation.ActivationStore;
 import com.noleme.flow.playground.engine.activation.RefusedActivation;
 import com.noleme.flow.playground.engine.activation.outcome.Values;
 import com.noleme.flow.playground.engine.endpoint.Endpoint.Format;
+import com.noleme.flow.playground.engine.endpoint.Endpoint.Verb;
 import com.noleme.flow.playground.engine.flow.FlowStore;
 import com.noleme.flow.playground.engine.flow.FlowStore.Trigger;
 import com.noleme.flow.playground.engine.flow.Flows;
@@ -332,15 +333,16 @@ public final class PlaygroundTools
         }
     }
 
-    @Tool(description = "How programs call a flow: its API, with its path, the result that answers and the inputs that a call can give. problems tells why it can't be called as it was last saved. null if it has none", annotations = @Annotations(readOnlyHint = true))
+    @Tool(description = "How programs call a flow: its API, with its verb and its path, the result that answers and the inputs that a call can give. problems tells why it can't be called as it was last saved. null if it has none", annotations = @Annotations(readOnlyHint = true))
     public Optional<EndpointResource.Told> api(@ToolArg(description = FLOW) String id)
     {
         return this.endpoints.one(id).payload();
     }
 
-    @Tool(description = "Makes a flow an API, in place of the one that it has, if any. A program then calls it with POST on its path, with its inputs as an object in JSON, and an API key in the header X-API-Key if there is a login. Each call runs the last saved version for real, and is answered with one of its results. A flow with a stream that never ends can't be one")
+    @Tool(description = "Makes a flow an API, in place of the one that it has, if any. A program then calls it on its path, with its inputs as an object in JSON, or in the query of the address for DELETE, and an API key in the header X-API-Key if there is a login. Each call runs the last saved version for real, and is answered with one of its results. A flow with a stream that never ends can't be one")
     public EndpointResource.Told setApi(
         @ToolArg(description = FLOW) String id,
+        @ToolArg(description = "the HTTP verb that it's called with", defaultValue = "POST") Verb verb,
         @ToolArg(description = "the name of the result that is sent back, as flow.collect names it") String result,
         @ToolArg(description = "JSON for application/json, or TEXT for text/plain", defaultValue = "JSON") Format format,
         @ToolArg(description = "the keys of the inputs that a call can give. None when absent", required = false) Set<String> asked,
@@ -348,7 +350,7 @@ public final class PlaygroundTools
         @ToolArg(description = "how long an answer is sent again to the calls that give the same inputs, without running the flow: from 1 to 86400 seconds. Each call runs it when absent", required = false) Integer cacheSeconds,
         @ToolArg(description = "false to set it paused: calls are refused then", defaultValue = "true") boolean isOn
     ) {
-        return this.endpoints.set(id, new EndpointResource.Wanted(result, format, asked, inputs, cacheSeconds, isOn)).payload();
+        return this.endpoints.set(id, new EndpointResource.Wanted(verb, result, format, asked, inputs, cacheSeconds, isOn)).payload();
     }
 
     @Tool(description = "Removes the API of a flow, whose calls are refused from then on. Gives what it was, for setApi to put it back")

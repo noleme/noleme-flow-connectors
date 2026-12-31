@@ -8,7 +8,7 @@ import ActivationsPage from '@/pages/activations/ActivationsPage.vue'
 import FlowsPage from '@/pages/flows/FlowsPage.vue'
 
 const schedule = (more: Partial<Schedule>): Schedule => ({ flow: '', when: { kind: 'every', many: 10, unit: 'MINUTES' }, inputs: {}, isOn: true, since: '2027-01-04T10:00:00Z', next: '2027-01-04T10:10:00Z', skipped: 0, ...more })
-const endpoint = (isOn: boolean): Endpoint => ({ flow: '', result: 'totals', format: 'JSON', asked: [], inputs: {}, cacheSeconds: null, since: '2027-01-04T10:00:00Z', isOn })
+const endpoint = (isOn: boolean): Endpoint => ({ flow: '', verb: 'POST', result: 'totals', format: 'JSON', asked: [], inputs: {}, cacheSeconds: null, since: '2027-01-04T10:00:00Z', isOn })
 const flow = (id: string, schedule: Schedule | null, endpoint: Endpoint | null) => ({ id, name: id, title: id, version: 1, updatedAt: '2027-01-04T10:00:00Z', last: null, schedule, endpoint })
 const FLOWS = [flow('on', schedule({}), endpoint(true)), flow('off', schedule({ isOn: false, next: null }), endpoint(false)), flow('none', null, null)]
 let asked: string[]

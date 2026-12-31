@@ -26,6 +26,7 @@ To try it, set its schedule to *Always active*. The orders and the files appear 
 
 A flow can also be an API: a program sends it inputs over HTTP, and gets one of its results. Enable it in the same window, under *API*. There you choose:
 
+* **the HTTP verb**: `POST` by default, or `PUT`, `PATCH` or `DELETE`. The API only answers to that one
 * **the answer**: one of the results that `flow.collect` keeps, as JSON or as plain text
 * **the inputs that callers can send**: click *Add input* for each of them. You can give it a default value, for the requests that don't send it. The other inputs keep the flow's own default value
 
@@ -38,6 +39,14 @@ curl https://flows.example.com/api/flows/run/2ef6456c-1932-4149-9917-67ab6e8a214
   -H "Content-Type: application/json" \
   -d '{ "day": "2026-12-28", "customers": ["c1", "c2"] }'
 ```
+
+With `DELETE`, the inputs are in the address instead. Repeat an input to send a list:
+
+```
+curl -X DELETE 'https://flows.example.com/api/flows/run/2ef6456c-1932-4149-9917-67ab6e8a214a?day=2026-12-28&customers=c1&customers=c2'
+```
+
+Don't send secrets this way: servers often write addresses in their logs.
 
 The answer is the result itself, without anything around it. If the playground [has a login](team.md), add an [API key](team.md#api-keys): one that can only call APIs is enough.
 
@@ -64,6 +73,7 @@ By default, each call runs the flow. If the flow is slow, or if its data doesn't
 | 204 | the run ended without this result, for example because a condition stopped it |
 | 400 | an input is missing, unknown or wrong. The message says which one |
 | 404 | the flow has no API, it's disabled, or the key can't use it |
+| 405 | the API has another verb. The header `Allow` says which one |
 | 409 | the flow can't be called as it was last saved. Its page shows why |
 | 502 | the run failed. The answer has its id, and its page shows why |
 | 503 | too many calls run at once, or the server is stopping: try again |

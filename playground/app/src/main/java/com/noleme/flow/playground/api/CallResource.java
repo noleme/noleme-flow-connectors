@@ -5,13 +5,19 @@ import com.noleme.flow.connect.module.definition.InvalidFlow.Problem;
 import com.noleme.flow.connect.module.item.Items;
 import com.noleme.flow.playground.api.access.Access;
 import com.noleme.flow.playground.engine.access.Role;
+import com.noleme.flow.playground.engine.endpoint.Endpoint.Verb;
 import com.noleme.flow.playground.engine.endpoint.Endpoints;
 import com.noleme.flow.playground.engine.endpoint.FailedCall;
 import io.smallrye.common.annotation.RunOnVirtualThread;
+import jakarta.ws.rs.DELETE;
+import jakarta.ws.rs.PATCH;
 import jakarta.ws.rs.POST;
+import jakarta.ws.rs.PUT;
 import jakarta.ws.rs.Path;
+import jakarta.ws.rs.core.Context;
 import jakarta.ws.rs.core.MediaType;
 import jakarta.ws.rs.core.Response;
+import jakarta.ws.rs.core.UriInfo;
 import tools.jackson.core.JacksonException;
 import tools.jackson.databind.node.JsonNodeFactory;
 import tools.jackson.databind.node.ObjectNode;
@@ -20,6 +26,8 @@ import java.util.List;
 
 /**
  * Where programs call the flows that are APIs. The answer is the result itself, as the endpoint of the flow says.
+ * <p>
+ * A body is an object in JSON, with the inputs by key, whatever its type is said to be. Nothing is the same as an empty one.
  */
 @Path("api/flows/run/{id}")
 @RunOnVirtualThread
@@ -41,14 +49,34 @@ public class CallResource
         this.access = access;
     }
 
-    /**
-     * @param body an object in JSON, with the inputs by key, whatever its type is said to be. Nothing is the same as an empty one
-     * @throws FailedCall if the run gave no answer
-     */
     @POST
-    public Response call(String id, String body)
+    public Response post(String id, String body)
     {
-        var answered = this.endpoints.call(this.access.flow(Role.CALLER, id), inputs(body));
+        return this.call(Verb.POST, id, inputs(body));
+    }
+
+    @PUT
+    public Response put(String id, String body)
+    {
+        return this.call(Verb.PUT, id, inputs(body));
+    }
+
+    @PATCH
+    public Response patch(String id, String body)
+    {
+        return this.call(Verb.PATCH, id, inputs(body));
+    }
+
+    @DELETE
+    public Response delete(String id, @Context UriInfo address)
+    {
+        return this.call(Verb.DELETE, id, inputs(address));
+    }
+
+    /** @throws FailedCall if the run gave no answer */
+    private Response call(Verb verb, String id, ObjectNode inputs)
+    {
+        var answered = this.endpoints.call(this.access.flow(Role.CALLER, id), verb, inputs);
         var response = answered.text()
             .map(text -> Response.ok(text, switch (answered.format()) {
                 case JSON -> MediaType.APPLICATION_JSON_TYPE;
@@ -58,6 +86,14 @@ public class CallResource
         ;
         answered.age().ifPresent(age -> response.header(AGE, age.toSeconds()));
         return response.header(RUN, answered.run()).build();
+    }
+
+    /** An input that is there several times has a line for each, as someone types a list. */
+    private static ObjectNode inputs(UriInfo address)
+    {
+        var inputs = JsonNodeFactory.instance.objectNode();
+        address.getQueryParameters().forEach((key, values) -> inputs.put(key, String.join("\n", values)));
+        return inputs;
     }
 
     private static ObjectNode inputs(String body)
