@@ -50,6 +50,7 @@ class AgentSamplesTest
     private final Queue<String> asked = new ConcurrentLinkedQueue<>();
 
     private static final Duration PATIENCE = Duration.ofSeconds(20);
+    private static final String REFUSAL = "I can't read this";
 
     @BeforeEach
     void start() throws IOException
@@ -58,7 +59,8 @@ class AgentSamplesTest
         this.api.createContext("/v1/chat/completions", exchange -> {
             var message = Formats.JSON.readTree(exchange.getRequestBody()).path("messages").valueStream().filter(one -> one.path("role").asString().equals("user")).findFirst().orElseThrow().path("content").asString();
             this.asked.add(message);
-            var answer = Map.of("choices", List.of(Map.of("finish_reason", "stop", "message", Map.of("role", "assistant", "content", this.model.apply(message)))));
+            var said = this.model.apply(message);
+            var answer = Map.of("choices", List.of(Map.of("finish_reason", "stop", "message", Map.of("role", "assistant", said.equals(REFUSAL) ? "refusal" : "content", said))));
             var bytes = Formats.JSON.writeValueAsBytes(answer);
             exchange.getResponseHeaders().add("Content-Type", "application/json");
             exchange.sendResponseHeaders(200, bytes.length);
@@ -109,6 +111,34 @@ class AgentSamplesTest
         assertEquals(List.of("7730", "88-117"), results.at("/to-check/value").valueStream().map(one -> one.at("/invoice/invoice").asString()).sorted().toList());
         assertEquals("The supplier is wrong", results.at("/to-check/value/0/why").asString());
         assertEquals(5 + 2, this.asked.size());
+    }
+
+    /* One that it can't read may be an invoice, and one that it can't explain is still wrong */
+    @Test
+    void noInvoiceIsLostWhenTheModelDoesNotAnswer() throws Exception
+    {
+        this.model = message -> message.contains("88-117") && !message.contains("don't add up") ? invoice("88-117", "235.0", "47.0", "283.0") : REFUSAL;
+        var results = this.run("invoices-to-check");
+
+        assertEquals(List.of("88-117"), results.at("/to-check/value").valueStream().map(one -> one.at("/invoice/invoice").asString()).toList());
+        assertEquals("The model gave no answer", results.at("/to-check/value/0/why").asString());
+        assertEquals(List.of(1, 3, 4, 5), results.at("/to-read/value").valueStream().map(one -> one.at("/value/mail").asInt()).sorted().toList());
+        assertTrue(results.at("/to-read/value/0/error").asString().contains(REFUSAL), results.toString());
+    }
+
+    @Test
+    void aLetterThatTheModelCannotReadIsForSomeoneToRead() throws Exception
+    {
+        this.model = message -> {
+            if (message.startsWith("Draft"))
+                return "We are sorry";
+            return message.contains("Bob") ? REFUSAL : "{\"customer\":\"A customer\",\"order\":null,\"wants\":\"answer\",\"unhappy\":" + message.contains("Eve") + "}";
+        };
+        var results = this.run("letters-to-answer");
+
+        assertEquals(List.of(1, 3, 4, 5), results.at("/requests/value").valueStream().map(one -> one.path("id").asInt()).sorted().toList());
+        assertEquals("[\"We are sorry\"]", results.at("/drafts/value").toString());
+        assertEquals("[2]", results.at("/to-read/value").valueStream().map(one -> one.at("/value/id").asInt()).toList().toString());
     }
 
     @Test

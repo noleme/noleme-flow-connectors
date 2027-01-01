@@ -530,7 +530,7 @@ model: { type: agent, config: { model: { provider: CLAUDE_CODE } } }   # the cla
 * `COMPATIBLE` is for any server whose API has the format of OpenAI: Mistral, Ollama, vLLM and many others.
 * `CLAUDE_CODE` runs the `claude` command of the server. It isn't in the Docker image. In the playground of a team, whoever can change connections can then use the login that it has there.
 * To let an agent look things up, add MCP `servers` to the connection, and name the ones that it needs in the step.
-* `maxParallelism`, on the step that starts the stream, asks about several values at once. `nonFatal` leaves out those that get no answer.
+* `maxParallelism`, on the step that starts the stream, asks about several values at once. `nonFatal` leaves out those that get no answer, and `onError` gives them to another step.
 
 > 💡 Each value is at least one request, which most providers bill. Put a small limit before the agent while you try a flow, such as `first: 5` in `dflib.query`.
 
@@ -540,7 +540,7 @@ The workspace **Agents** has a sample for each of the usual ways to use them. To
 
 | Flow | What it shows |
 |---|---|
-| `letters-to-answer` | reading letters as items, then answering only some of them |
+| `letters-to-answer` | reading letters as items, then answering only some of them. Those that the model can't read are listed for a person |
 | `issues-to-triage` | sorting what comes in by kind and urgency, as a table and a chart |
 | `invoices-to-check` | a plain rule that checks what the model read, and asks again about what doesn't add up |
 | `product-texts` | a second agent that reviews what the first one wrote, and sends it back |

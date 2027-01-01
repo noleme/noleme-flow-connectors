@@ -27,7 +27,7 @@ These flows are in the workspace *Demo*:
 
 ## Following the Orders Live
 
-Customers order on the website of the shop about once per second. `live-orders` reads these orders from an HTTP answer that never ends. It saves each one at once, charts what sold in the last 10 seconds, and writes a file each minute.
+Customers order on the website of the shop about once per second. `live-orders` reads these orders from an HTTP answer that never ends. It saves each one at once, charts what sold in the last 10 seconds, and writes a file each minute. An order that the database refuses, such as one that came twice, is shown apart: [it doesn't stop the flow](../13-flow-files.md#when-a-step-fails).
 
 ![The flow live-orders while it runs, with the chart of the last 10 seconds](../images/playground/demo-flow.webp)
 

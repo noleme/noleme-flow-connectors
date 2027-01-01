@@ -1,6 +1,7 @@
 description: >-
   Reads the letters that a shop gets: who writes, about which order, and what they ask for. Then it drafts an answer to each unhappy
-  customer. It needs a connection called "model", with the AI model of your choice. Each letter takes one or two requests
+  customer. The letters that the model can't read are listed for someone to read them. It needs a connection called "model", with the AI
+  model of your choice. Each letter takes one or two requests
 
 steps:
   letters:
@@ -19,12 +20,13 @@ steps:
     in: letters
     maxParallelism: 4
 
-  # One that the model can't read is left out
   request:
     type: agent.extract
     connection: model
     in: letter
-    nonFatal: true
+    # No letter is lost
+    onError:
+      unread: {}
     config:
       prompt: This is a letter to a shop. Find who writes and what they ask for.
       fields:
@@ -45,6 +47,11 @@ steps:
     type: flow.collect
     in: table
     config: { name: requests }
+
+  to-read:
+    type: flow.collect-all
+    in: request.unread
+    config: { name: to-read }
 
   complaints:
     type: dflib.where

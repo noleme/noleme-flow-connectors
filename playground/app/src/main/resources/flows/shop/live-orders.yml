@@ -1,6 +1,7 @@
 description: >-
   Follows the orders of the website as they come, in an answer that never ends. It saves each one at once, shows what sold in the last 10
-  seconds, and writes a compressed file each minute. Set its schedule to *Always active*. Orders that come while it's stopped are lost
+  seconds, and writes a compressed file each minute. Set its schedule to *Always active*. Orders that come while it's stopped are lost,
+  so one that the database refuses is shown apart instead of stopping it
 
 connections:
   website:
@@ -28,6 +29,9 @@ steps:
     connection: shop
     in: orders
     config: { sql: "insert into orders (id, customer, amount, currency, at) values (:id, :customer, :amount, :currency, :at)" }
+    # Such as one that came twice, or has no amount. If the database is down, the run fails
+    onError:
+      refused: { matching: constraint }
 
   moments:
     type: flow.per-period
@@ -78,6 +82,10 @@ steps:
     in: [packed, target]
     config: { ifAbsent: true }
 
+  not-saved:
+    type: flow.sample
+    in: saved.refused
+    config: { name: refused orders }
   latest:
     type: flow.sample
     in: saved
