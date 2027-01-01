@@ -21,7 +21,9 @@ export function sketchOf(definition: FlowDefinition): Sketch {
   const steps = definition.steps ?? {}
   const names = Object.keys(steps)
   const before = (name: string) => [...new Set([...refs(steps[name]!), ...conditions(steps[name]!).map(([, ref]) => ref)].map(stepOf))].filter(from => Object.hasOwn(steps, from))
-  const places = arrange(names, before, () => ({ width: SIDE, height: SIDE }), GAP)
+  /* Every link leaves from the middle of a square, and arrives there */
+  const ties = names.flatMap(name => before(name).map(from => ({ from, to: name, out: SIDE / 2, into: SIDE / 2 })))
+  const places = arrange(names, ties, () => ({ width: SIDE, height: SIDE, first: SIDE / 2 }), GAP)
 
   const links = names.flatMap(name => before(name).map(from => {
     const start = places.get(from)!, end = places.get(name)!

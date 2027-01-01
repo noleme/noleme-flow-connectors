@@ -36,7 +36,9 @@ export function insideOf({ inputs, nodes, outputs }: Inside): InsideView {
     ...Object.entries(outputs).map(([name, id]) => ({ ...port(`out ${name}`, name), from: [id], settings: [] as string[] })),
   ]
   const byId = new Map(all.map(one => [one.id, one]))
-  const places = arrange(all.map(one => one.id), id => [...new Set([...byId.get(id)!.from, ...byId.get(id)!.settings])].filter(from => byId.has(from)), id => byId.get(id)!, GAPS)
+  const ties = all.flatMap(({ id, from, settings, height }) => [...from.map(other => ({ other, into: height / 2 })), ...settings.map(other => ({ other, into: SETTINGS_TOP }))]
+    .flatMap(({ other, into }) => byId.has(other) ? { from: other, to: id, out: byId.get(other)!.height / 2, into } : []))
+  const places = arrange(all.map(one => one.id), ties, id => ({ ...byId.get(id)!, first: byId.get(id)!.height / 2 }), GAPS)
   const views = all.map(({ from: _, settings: _settings, ...one }) => ({ ...one, ...places.get(one.id)! }))
   const placed = new Map(views.map(one => [one.id, one]))
   const line = (from: string, to: string, height: number) => {

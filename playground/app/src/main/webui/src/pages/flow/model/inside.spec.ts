@@ -15,4 +15,7 @@ it('draws the nodes of a slice between its ports', () => {
   expect(view.settings).toHaveLength(1)
   expect(view.width).toBeGreaterThan(2 * 128)
   expect(Math.max(...view.nodes.map(node => node.y + node.height))).toBe(view.height)
+  /* The middle of a node is on the row of the port that it follows */
+  const [value, , check] = view.nodes.map(node => node.y + node.height / 2)
+  expect(Math.abs(check! - value!) % 14).toBe(0)
 })

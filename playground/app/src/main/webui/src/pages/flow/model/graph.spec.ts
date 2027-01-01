@@ -55,6 +55,20 @@ describe('graphOf', () => {
     expect(views[1]!.around.map(frame => frame.output)).toEqual(['other', 'lost', 'late'])
   })
 
+  it('orders the steps by the ports that they are linked to', () => {
+    const steps = { a: { type: 'start' }, b: { type: 'start' }, c: { type: 'join', in: ['b', 'a'] } }
+    const [a, b] = graphOf({ steps }, TYPES, []).steps
+    expect(b!.place.y).toBeLessThan(a!.place.y)
+  })
+
+  it('orders what follows the failures of a step as the frames that they leave from', () => {
+    const steps = { s: { type: 'start' }, two: { type: 'split', in: 's', onError: { gone: { matching: '404' }, other: {} } }, main: { type: 'split', in: 'two' }, gone: { type: 'split', in: 'two.gone' }, other: { type: 'split', in: 'two.other' } }
+    const { steps: views } = graphOf({ steps }, TYPES, [])
+    const after = views.slice(2).sort((one, other) => one.place.y - other.place.y)
+    /* The one that is tried last is the outermost, and the result leaves from below them all */
+    expect(after.map(step => step.name)).toEqual(['other', 'gone', 'main'])
+  })
+
   it('draws nothing from nothing', () => {
     expect(graphOf({}, TYPES, [])).toEqual({ steps: [], links: [], settings: [] })
   })
