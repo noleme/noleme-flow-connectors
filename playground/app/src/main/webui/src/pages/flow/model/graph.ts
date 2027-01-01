@@ -87,7 +87,8 @@ export function graphOf(definition: FlowDefinition, types: Map<string, StepType>
   }
 
   const size = (name: string) => sizeOf(views.get(name)!)
-  const arranged = arrange(names, name => [...new Set([...links, ...settings].filter(link => link.to === name).map(link => link.from))], size)
+  const ties = [...links, ...settings].map(({ from, output, to, input }) => ({ from, to, out: portAt(views.get(from)!, 'output', output), into: portAt(views.get(to)!, 'input', input) }))
+  const arranged = arrange(names, ties, name => ({ ...size(name), first: firstPortOf(views.get(name)!) }))
   const places = settle(names, arranged, size, layout)
   return { steps: names.map(name => ({ ...views.get(name)!, place: places.get(name)! })), links, settings }
 }
@@ -127,8 +128,18 @@ const port = ({ name }: { name: string }): StepPort => ({ name, label: name === 
 /** Around what is in a slice. */
 const EDGE = 12
 
-/** What each thing around a step takes: a line above, and a little on the other sides. */
-export const FRAME = { top: 20, side: 5 }
+/** What each thing around a step takes: a line above, with its ports, and a little on the other sides. */
+export const FRAME = { top: 20, side: 5, port: 9 }
+
+/** From the top of what is around a step to its first port. */
+const firstPortOf = ({ around }: StepView): number => FRAME.top * around.length + PORT_TOP
+
+/** From that same top to one of its ports, or to one of what is around it. */
+function portAt(step: StepView, side: 'input' | 'output', port: string): number {
+  const frame = step.around.findIndex(one => one[side] === port)
+  const rows = side === 'input' ? [...step.inputs, ...step.settings] : step.outputs
+  return frame < 0 ? firstPortOf(step) + PORT * rows.findIndex(one => one.name === port) : FRAME.top * frame + FRAME.port
+}
 
 /** Without what is around it. */
 export const widthOf = ({ inside }: StepView): number => Math.max(STEP_WIDTH, inside ? inside.width + 2 * EDGE : 0)

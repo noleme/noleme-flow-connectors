@@ -1,57 +1,71 @@
 import { describe, expect, it } from 'vitest'
-import { arrange, settle } from '@/pages/flow/model/layout'
+import { arrange, settle, type Tie } from '@/pages/flow/model/layout'
 
-const place = (links: Record<string, string[]>) => arrange(Object.keys(links), name => links[name]!, () => ({ width: 100, height: 50 }))
+/* A row is 72 high */
+const BOX = { width: 100, height: 50, first: 20 }
+/** As `a > b`, or `a > b 40` for a port of b that is further down. */
+const place = (names: string, ...links: string[]) => arrange(names.split(' '), links.map((link): Tie => {
+  const [from, , to, into] = link.split(' ')
+  return { from: from!, to: to!, out: 20, into: Number(into ?? 20) }
+}), () => BOX)
+const column = (places: Map<string, { x: number; y: number }>, ...names: string[]) => [...names].sort((a, b) => places.get(a)!.y - places.get(b)!.y).join(' ')
 
 describe('arrange', () => {
   it('puts each step after those before it', () => {
-    const places = place({ c: ['b'], b: ['a'], a: [] })
-    expect(places.get('a')!.x).toBeLessThan(places.get('b')!.x)
-    expect(places.get('b')!.x).toBeLessThan(places.get('c')!.x)
-    expect(places.get('a')!.y).toBe(places.get('c')!.y)
-  })
-
-  it('puts no step over another, nor over a link that skips it', () => {
-    const places = place({ a: [], b: ['a'], c: ['b', 'a'], d: ['a'] })
-    expect(places.get('b')!.y + 50).toBeLessThanOrEqual(places.get('d')!.y)
-    const all = [...places.values()]
-    for (const one of all)
-      expect(all.filter(other => other !== one && other.x === one.x && Math.abs(other.y - one.y) < 50)).toEqual([])
-  })
-
-  it('keeps a branch away from the link that goes past it', () => {
-    const places = place({ a: [], b: ['a'], c: ['b'], d: ['c', 'a'] })
-    expect(places.get('d')!.y).toBe(places.get('a')!.y)
-    const line = places.get('a')!.y + 25
-    for (const name of ['b', 'c'])
-      expect(line - (places.get(name)!.y + 50)).toBe(22)
-  })
-
-  it('keeps two branches as close as two steps, even if one is shorter', () => {
-    const places = place({ a: [], b: ['a'], c: ['a'], d: ['b'], e: ['d', 'c'] })
-    expect(places.get('c')!.y - places.get('b')!.y).toBe(72)
-    expect(places.get('d')!.y).toBe(places.get('b')!.y)
-    expect(places.get('e')!.y).toBe(places.get('a')!.y)
-  })
-
-  it('keeps a wide flow around the step that it starts from', () => {
-    const links: Record<string, string[]> = { start: [] }
-    for (let i = 0; i < 20; i++)
-      Object.assign(links, { [`a${i}`]: ['start'], [`b${i}`]: [`a${i}`, 'start'], [`c${i}`]: [`b${i}`, 'start'] })
-    const places = place(links)
-    const middle = (letter: string) => (places.get(`${letter}0`)!.y + places.get(`${letter}19`)!.y) / 2
-    for (const letter of ['a', 'b', 'c'])
-      expect(Math.abs(middle(letter) - places.get('start')!.y)).toBeLessThan(30)
-    expect(Math.min(...[...places.values()].map(one => one.y))).toBe(0)
+    const places = place('c b a', 'b > c', 'a > b')
+    expect(['a', 'b', 'c'].map(name => places.get(name))).toEqual([{ x: 0, y: 0 }, { x: 164, y: 0 }, { x: 328, y: 0 }])
   })
 
   it('puts a second start next to what it is for', () => {
-    const places = place({ a: [], b: ['a'], rates: [], c: ['b', 'rates'] })
+    const places = place('a b rates c', 'a > b', 'b > c', 'rates > c 40')
     expect(places.get('rates')!.x).toBe(places.get('b')!.x)
   })
 
-  it('places steps that follow each other in a circle', () => {
-    expect(place({ a: ['b'], b: ['a'], c: ['c'] }).size).toBe(3)
+  it('orders steps by what follows them, and not only by what they follow', () => {
+    const places = place('a b c d', 'a > d', 'b > c')
+    expect([column(places, 'a', 'b'), column(places, 'c', 'd')]).toEqual(['a b', 'd c'])
+    expect(places.get('a')!.y).toBe(places.get('d')!.y)
+  })
+
+  it('orders steps as the inputs that they go to', () => {
+    expect(column(place('a b join', 'a > join 40', 'b > join 20'), 'a', 'b')).toBe('b a')
+  })
+
+  it('finds an order without crossings that one try misses', () => {
+    /* Two trees, whose leaves are written in turn */
+    const places = place('p q a b c d e f', 'p > a', 'q > b', 'p > c', 'q > d', 'a > e', 'd > e', 'b > f')
+    const order = (...names: string[]) => names.map(name => places.get(name)!.y)
+    const [p, q] = order('p', 'q') as [number, number], [a, b, c, d] = order('a', 'b', 'c', 'd') as [number, number, number, number]
+    expect([Math.sign(a - b), Math.sign(a - d), Math.sign(c - b), Math.sign(c - d)]).toEqual(Array(4).fill(Math.sign(p - q)))
+  })
+
+  it('puts the first ports on rows and half-rows, whatever is above them', () => {
+    const places = arrange(['a', 'b', 'c', 'd'], [{ from: 'a', to: 'b', out: 20, into: 20 }, { from: 'a', to: 'c', out: 20, into: 45 }, { from: 'c', to: 'd', out: 45, into: 20 }], name => name === 'c' ? { width: 110, height: 75, first: 45 } : BOX)
+    const [a, b, c, d] = ['a', 'b', 'c', 'd'].map(name => places.get(name)!.y + (name === 'c' ? 45 : 20)) as [number, number, number, number]
+    expect(c).toBe(d)
+    for (const one of [b, c])
+      expect(Math.abs(one - a) % 36).toBe(0)
+  })
+
+  it('keeps a chain on one row, between two steps that are on others', () => {
+    const places = place('s t a b c d x', 's > a', 't > a', 'a > b', 'b > c', 'c > d', 'c > x')
+    expect(['b', 'c'].map(name => places.get(name)!.y)).toEqual(Array(2).fill(places.get('a')!.y))
+  })
+
+  it('puts no step over another, and keeps a chain straight beside a link that skips it', () => {
+    const places = place('a b c d', 'a > b', 'b > c', 'c > d', 'a > d 40')
+    expect(places.get('b')!.y).toBe(places.get('c')!.y)
+    const wide = place('s a b c d e', ...['a', 'b', 'c', 'd', 'e'].map(name => `s > ${name}`))
+    const tops = ['a', 'b', 'c', 'd', 'e'].map(name => wide.get(name)!.y).sort((one, other) => one - other)
+    expect(tops.slice(1).map((top, index) => top - tops[index]!)).toEqual(Array(4).fill(72))
+    expect(tops[0]).toBe(0)
+  })
+
+  it('always places the same flow in the same way, even one that is wrong', () => {
+    const circle = () => place('a b c d', 'a > b', 'b > a', 'c > c')
+    expect(circle().size).toBe(4)
+    expect(circle()).toEqual(circle())
+    expect(arrange([], [], () => BOX).size).toBe(0)
   })
 })
 
