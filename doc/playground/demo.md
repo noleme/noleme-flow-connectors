@@ -29,6 +29,8 @@ These flows are in the workspace *Demo*:
 
 Customers order on the website of the shop about once per second. `live-orders` reads these orders from an HTTP answer that never ends. It saves each one at once, charts what sold in the last 10 seconds, and writes a file each minute.
 
+The website sends an order twice now and then, as many do when they aren't sure that it arrived. The database refuses the second one, which goes to the result `refused orders`: [it doesn't stop the flow](../13-flow-files.md#when-a-step-fails).
+
 ![The flow live-orders while it runs, with the chart of the last 10 seconds](../images/playground/demo-flow.webp)
 
 Run it to watch it work, or [set its schedule to *Always active*](schedules-and-apis.md#schedules) to leave it on. The website doesn't keep the orders that come while the flow is stopped: they are lost. If you can't afford that with yours, have it send them to a broker such as [Kafka](connections.md).
@@ -55,7 +57,7 @@ The workspace *Demo* has two connections, `shop` and `store`. [The blueprints](f
 |---|---|---|
 | The database | the connection `shop`: an SQLite database in memory, apart from the one of the playground. It keeps the last 1,000 orders | all the flows of the shop |
 | The files | the connection `store`: a small S3-compatible store in memory, at `/demo/store`. It keeps the last 200 files that flows write, of 1 MB at most and 20 MB in all | `load-orders`, `sales-report`, `live-orders` |
-| The website | an order per second, at `/demo/orders/live` | `live-orders` |
+| The website | an order per second, some of them twice, at `/demo/orders/live` | `live-orders` |
 | The chat | takes `{"text": "..."}` at `/demo/chat/CHANNEL`, as the webhooks of many chats do. It keeps the last 100 messages | `take-order`, *Tell a channel* |
 | The partner's API | products in pages of ten, at `/partner/products`. It takes prices with `PUT`, at `/partner/listings/SKU` | `refresh-prices`, *An API into a database*, *A database into an API* |
 | The partner's API on a bad day | refuses the first call for each product, at `/partner/busy/products/SKU` | *Rows enriched by an API* |

@@ -1,7 +1,7 @@
 description: >-
   Reads the invoices that suppliers send as text, and checks them before anyone pays. The model finds the amounts, but a plain rule adds
-  them up. An invoice that doesn't add up goes back to the model, to explain why. It needs a connection called "model", with the AI model of
-  your choice. Each invoice takes one or two requests to it
+  them up. An invoice that doesn't add up goes back to the model, to explain why. The mails that the model can't read are listed for someone
+  to read them. It needs a connection called "model", with the AI model of your choice. Each invoice takes one or two requests to it
 
 steps:
   mails:
@@ -23,7 +23,9 @@ steps:
     type: agent.extract
     connection: model
     in: mail
-    nonFatal: true
+    # It may be an invoice to pay
+    onError:
+      unread: {}
     config:
       prompt: This is a mail that a workshop got. If it's an invoice, find what to pay. Copy the amounts as they are written, without correcting them.
       fields:
@@ -33,6 +35,11 @@ steps:
         - { name: tax, type: NUMBER }
         - { name: total, type: NUMBER, description: What the supplier asks for }
         - { name: due, type: DATE, description: When to pay at the latest }
+
+  to-read:
+    type: flow.collect-all
+    in: amounts.unread
+    config: { name: to-read }
 
   known:
     type: flow.merge
@@ -79,9 +86,15 @@ steps:
       prompt: The amounts that were read in this invoice don't add up. Read the text again, and tell in two sentences whether the supplier or the reading is wrong, and what to ask the supplier.
       instructions: Someone reads your answer before the workshop pays. Quote the amounts that you talk about.
 
+  # With or without an explanation, the invoice is to check
+  explained:
+    type: flow.or-else
+    in: why
+    config: { value: The model gave no answer }
+
   doubt:
     type: flow.pair
-    in: [doubtful, why]
+    in: [doubtful, explained]
     config: { value: invoice, other: why }
 
   to-check:

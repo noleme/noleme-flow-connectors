@@ -1,6 +1,6 @@
 description: >-
   Archives how France produced its electricity, with one file per day, and charts it hour by hour. To fill in a missing period, give it
-  other days: a day that is loaded again replaces its file
+  other days: a day that is loaded again replaces its file. The days that the service didn't give are listed with the reason
 
 connections:
   odre:
@@ -23,9 +23,10 @@ steps:
     connection: odre
     in: day
     config: { path: "json?where=date%3D%27{}%27&order_by=date_heure&select=date,heure,consommation,nucleaire,eolien,solaire,hydraulique,gaz" }
-    nonFatal: true
     with:
       resilience.retry: { attempts: 3, pause: PT1S }
+    onError:
+      failed: {}
 
   quarters:
     type: dflib.read-json
@@ -46,6 +47,9 @@ steps:
         scale(castAsDecimal(avg(long(wind))) / 1000, 1) as wind, scale(castAsDecimal(avg(long(solar))) / 1000, 1) as solar,
         scale(castAsDecimal(avg(long(hydro))) / 1000, 1) as hydro, scale(castAsDecimal(avg(long(gas))) / 1000, 1) as gas
       sort: hour
+    # For a day that it doesn't have, the service answers with an empty list: the columns aren't there
+    onError:
+      empty: { matching: is not present }
 
   csv:
     type: dflib.write-csv
@@ -98,3 +102,17 @@ steps:
     type: flow.collect-all
     in: written
     config: { name: written }
+
+  not-given:
+    type: flow.or
+    in: [answer.failed, hours.empty]
+
+  missing:
+    type: flow.pair
+    in: [day, not-given]
+    config: { value: day, other: why }
+
+  to-load-again:
+    type: flow.collect-all
+    in: missing
+    config: { name: missing }

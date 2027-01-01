@@ -2,7 +2,8 @@
 # - store: an S3 connection, with a bucket orders
 # - shop: a database connection, with a table orders
 description: >-
-  Loads new files from object storage into a database table. Each file is loaded in one transaction, and loading it twice changes nothing
+  Loads new files from object storage into a database table. Each file is loaded in one transaction, and loading it twice changes nothing.
+  The files that aren't compressed are listed apart
 
 steps:
   where:
@@ -15,9 +16,12 @@ steps:
     in: where
     config: { atOnce: 3 }
 
+  # Other tools leave files there too, such as an empty _SUCCESS once they are done
   text:
     type: commons.gunzip
     in: files.content
+    onError:
+      other: {}
 
   orders:
     type: commons.json-values
@@ -36,3 +40,12 @@ steps:
     type: flow.collect-all
     in: saved
     config: { name: rows per file }
+
+  other-file:
+    type: flow.wait-for
+    in: [files.name, text.other]
+
+  not-loaded:
+    type: flow.collect-all
+    in: other-file
+    config: { name: not loaded }

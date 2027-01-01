@@ -2,7 +2,8 @@
 # - shop: a database connection, with the tables outbox and products
 # - chat: an HTTP connection, to the webhook of your chat
 description: >-
-  Tells a channel of a chat about the prices that changed in a day
+  Tells a channel of a chat about the prices that changed in a day. The messages that the chat refuses are listed with the reason, and the
+  others are still sent
 
 connections:
   # For Slack, Teams or another chat, give the address of its webhook as a secret, and remove the path below:
@@ -37,8 +38,20 @@ steps:
     connection: chat
     in: message
     config: { path: prices }
+    # From 400 to 499, it's about the message. If the chat is down, the run fails
+    onError:
+      refused: { matching: returned 4 }
+
+  told:
+    type: flow.wait-for
+    in: [message, sent]
 
   result:
     type: flow.collect-all
-    in: message
+    in: told
     config: { name: messages }
+
+  not-told:
+    type: flow.collect-all
+    in: sent.refused
+    config: { name: refused }

@@ -105,6 +105,21 @@ abstract class SampleTests extends RunningPlayground
         this.awaitState(run.id(), State.STOPPED);
     }
 
+    /* The third one does */
+    @Test
+    void anOrderThatComesTwiceIsRefusedAndTheOthersStillCome()
+    {
+        var orders = this.flows.create(this.likeTheDemo(), "flow " + UUID.randomUUID(), here(this.demo("live-orders").yaml()));
+        this.schedule(orders, ALWAYS, Map.of(), true).statusCode(200);
+
+        this.await(() -> !this.runs(orders, State.RUNNING).isEmpty());
+        var run = this.runs(orders, State.RUNNING).getFirst();
+        this.await(() -> this.scheduler.outcome(run.id()).map(outcome -> outcome.samples().get("latest orders")).filter(saved -> saved.seen() >= 5).isPresent());
+        assertEquals(1, this.scheduler.outcome(run.id()).orElseThrow().samples().get("refused orders").seen());
+        request().delete("/api/flows/{id}/schedule", orders.id()).then().statusCode(204);
+        this.awaitState(run.id(), State.STOPPED);
+    }
+
     /* What the store of the demo understands, asked by the client of S3 */
     @Test
     void theStoreOfTheDemoTakesWhatTheStepsSend() throws Exception
@@ -165,7 +180,8 @@ abstract class SampleTests extends RunningPlayground
         assertEquals(30, results.get("enrich-from-api").at("/sales/seen").asInt());
         assertTrue(results.get("enrich-from-api").at("/sales/value").valueStream().allMatch(sale -> sale.path("price").isNumber()));
         assertEquals(25, results.get("site-to-table").at("/products/seen").asInt());
-        assertEquals(List.of(0, 0), List.of(results.get("enrich-from-api").at("/unknown/seen").asInt(-1), results.get("database-to-api").at("/refused/seen").asInt(-1)));
+        for (var apart : Map.of("enrich-from-api", "unknown", "database-to-api", "refused", "tell-a-channel", "refused", "files-to-database", "not loaded").entrySet())
+            assertEquals(0, results.get(apart.getKey()).path(apart.getValue()).path("seen").asInt(-1), apart.toString());
     }
 
     @Test
@@ -182,9 +198,36 @@ abstract class SampleTests extends RunningPlayground
         var refused = this.outcomeOfText(send.replace("listings/{sku}", "listings/{name}")).path("results");
         assertTrue(refused.at("/refused/seen").asInt() >= 10, refused.toString());
 
+        /* A chat wants a text */
+        var tell = this.blueprint("tell-a-channel").replace("|| name ||", "|| nullif(name, 'Hammer') ||");
+        var told = this.outcomeOfText(tell).path("results");
+        assertEquals(List.of(12, 2), List.of(told.at("/messages/seen").asInt(-1), told.at("/refused/seen").asInt(-1)), told.toString());
+        assertTrue(told.at("/refused/value/0/error").asString().contains("returned 400"), told.toString());
+
+        /* One that it refuses, and one that it answers without any figure */
+        var power = this.flows.named("power-by-day").orElseThrow().yaml()
+            .replaceAll("base: \"[^\"]+\"", "base: \"http://localhost:8190/partner/\"").replace("json?where=date%3D%27{}%27", "products?page={}").replace("in: answer\n", "in: answer\n    config: { at: items }\n")
+            .replaceAll("default: \\[.+?]", "default: [none, \"99\"]").replace("PT1S", "PT0.01S");
+        var days = this.outcomeIn(this.likeTheDemo(), power).path("results");
+        var missing = days.at("/missing/value").valueStream().collect(Collectors.toMap(day -> day.path("day").asString(), day -> day.at("/why/error").asString()));
+        assertEquals(Set.of("none", "99"), missing.keySet());
+        assertTrue(missing.get("none").contains("returned 404") && missing.get("99").contains("is not present"), missing.toString());
+        assertEquals(0, days.at("/written/seen").asInt(-1), days.toString());
+
         /* Nobody answers: it isn't about a product */
         var down = this.activations.detail(this.runToItsEnd(Workspace.DEFAULT, send.replace("http://localhost:8190/partner/", "http://127.0.0.1:1/"))).orElseThrow();
         assertEquals(State.FAILED, down.activation().state());
+    }
+
+    @Test
+    void aFileThatIsNotCompressedDoesNotStopTheOthers() throws Exception
+    {
+        given().body(new byte[0]).contentType("application/octet-stream").put("/demo/store/orders/2026-12-25_SUCCESS").then().statusCode(200);
+        given().body("id,customer").contentType("text/csv").put("/demo/store/orders/2026-12-25.csv").then().statusCode(200);
+        var results = this.outcomeIn(this.likeTheDemo(), this.blueprint("files-to-database").replace("key: 2026-12-25/", "key: 2026-12-25")).path("results");
+
+        assertEquals(List.of(0, 0, 40, 40, 40), results.at("/rows per file/value").valueStream().map(JsonNode::asInt).sorted().toList());
+        assertEquals(List.of("2026-12-25.csv", "2026-12-25_SUCCESS"), results.at("/not loaded/value").valueStream().map(JsonNode::asString).sorted().toList());
     }
 
     private String blueprint(String name)
