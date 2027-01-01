@@ -29,13 +29,14 @@ steps:
     connection: shop
     in: orders
     config: { sql: "insert into orders (id, customer, amount, currency, at) values (:id, :customer, :amount, :currency, :at)" }
-    # Such as one that came twice, or has no amount. If the database is down, the run fails
+    # The website sends some of them twice, and the table takes an id once. If the database is down, the run fails
     onError:
       refused: { matching: constraint }
 
+  # From what was saved, or an order that came twice would count twice
   moments:
     type: flow.per-period
-    in: orders
+    in: saved
     config: { every: PT10S }
 
   table:
@@ -59,7 +60,7 @@ steps:
 
   minutes:
     type: flow.per-period
-    in: orders
+    in: saved
     config: { every: PT1M }
 
   lines:

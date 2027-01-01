@@ -105,18 +105,17 @@ abstract class SampleTests extends RunningPlayground
         this.awaitState(run.id(), State.STOPPED);
     }
 
-    /* They all have the same id here: the table takes the first one at most */
+    /* The third one does */
     @Test
-    void anOrderThatTheDatabaseRefusesDoesNotStopTheLiveOnes()
+    void anOrderThatComesTwiceIsRefusedAndTheOthersStillCome()
     {
-        var yaml = here(this.demo("live-orders").yaml()).replace("values (:id,", "values ('the same',");
-        var orders = this.flows.create(this.likeTheDemo(), "flow " + UUID.randomUUID(), yaml);
+        var orders = this.flows.create(this.likeTheDemo(), "flow " + UUID.randomUUID(), here(this.demo("live-orders").yaml()));
         this.schedule(orders, ALWAYS, Map.of(), true).statusCode(200);
 
         this.await(() -> !this.runs(orders, State.RUNNING).isEmpty());
         var run = this.runs(orders, State.RUNNING).getFirst();
-        this.await(() -> this.scheduler.outcome(run.id()).map(outcome -> outcome.samples().get("refused orders")).filter(refused -> refused.seen() >= 2).isPresent());
-        assertEquals(State.RUNNING, this.state(run.id()));
+        this.await(() -> this.scheduler.outcome(run.id()).map(outcome -> outcome.samples().get("latest orders")).filter(saved -> saved.seen() >= 5).isPresent());
+        assertEquals(1, this.scheduler.outcome(run.id()).orElseThrow().samples().get("refused orders").seen());
         request().delete("/api/flows/{id}/schedule", orders.id()).then().statusCode(204);
         this.awaitState(run.id(), State.STOPPED);
     }
