@@ -74,7 +74,7 @@
         <revision>0.0.0-SNAPSHOT</revision>
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
         <maven.compiler.release>25</maven.compiler.release>
-        <noleme-flow.version>0.21.0-16ef927</noleme-flow.version>
+        <noleme-flow.version>0.21</noleme-flow.version>
         <agroal.version>3.3</agroal.version>
         <anthropic.version>3.27.0</anthropic.version>
         <mcp.version>2.2.1</mcp.version>
