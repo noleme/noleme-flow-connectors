@@ -86,9 +86,13 @@ final class ResilienceSamples
     {
         var resilient = FlowResilience.limit(limiter).andThen(FlowResilience.retry(retry)); // for several steps to share
 
-        return Flow.from(() -> orders)
-            .pipe(FlowHttp.getBytes(client)).with(resilient).nonFatal(letter -> System.err.println("using the backup: " + letter.cause().getMessage()))
-            .orElse(() -> Files.readAllBytes(backup))
+        var answer = Flow.from(() -> orders).pipe(FlowHttp.getBytes(client)).with(resilient);
+        var saved = answer.failures().pipe(letter -> {
+            System.err.println("using the backup: " + letter.cause().getMessage());
+            return Files.readAllBytes(backup);
+        });
+
+        return answer.or(saved)
             .pipe(FlowJson.parseBytes(Order[].class))
             .collect()
         ;

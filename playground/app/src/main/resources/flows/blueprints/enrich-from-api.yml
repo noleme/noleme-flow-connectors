@@ -2,7 +2,8 @@
 # - folder: a files connection, with the file sales/shop1.csv
 # - partner: an HTTP connection, to your API
 description: >-
-  Looks up each row of a file in an API and adds the answer to the row. It makes four calls at a time and retries those that fail
+  Looks up each row of a file in an API and adds the answer to the row. It makes four calls at a time and retries those that fail. The
+  rows that the API doesn't know are listed apart
 
 connections:
   partner:
@@ -36,6 +37,9 @@ steps:
     config: { path: "busy/products/{sku}" }
     with:
       resilience.retry: { attempts: 3, pause: PT0.2S }
+    # Any other failure still fails the run
+    onError:
+      unknown: { matching: returned 404 }
 
   product:
     type: commons.parse-json
@@ -49,3 +53,8 @@ steps:
     type: flow.collect-all
     in: sale
     config: { name: sales }
+
+  not-found:
+    type: flow.collect-all
+    in: answer.unknown
+    config: { name: unknown }

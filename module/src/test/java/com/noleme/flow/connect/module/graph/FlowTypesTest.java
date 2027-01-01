@@ -26,6 +26,7 @@ import com.noleme.flow.connect.module.description.RunInput;
 import com.noleme.flow.connect.module.description.TypeDescription;
 import com.noleme.flow.connect.module.description.WrapperDescription;
 import com.noleme.flow.connect.module.internal.settings.Schemas;
+import com.noleme.flow.connect.module.item.Failed;
 import com.noleme.flow.connect.module.run.Pace;
 import com.noleme.flow.connect.module.run.StepPath;
 import com.noleme.flow.connect.module.run.Watcher;
@@ -45,9 +46,11 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.function.Executable;
 import tools.jackson.databind.JsonNode;
 
+import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.PrintStream;
 import java.math.BigDecimal;
+import java.net.ConnectException;
 import java.net.http.HttpClient;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
@@ -72,6 +75,7 @@ import java.util.stream.Collectors;
 import java.util.stream.IntStream;
 import java.util.stream.Stream;
 
+import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
@@ -473,8 +477,8 @@ class FlowTypesTest
     {
         var steps = new LinkedHashMap<String, FlowDefinition.Step>();
         for (int i = 20_000; i > 0; i--)
-            steps.put("s" + i, new FlowDefinition.Step("words.greet", null, List.of("s" + (i - 1)), null, null, null, null, null));
-        steps.put("s0", new FlowDefinition.Step("flow.input-string", null, null, Formats.JSON.createObjectNode().put("key", "k"), null, null, null, null));
+            steps.put("s" + i, new FlowDefinition.Step("words.greet", null, List.of("s" + (i - 1)), null, null, null, null, null, null));
+        steps.put("s0", new FlowDefinition.Step("flow.input-string", null, null, Formats.JSON.createObjectNode().put("key", "k"), null, null, null, null, null));
 
         assertEquals(List.of(), TYPES.check(new FlowDefinition(Optional.empty(), null, steps)).problems());
     }
@@ -531,8 +535,8 @@ class FlowTypesTest
         {
             var step = new FlowDefinition.Step("words.split", Optional.of("store"), List.of("text"), Formats.JSON.createObjectNode().put("separator", text), Optional.of(4), Optional.of(true), Map.of("words.twice", Formats.JSON.createObjectNode()), Map.of(
                 "deep", new FlowDefinition.Change(Optional.of("store"), null, Optional.of(2), Optional.of(false), Optional.of(Map.of()), Map.of("deeper", new FlowDefinition.Change(null, Formats.JSON.createObjectNode().putNull("separator"), null, null, null, null)))
-            ));
-            var flow = new FlowDefinition(Optional.of(text), Map.of("store", new FlowDefinition.Connection("shelf", null)), Map.of("split", step, "text", new FlowDefinition.Step("flow.input-string", null, null, null, null, null, null, null)));
+            ), branches(text));
+            var flow = new FlowDefinition(Optional.of(text), Map.of("store", new FlowDefinition.Connection("shelf", null)), Map.of("split", step, "text", new FlowDefinition.Step("flow.input-string", null, null, null, null, null, null, null, null)));
 
             assertEquals(flow, Formats.JSON.readValue(Formats.JSON.writeValueAsString(flow), FlowDefinition.class));
             assertEquals(flow, FlowDefinition.ofYaml(flow.toYaml()), flow.toYaml());
@@ -736,7 +740,7 @@ class FlowTypesTest
         assertEquals(List.of("flow", "words"), modules.stream().map(ModuleDescription::name).toList());
         assertTrue(Formats.JSON.<JsonNode>valueToTree(modules.getFirst()).get("pictogram").stringValue().startsWith("M"));
         assertEquals(Optional.empty(), modules.getLast().pictogram());
-        assertEquals(List.of("nonFatal", "with"), described(TYPES).filter(type -> type.type().equals("flow.interrupt-if")).findFirst().orElseThrow().options());
+        assertEquals(List.of("nonFatal", "with", "onError"), described(TYPES).filter(type -> type.type().equals("flow.interrupt-if")).findFirst().orElseThrow().options());
         assertThrows(IllegalArgumentException.class, () -> new Pictogram("M0 0\"/><script>"));
     }
 
@@ -803,6 +807,135 @@ class FlowTypesTest
         /* Without it, the same run fails */
         var fatal = read(flow.toYaml().replace("nonFatal: true", "nonFatal: false"));
         assertThrows(RunException.class, () -> Flow.createPipeline(TYPES.check(fatal).build(picky)).run(Input.of("text", "a whole world of streams")));
+    }
+
+    /* The greeter fails for "world" and "streams", and the first branch that matches takes a failure */
+    @Test
+    void whatAStepFailsForGoesToItsBranches() throws Exception
+    {
+        var flow = read("""
+            steps:
+              text:    { type: flow.input-string, config: { key: text } }
+              split:   { type: words.split, in: text, config: { separator: " " } }
+              short:   { type: words.is-short, in: split }
+              greeted:
+                type: words.greet
+                in: split
+                nonFatal: true
+                onError:
+                  worlds: { matching: "not wor[lk]d" }
+                  little: { if: short }
+              why:     { type: flow.pair, in: [split, greeted.worlds] }
+              told:    { type: flow.or-else, in: why, config: { value: nobody } }
+              either:  { type: flow.or, in: [greeted, told] }
+              all:     { type: flow.all, in: either }
+              result:  { type: flow.collect, in: all, config: { name: result } }
+              tiny:    { type: flow.wait-for, in: [split, greeted.little] }
+              short-ones: { type: flow.collect-all, in: tiny, config: { name: short } }
+            """);
+        assertEquals(List.of(), TYPES.check(flow).problems());
+        var failed = new ArrayList<String>();
+        Watcher told = (_, letter) -> failed.add(letter.value().toString());
+        for (boolean isParallel : List.of(false, true))
+        {
+            failed.clear();
+            for (var one : Map.of("world", "[hello a, {value=world, other=Failed[error=java.lang.IllegalArgumentException: not world, value=world]}, hello streams] []", "a", "[hello world, hello streams] [a]", "streams", "[hello a, hello world] []").entrySet())
+            {
+                var nodes = TYPES.check(flow).build(WORDS.with(new Greeter("hello", one.getKey())), FlowTypes.FLOW.with(told));
+                var output = (isParallel ? Flow.createParallel(Concurrency.of(4), nodes) : Flow.createPipeline(nodes)).run(Input.of("text", "a world streams"));
+                assertEquals(one.getValue(), output.get("result") + " " + output.get("short"));
+            }
+            assertEquals(List.of("streams"), failed);
+        }
+        /* Which none of them takes */
+        var fatal = read(flow.toYaml().replace("nonFatal: true", "nonFatal: false"));
+        assertThrows(RunException.class, () -> Flow.createPipeline(TYPES.check(fatal).build(WORDS.with(new Greeter("hello", "streams")))).run(Input.of("text", "a world streams")));
+    }
+
+    @Test
+    void aBranchTakesATypeWhateverWrapsIt() throws Exception
+    {
+        var refused = new ConnectException("no server");
+        for (var type : List.of("ConnectException", "java.net.ConnectException", "IOException"))
+            assertTrue(Failed.ofType(type).transform(refused), type);
+        /* The text of this one doesn't tell what it comes from */
+        var wrapped = new IllegalStateException("no server", refused);
+        assertTrue(Failed.ofType("IOException").transform(wrapped));
+        assertFalse(Failed.matching("ConnectException").transform(wrapped));
+        for (var type : List.of("Connect", "net.ConnectException", "connectexception", "SQLException"))
+            assertFalse(Failed.ofType(type).transform(wrapped), type);
+
+        var flow = read("""
+            steps:
+              text:    { type: flow.input-string, config: { key: text } }
+              split:   { type: words.split, in: text, config: { separator: " " } }
+              greeted: { type: words.greet, in: split, onError: { states: { type: IllegalStateException }, refused: { type: RuntimeException } } }
+              result:  { type: flow.collect-all, in: greeted.refused, config: { name: result } }
+              none:    { type: flow.collect-all, in: greeted.states, config: { name: none } }
+            """);
+        var output = Flow.createPipeline(TYPES.check(flow).build(WORDS.with(new Greeter("hello", "world")))).run(Input.of("text", "a world"));
+        assertEquals("[Failed[error=java.lang.IllegalArgumentException: not world, value=world]] []", output.get("result") + " " + output.get("none"));
+    }
+
+    @Test
+    void whatABranchGivesCanBeWritten()
+    {
+        var failure = new IllegalStateException("no pool", new IllegalArgumentException("no server"));
+        assertEquals(new Failed("java.lang.IllegalStateException: no pool, because of java.lang.IllegalArgumentException: no server", "a"), Failed.of(new DeadLetter<>("a", failure)));
+        /* What was read can't be again */
+        assertNull(Failed.of(new DeadLetter<>(new ByteArrayInputStream(new byte[1]), failure)).value());
+        /* A record that can't be read, whose bytes would be in base64 in JSON */
+        assertEquals("{\"né", Failed.of(new DeadLetter<>("{\"né".getBytes(StandardCharsets.UTF_8), failure)).value());
+        assertArrayEquals(new byte[] { -1, 1 }, (byte[]) Failed.of(new DeadLetter<>(new byte[] { -1, 1 }, failure)).value());
+        assertNull(Failed.of(new DeadLetter<>(null, failure)).value());
+    }
+
+    @Test
+    void whatIsWrongWithABranchIsTold() throws Exception
+    {
+        assertEquals(List.of(
+            "one onError.a b: a name is made of letters, digits, - and _",
+            "one onError.value: is already what words.greet gives. It needs another name",
+            "one onError.value: never takes anything: a b, which comes before it, takes all the failures",
+            "one onError.value.matching: isn't a regular expression: Unclosed group",
+            "one onError.both: never takes anything: a b, which comes before it, takes all the failures",
+            "one onError.both: takes only one of type, matching and if",
+            "one onError.both.type: isn't the name of an exception, such as ConnectException",
+            "one onError.both.matching: has no text to find",
+            "one onError.both.if: isn't linked",
+            "one onError.both: isn't followed by any step, so its failures would be lost. To only have them in the log, use nonFatal",
+            "two: length gives Integer, but its input onError.other.if takes Boolean",
+            "two: there is no step nowhere",
+            "all: onError can't be used on flow.all, which is of the kind accumulate",
+            "three: one.a b gives Failed, but its input value takes String",
+            "four: one gives [value], not one.nothing"
+        ), problems(() -> TYPES.check(read("""
+            steps:
+              text:   { type: flow.text, config: { text: a } }
+              length: { type: words.length, in: text }
+              one:    { type: words.greet, in: text, onError: { a b: , value: { matching: "(" }, both: { type: "IOException|SQLException", matching: "", if: "" } } }
+              two:    { type: words.greet, in: text, onError: { other: { if: length }, no: { if: nowhere } } }
+              all:    { type: flow.all, in: text, onError: { failed: } }
+              three:  { type: words.greet, in: one.a b }
+              four:   { type: words.greet, in: one.nothing }
+              r1:     { type: flow.collect, in: one.value, config: { name: r1 } }
+              r2:     { type: flow.collect, in: two.other, config: { name: r2 } }
+              r3:     { type: flow.collect, in: two.no, config: { name: r3 } }
+              r4:     { type: flow.collect, in: all.failed, config: { name: r4 } }
+            """)).build(WORDS.with(new Greeter("hi")))));
+        /* What it depends on comes before it, as what it is given does */
+        assertEquals(List.of("one: follows itself", "two: follows itself"), problems(() -> TYPES.check(read("""
+            steps:
+              one: { type: words.greet, in: text, onError: { failed: { if: two } } }
+              two: { type: words.is-short, in: one }
+              text: { type: flow.text, config: { text: a } }
+              r1:  { type: flow.collect, in: one.failed, config: { name: r1 } }
+            """)).build(WORDS.with(new Greeter("hi")))));
+        assertTrue(problems(() -> TYPES.with(Map.of("greet", read("steps: { text: { type: flow.text, config: { text: a } }, r1: { type: flow.collect, in: text, config: { name: text } } }"))).check(read("""
+            steps:
+              greeted: { type: flows.greet, onError: { failed: } }
+              r1:      { type: flow.collect, in: greeted.failed, config: { name: r1 } }
+            """)).build()).contains("greeted: onError can't be used on flows.greet, which is a flow"));
     }
 
     /* The second stream is asked for each word of the first, and only the first one is held back, then stopped */
@@ -873,7 +1006,7 @@ class FlowTypesTest
 
         var described = new FlowTypes(List.of(new Line(new AtomicInteger()))).describe().getLast();
         assertEquals(List.of("line.again", "line.instead"), described.wrappers().stream().map(WrapperDescription::wrapper).toList());
-        assertEquals(List.of("nonFatal", "with"), described.types().getFirst().options());
+        assertEquals(List.of("nonFatal", "with", "onError"), described.types().getFirst().options());
     }
 
     private static Object answer(String with, Line line) throws Exception
@@ -1562,6 +1695,17 @@ class FlowTypesTest
     private static List<String> takers(RunInput input)
     {
         return input.takenBy().stream().map(one -> one.step() + " " + one.setting() + one.input().map(" -> "::concat).orElse("")).toList();
+    }
+
+    /** In their order, which matters. */
+    private static Map<String, FlowDefinition.Branch> branches(String text)
+    {
+        var branches = new LinkedHashMap<String, FlowDefinition.Branch>();
+        branches.put("some", new FlowDefinition.Branch(Optional.of(text), null, null));
+        branches.put("more", new FlowDefinition.Branch(null, Optional.of(text), null));
+        branches.put("others", new FlowDefinition.Branch(null, null, Optional.of(text)));
+        branches.put("all", new FlowDefinition.Branch(null, null, null));
+        return branches;
     }
 
     private static List<String> problems(Executable refused)

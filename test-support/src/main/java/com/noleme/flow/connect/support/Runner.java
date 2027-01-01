@@ -6,6 +6,7 @@ import com.noleme.flow.ParallelOptions;
 import com.noleme.flow.PipelineOptions;
 import com.noleme.flow.compiler.FlowRuntime;
 import com.noleme.flow.compiler.RunException;
+import com.noleme.flow.compiler.RunningFlow;
 import com.noleme.flow.io.input.Input;
 import com.noleme.flow.io.output.Output;
 import com.noleme.flow.node.Node;
@@ -53,6 +54,12 @@ public enum Runner
     public Output run(InstantSource clock, Node... nodes) throws RunException
     {
         return this.compiler.apply(clock, nodes).run();
+    }
+
+    /** Without waiting for its end. */
+    public RunningFlow start(Node... nodes)
+    {
+        return this.compiler.apply(InstantSource.system(), nodes).start();
     }
 
     private static ExecutorService pausing()

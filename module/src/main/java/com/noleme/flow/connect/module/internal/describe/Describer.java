@@ -13,6 +13,7 @@ import com.noleme.flow.connect.module.internal.check.CheckedFlow;
 import com.noleme.flow.connect.module.internal.check.FlowCheck;
 import com.noleme.flow.connect.module.internal.check.Ports;
 import com.noleme.flow.connect.module.internal.settings.Schemas;
+import com.noleme.flow.connect.module.item.Failed;
 import com.noleme.flow.connect.module.settings.None;
 import com.noleme.flow.connect.module.type.Kind;
 import com.noleme.flow.connect.module.type.NodeType.Port;
@@ -40,10 +41,12 @@ public final class Describer
     {
         this.catalogue = catalogue;
         catalogue.flows().keySet().forEach(type -> this.flows.put(type, FlowCheck.of(type, catalogue)));
-        this.given = Stream.concat(
+        this.given = Stream.of(
                 catalogue.types().values().stream().flatMap(declared -> declared.type().outputs().stream()),
-                this.flows.values().stream().flatMap(flow -> flow.ports().outputs().stream())
+                this.flows.values().stream().flatMap(flow -> flow.ports().outputs().stream()),
+                Stream.of(new Port("failed", Failed.class))
             )
+            .flatMap(ports -> ports)
             .<Class<?>>map(Port::type)
             .distinct()
             .toList()

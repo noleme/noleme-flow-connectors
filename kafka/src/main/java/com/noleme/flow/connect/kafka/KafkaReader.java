@@ -1,5 +1,6 @@
 package com.noleme.flow.connect.kafka;
 
+import com.noleme.flow.Endable;
 import com.noleme.flow.actor.generator.Generator;
 import com.noleme.flow.actor.generator.Next;
 import com.noleme.flow.actor.generator.Rewindable;
@@ -131,8 +132,8 @@ public final class KafkaReader implements AutoCloseable
     {
         switch (records)
         {
-            case Reading(_, var topic) -> topic.withClock();
-            case SharedReading(Reading(_, var topic)) -> topic.withClock();
+            case Reading reading -> reading.topic.withClock();
+            case SharedReading(var reading) -> reading.topic.withClock();
             default -> {}
         }
         return records;
@@ -443,12 +444,29 @@ public final class KafkaReader implements AutoCloseable
         return this.topics.values().stream().flatMap(topic -> topic.unknown(now).stream()).toList();
     }
 
-    private record Reading(KafkaReader reader, TopicQueue topic) implements Generator<ConsumerRecord<byte[], byte[]>>, AutoCloseable
+    private static final class Reading implements Generator<ConsumerRecord<byte[], byte[]>>, Endable, AutoCloseable
     {
+        private final KafkaReader reader;
+        private final TopicQueue topic;
+        private boolean isEnding;
+
+        private Reading(KafkaReader reader, TopicQueue topic)
+        {
+            this.reader = reader;
+            this.topic = topic;
+        }
+
+        /** What waits here isn't done: the next run reads it. */
+        @Override
+        public void end()
+        {
+            this.isEnding = true;
+        }
+
         @Override
         public Next<ConsumerRecord<byte[], byte[]>> next() throws InterruptedException
         {
-            return this.reader.next(this.topic);
+            return this.isEnding ? Next.stop() : this.reader.next(this.topic);
         }
 
         @Override
@@ -458,8 +476,14 @@ public final class KafkaReader implements AutoCloseable
         }
     }
 
-    private record SharedReading(Reading reading) implements Generator<ConsumerRecord<byte[], byte[]>>, Rewindable, AutoCloseable
+    private record SharedReading(Reading reading) implements Generator<ConsumerRecord<byte[], byte[]>>, Rewindable, Endable, AutoCloseable
     {
+        @Override
+        public void end()
+        {
+            this.reading.end();
+        }
+
         @Override
         public Next<ConsumerRecord<byte[], byte[]>> next() throws InterruptedException
         {
@@ -469,7 +493,7 @@ public final class KafkaReader implements AutoCloseable
         @Override
         public void rewind()
         {
-            this.reading.reader().rewind(this.reading.topic());
+            this.reading.reader.rewind(this.reading.topic);
         }
 
         @Override

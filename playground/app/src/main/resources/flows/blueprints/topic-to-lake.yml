@@ -1,9 +1,9 @@
 # This runs on samples from the demo. To use it for real, provide your own:
-# - events: a Kafka connection, with a topic visits
+# - events: a Kafka connection, with the topics visits and visits-refused
 # - store: an S3 connection, with a bucket lake
 description: >-
   Archives a Kafka topic to object storage, with one compressed file per hour. Each run picks up where the last one stopped, and leaves
-  the current hour for the next run
+  the current hour for the next run. Visits that can't be read go to another topic, with the reason
 
 steps:
   records:
@@ -11,9 +11,18 @@ steps:
     connection: events
     config: { topic: visits, group: topic-to-lake, timed: false }
 
+  # A single visit that can't be read would fail the run, and each one after it
   visits:
     type: commons.from-json
     in: records
+    onError:
+      refused: {}
+
+  refused:
+    type: kafka.send
+    connection: events
+    in: visits.refused
+    config: { topic: visits-refused }
 
   # The time of the visit, rather than when it reached the topic
   timed:

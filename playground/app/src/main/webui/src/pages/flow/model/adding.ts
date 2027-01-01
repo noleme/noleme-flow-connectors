@@ -1,7 +1,8 @@
 import { rankOf } from '@/domain/families'
 import type { FlowDefinition, Module, Place, StepType } from '@/domain/flow'
+import { branches } from '@/pages/flow/model/around'
 import { freeName } from '@/pages/flow/model/edit'
-import { fits, referencesOf, refOf } from '@/pages/flow/model/fits'
+import { fits, inputsOf, outputsOf, referencesOf, refOf } from '@/pages/flow/model/fits'
 import { settingsOf } from '@/pages/flow/model/settings'
 import { isFound } from '@/services/tools/filters'
 
@@ -57,18 +58,22 @@ export function newStep(definition: FlowDefinition, types: Map<string, StepType>
   return { name, step: { type: type.type, in: inputs, config } }
 }
 
-/** What goes from a new step to the input that a link was pulled from: which one, and what it takes. */
+/** What goes from a new step to the input that a link was pulled from. */
 export function linkBack(definition: FlowDefinition, types: Map<string, StepType>, type: StepType, name: string, link: LooseLink) {
-  const inputs = types.get(definition.steps?.[link.step]?.type ?? '')?.inputs ?? []
-  const index = inputs.findIndex(port => port.name === link.port)
-  const output = type.outputs.find(one => index >= 0 && fits(one, inputs[index]!))
-  return output && { index, ref: refOf(name, output.name, type.outputs) }
+  const input = portsOf(definition, types, link.step).inputs.find(port => port.name === link.port)
+  const output = input && type.outputs.find(one => fits(one, input))
+  return output && refOf(name, output.name, type.outputs)
+}
+
+function portsOf(definition: FlowDefinition, types: Map<string, StepType>, name: string) {
+  const step = definition.steps?.[name] ?? {}, type = types.get(step.type ?? ''), own = branches(step)
+  return { inputs: inputsOf(type, own), outputs: outputsOf(type, own) }
 }
 
 /** With only the types that can be at the other end of a link. */
 export function reachable(modules: Module[], definition: FlowDefinition, types: Map<string, StepType>, link: LooseLink): Module[] {
-  const type = types.get(definition.steps?.[link.step]?.type ?? '')
-  const output = type?.outputs.find(port => port.name === link.port), input = type?.inputs.find(port => port.name === link.port)
+  const { inputs, outputs } = portsOf(definition, types, link.step)
+  const output = outputs.find(port => port.name === link.port), input = inputs.find(port => port.name === link.port)
   const isOne = (one: StepType) => link.isOutput
     ? output !== undefined && one.inputs.some(port => fits(output, port))
     : input !== undefined && one.outputs.some(port => fits(port, input))

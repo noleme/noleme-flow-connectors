@@ -3,7 +3,7 @@
 # - partner: an HTTP connection, to your API
 description: >-
   Sends the products that changed to the API of a partner, four at a time. A call that fails is tried again, and sending a product twice
-  changes nothing
+  changes nothing. The products that the API refuses are listed with the reason
 
 connections:
   partner:
@@ -34,6 +34,9 @@ steps:
     config: { path: "listings/{sku}", method: PUT }
     with:
       resilience.retry: { attempts: 3, pause: PT0.5S }
+    # From 400 to 499, it's about the product. If the API is down, the run fails
+    onError:
+      refused: { matching: returned 4 }
 
   answer:
     type: commons.parse-json
@@ -43,3 +46,8 @@ steps:
     type: flow.collect-all
     in: answer
     config: { name: listed }
+
+  not-listed:
+    type: flow.collect-all
+    in: sent.refused
+    config: { name: refused }

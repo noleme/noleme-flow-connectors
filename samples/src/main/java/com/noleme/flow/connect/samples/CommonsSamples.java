@@ -29,7 +29,6 @@ import java.net.http.HttpRequest;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.nio.file.StandardOpenOption;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.Arrays;
@@ -176,16 +175,22 @@ final class CommonsSamples
      */
     static Recipient<Map<String, Long>> refusedLines(Path orders, Path refused)
     {
-        return Flow.from(() -> orders)
+        var parsed = Flow.from(() -> orders)
             .open(Files::newInputStream)
             .stream(FlowText.lines())
             .pipe(String::getBytes)
-            .pipe(FlowJson.parseBytes(Order.class)).nonFatal(letter -> Files.write(
-                refused, List.of(new String(letter.value()), "# " + letter.cause().getMessage()), StandardOpenOption.CREATE, StandardOpenOption.APPEND
-            ))
-            .accumulate(CommonsSamples::totals)
-            .collect()
+            .pipe(FlowJson.parseBytes(Order.class))
         ;
+
+        var file = Flow.open(() -> new PendingFile(refused));
+        var written = parsed.failures()
+            .pipe(letter -> (new String(letter.value()) + "\n# " + letter.cause().getMessage()).getBytes())
+            .join(file, (line, out) -> out.appendLine(line))
+            .accumulate(Collection::size)
+        ;
+        file.waitFor(written).sink(PendingFile::commit); // empty if all the lines are right
+
+        return parsed.accumulate(CommonsSamples::totals).collect();
     }
 
     record Page(List<Order> orders, Optional<URI> next) {}
@@ -374,11 +379,10 @@ final class CommonsSamples
     static Recipient<Collection<Order>> goneOnly(HttpClient client, List<URI> orders)
     {
         return Flow.stream(() -> new IterableGenerator<>(orders)).setMaxParallelism(4)
-            .open(FlowHttp.get(client)).nonFatal(letter -> {
-                /* An order that is gone is left out; anything else fails the run */
-                if (!(letter.cause() instanceof FlowHttp.HttpStatusException response && response.status() == 404))
-                    throw letter.cause();
-            })
+            .open(FlowHttp.get(client)).onError(
+                failure -> failure instanceof FlowHttp.HttpStatusException response && response.status() == 404,
+                gone -> gone.sink(letter -> System.err.println("this order is gone: " + letter.value()))
+            ) // anything else fails the run
             .pipe(FlowJson.parse(Order.class))
             .accumulate()
             .collect()

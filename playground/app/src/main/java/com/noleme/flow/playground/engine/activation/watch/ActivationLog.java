@@ -2,6 +2,7 @@ package com.noleme.flow.playground.engine.activation.watch;
 
 import com.noleme.flow.DeadLetter;
 import com.noleme.flow.connect.module.definition.InvalidFlow.Problem;
+import com.noleme.flow.connect.module.item.Failed;
 import com.noleme.flow.connect.module.run.Pace;
 import com.noleme.flow.connect.module.run.StepPath;
 import com.noleme.flow.connect.module.run.Watcher;
@@ -122,6 +123,13 @@ public final class ActivationLog implements FlowListener, Watcher
         return former != null;
     }
 
+    /** The run finishes what it took: nobody can hold its streams back any more. */
+    public void ends(String why)
+    {
+        this.add("INFO", "", why + ": it completes what it already took");
+        this.paces.values().removeIf(pace -> pace != Pace.STOP);
+    }
+
     /** True if someone holds one of its streams back. */
     public boolean waits()
     {
@@ -144,9 +152,9 @@ public final class ActivationLog implements FlowListener, Watcher
     @Override
     public void failed(String step, DeadLetter<?> letter)
     {
-        this.add("WARN", step, "failed for one value, and the run continues: " + Outcome.told(letter.cause()));
+        this.add("WARN", step, "failed for one value, and the run continues: " + Failed.told(letter.cause()));
         this.keep(this.failures, step, step, JsonNodeFactory.instance.objectNode()
-            .put("error", Outcome.told(letter.cause()))
+            .put("error", Failed.told(letter.cause()))
             .set("value", Values.json(letter.value(), this.room)), false, this.failuresKept);
     }
 

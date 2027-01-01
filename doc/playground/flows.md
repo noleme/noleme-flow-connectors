@@ -25,7 +25,7 @@ Editing the graph keeps the comments of the file.
 * **Link steps:** drag from the right side of a step to the left side of the next one. You can only link steps whose types match.
 * **Configure a step:** select it. Mistakes are shown next to the setting they are about, and listed in *Debug*.
 * **Select several steps:** drag a box around them, or hold Cmd or Ctrl and click each one. You can move, copy, cut and paste them, also between flows.
-* **Wrap a step:** right-click it to add a retry, a time limit or a circuit breaker, or to let the run continue when it fails.
+* **Wrap a step:** right-click it to add a retry, a time limit or a circuit breaker, to let the run continue when it fails, or to send what it fails on to other steps.
 
 The color and the pictogram of a step show what it does with its values, such as starting a stream or joining two of them.
 
@@ -63,12 +63,13 @@ The bottom panel then has everything about the run:
 ![The timeline of a run, below its graph](../images/playground/timeline.webp)
 
 Runs continue when you close the page. You can stop one at any time, and *Stop all* stops every run of the flow.
+A run that never ends, such as one that reads a Kafka topic, completes what it already took, and succeeds. If that takes too long, *Stop now* cuts it. Any other run is cut at once.
 A run is stopped after an hour, unless you [change this limit](configuration.md).
 
 A step that starts a stream has two buttons of its own while it runs: *Pause*, and *End*, which completes the run with the values received so far.
 This is how you get the totals of a flow that never ends by itself, such as `wikipedia-live-edits`.
 
-> 🚨 *End* also outputs the last period of a `flow.per-period`, even if it isn't over. If your flow writes a file per period from a Kafka topic, use *Stop* instead: the next run reads that period again, and its file is complete.
+> 💡 Neither *End* nor *Stop* outputs the last period of a `flow.per-period` if it isn't over. If your flow writes a file per period from a Kafka topic, the next run reads that period again, and its file is complete.
 
 > 💡 The results keep the first 200 items of a list, and up to 1 MB per value. The log keeps the first 5,000 lines. The flow itself has no such limits.
 

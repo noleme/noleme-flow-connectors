@@ -137,10 +137,10 @@ public class Schedules
         this.stopWhatIsAlwaysActive(flow);
     }
 
-    /** Its run never ends by itself, and has the inputs of the former schedule. */
+    /** Its run may never end by itself, and has the inputs of the former schedule. */
     private void stopWhatIsAlwaysActive(String flow)
     {
-        this.activations.active(flow).stream().filter(run -> run.origin() == Origin.ALWAYS).forEach(run -> this.scheduler.askToStop(run.id()));
+        this.activations.active(flow).stream().filter(run -> run.origin() == Origin.ALWAYS).forEach(run -> this.scheduler.replace(run.id()));
     }
 
     /** The next times that it starts, as far as anyone can tell. */

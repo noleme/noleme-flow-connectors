@@ -9,11 +9,16 @@ import com.noleme.flow.connect.module.type.WrapperType;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.stream.Stream;
 
 /** All that a step needs to be made, apart from a resource. */
 public sealed interface ReadyStep
 {
+    /** What its inputs take. */
     List<Link> links();
+
+    /** All that has to be made before it. */
+    List<Link> needs();
 
     /**
      * One whose type a module declares.
@@ -21,6 +26,7 @@ public sealed interface ReadyStep
      * @param step as it is written
      * @param settings what its {@code config} says
      * @param connection the name of the one that it uses
+     * @param conditions what tells whether its error branches take a failure, by the names of those that depend on something
      */
     record OfModule<R, C extends Record>(
         FlowDefinition.Step step,
@@ -28,8 +34,15 @@ public sealed interface ReadyStep
         C settings,
         List<Link> links,
         Optional<String> connection,
-        List<Wrapping> wrappings
-    ) implements ReadyStep {}
+        List<Wrapping> wrappings,
+        Map<String, Link> conditions
+    ) implements ReadyStep {
+        @Override
+        public List<Link> needs()
+        {
+            return Stream.concat(this.links.stream(), this.conditions.values().stream()).toList();
+        }
+    }
 
     /**
      * One that is another flow.
@@ -43,6 +56,12 @@ public sealed interface ReadyStep
         public List<Link> links()
         {
             return List.copyOf(this.linked.values());
+        }
+
+        @Override
+        public List<Link> needs()
+        {
+            return this.links();
         }
     }
 

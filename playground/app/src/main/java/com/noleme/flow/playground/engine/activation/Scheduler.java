@@ -55,6 +55,7 @@ import java.util.concurrent.RejectedExecutionException;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.ThreadPoolExecutor;
 import java.util.concurrent.TimeUnit;
+import java.util.function.Consumer;
 
 /**
  * The only place that starts flows. Whatever wants one to run asks here, and the activation tells how it goes.
@@ -89,6 +90,8 @@ public class Scheduler
     /* The setting of the application that has them */
     private static final String LIMITS = "run-limits";
     private static final Duration LOOKS_EVERY = Duration.ofMinutes(1);
+    /* For the ends of its runs to be written, once the server stops. The next start takes care of the others */
+    private static final Duration LAST = Duration.ofSeconds(5);
     /* For a run that is stopped at its limit to tell how it ended */
     private static final Duration GRACE = Duration.ofSeconds(1);
     private static final Logger logger = LoggerFactory.getLogger(Scheduler.class);
@@ -153,13 +156,24 @@ public class Scheduler
         this.clock.shutdownNow();
         var pools = List.of(this.places, this.scheduled, this.always, this.calls);
         pools.forEach(ExecutorService::shutdownNow);
+        long end = System.nanoTime() + LAST.toNanos();
+        this.running.values().forEach(run -> {
+            if (run.isEndless())
+                run.end(Reason.SERVER);
+            else
+                run.stop(Reason.SERVER);
+        });
+        await(pools, end - GRACE.toNanos());
         this.running.values().forEach(run -> run.stop(Reason.SERVER));
-        /* For their ends to be written. The next start takes care of the others */
-        long end = System.nanoTime() + Duration.ofSeconds(5).toNanos();
-        for (var pool : pools)
-            pool.awaitTermination(end - System.nanoTime(), TimeUnit.NANOSECONDS);
+        await(pools, end);
         if (!this.running.isEmpty())
             logger.warn("{} activations don't stop", this.running.size());
+    }
+
+    private static void await(List<ExecutorService> pools, long end) throws InterruptedException
+    {
+        for (var pool : pools)
+            pool.awaitTermination(end - System.nanoTime(), TimeUnit.NANOSECONDS);
     }
 
     private void look()
@@ -390,16 +404,43 @@ public class Scheduler
     }
 
     /**
-     * False if it is over already, or unknown. A step that ignores its interruption still runs to its end. A flow that is always active
-     * doesn't start again after that.
+     * One that never ends finishes what it took, and succeeds. Any other is cut, as with {@link #cut}. A flow that is always active doesn't
+     * start again after that.
+     *
+     * @return false if it is over already, or unknown
      */
     public boolean askToStop(String id)
+    {
+        return this.askToStop(id, run -> {
+            if (run.isEndless())
+                run.end(Reason.ASKED);
+            else
+                run.stop(Reason.ASKED);
+        });
+    }
+
+    /** As {@link #askToStop}, without waiting for what it took. A step that ignores its interruption still runs to its end. */
+    public boolean cut(String id)
+    {
+        return this.askToStop(id, run -> run.stop(Reason.ASKED));
+    }
+
+    private boolean askToStop(String id, Consumer<Run> how)
     {
         if (!this.store.askToStop(id))
             return false;
         this.schedules.holdAfter(id);
-        Optional.ofNullable(this.running.get(id)).ifPresent(run -> run.stop(Reason.ASKED));
+        Optional.ofNullable(this.running.get(id)).ifPresent(how);
         return true;
+    }
+
+    /** For a flow that is always active, whose schedule isn't the one of that run any more. It has a while to finish what it took. */
+    public void replace(String id)
+    {
+        this.askToStop(id, run -> {
+            run.end(Reason.CHANGED);
+            this.clock.schedule(() -> run.stop(Reason.CHANGED), this.properties.endTimeout().toMillis(), TimeUnit.MILLISECONDS);
+        });
     }
 
     /** Those of a flow that run or wait. The ones that wait come first: none of them takes the place that another leaves. */

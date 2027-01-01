@@ -14,10 +14,10 @@ A schedule has its own inputs. For example, use `${yesterday}` as the day of a f
 
 A few rules make schedules predictable:
 
-* Scheduled runs use the **last saved version** of the flow. When you save an always active flow, it restarts with the new version. If the new version has problems, the previous one keeps running.
+* Scheduled runs use the **last saved version** of the flow. When you save an always active flow, it restarts with the new version, once its run has completed what it took: it has 30 seconds for that. If the new version has problems, the previous one keeps running.
 * **Runs never overlap.** If the flow is still running when its turn comes, that turn is skipped. The window shows how many turns were skipped.
 * **Missed turns are caught up once.** If the playground was off, it makes a single run at the next start, for the last turn that was missed.
-* An **always active** flow can't be started by hand. It waits 5 seconds before it restarts, and longer after each failure, up to 5 minutes. Stopping its run disables the schedule.
+* An **always active** flow can't be started by hand. It waits 5 seconds before it restarts, and longer after each failure, up to 5 minutes. Stopping its run [completes or cuts it](flows.md#running-a-flow), and disables the schedule.
 
 An always active flow can process data as it arrives. In the workspace *Demo*, `live-orders` follows [the orders of a website](demo.md#following-the-orders-live): it saves each one, and writes a file per minute.
 To try it, set its schedule to *Always active*. The orders and the files appear on the page of the shop, <http://localhost:8190/demo/>.

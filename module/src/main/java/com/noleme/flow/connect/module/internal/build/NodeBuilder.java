@@ -7,6 +7,7 @@ import com.noleme.flow.Pipe;
 import com.noleme.flow.Sink;
 import com.noleme.flow.Source;
 import com.noleme.flow.Wrapper;
+import com.noleme.flow.connect.module.definition.FlowDefinition;
 import com.noleme.flow.connect.module.definition.InvalidFlow;
 import com.noleme.flow.connect.module.definition.InvalidFlow.Problem;
 import com.noleme.flow.connect.module.internal.check.CheckedFlow;
@@ -14,9 +15,11 @@ import com.noleme.flow.connect.module.internal.check.Link;
 import com.noleme.flow.connect.module.internal.check.ReadyStep;
 import com.noleme.flow.connect.module.internal.core.CoreModule;
 import com.noleme.flow.connect.module.internal.core.FlowInput;
+import com.noleme.flow.connect.module.item.Failed;
 import com.noleme.flow.connect.module.run.StepPath;
 import com.noleme.flow.connect.module.run.Watcher;
 import com.noleme.flow.connect.module.type.NodeType.Port;
+import com.noleme.flow.node.Fallible;
 import com.noleme.flow.node.Node;
 import com.noleme.flow.slice.Slice;
 import com.noleme.flow.slice.SliceApplication;
@@ -28,6 +31,7 @@ import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.stream.Stream;
 
 /**
@@ -51,7 +55,7 @@ public final class NodeBuilder
         Map<String, Object> nodes = new LinkedHashMap<>();
         flow.steps().forEach((name, step) -> {
             /* The others follow a step that has a problem */
-            if (step.links().stream().allMatch(link -> nodes.containsKey(link.step())))
+            if (step.needs().stream().allMatch(link -> nodes.containsKey(link.step())))
             {
                 try {
                     nodes.put(name, make(name, step, resources, nodes));
@@ -86,14 +90,30 @@ public final class NodeBuilder
             var made = type.bind(resources.of(step), step.settings(), from, () -> watcher.paceOf(path));
             step.step().maxParallelism().ifPresent(max -> ((StreamGenerator<?, ?>) made).setMaxParallelism(max));
             step.wrappings().forEach(wrapping -> wrap(made, wrapping.make()));
+            Map<String, Object> branches = new LinkedHashMap<>();
+            step.step().onError().forEach((branch, takes) -> branches.put(branch, branch((Fallible<?, ?>) made, takes, Optional.ofNullable(step.conditions().get(branch)).map(link -> output(nodes, link))).name(branch)));
             if (step.step().nonFatal().orElse(false))
-                absorb(path, made, watcher);
+                absorb(path, (Fallible<?, ?>) made, watcher);
 
             var outputs = type.outputs().stream().map(output -> MadeNodes.output(made, output.name())).toList();
             nameOutputs(type.outputs(), outputs);
             MadeNodes.nameRest(SliceApplication.current().orElseThrow(), Stream.of(from.stream(), outputs.stream(), Stream.of(made)).flatMap(some -> some).filter(Node.class::isInstance).map(Node.class::cast).toList());
-            return made;
+            if (branches.isEmpty())
+                return made;
+            type.outputs().forEach(output -> branches.put(output.name(), MadeNodes.output(made, output.name())));
+            return new Made(branches, List.of(made));
         }).apply(inputs);
+    }
+
+    /** Its node is one of those of the step, so its values are counted as those of any output. */
+    private static <I, N extends Fallible<I, N>> Pipe<?, Failed> branch(Fallible<I, N> node, FlowDefinition.Branch takes, Optional<FlowOut<Object>> condition)
+    {
+        return condition.map(other -> node.failures(other, Boolean.TRUE::equals))
+            .or(() -> takes.type().map(type -> node.failures(Failed.ofType(type))))
+            .or(() -> takes.matching().map(text -> node.failures(Failed.matching(text))))
+            .orElseGet(node::failures)
+            .pipe(Failed::of)
+        ;
     }
 
     /** An event then tells which output it is about: its name ends with it. */
@@ -184,16 +204,9 @@ public final class NodeBuilder
         }
     }
 
-    private static void absorb(String step, Object node, Watcher watcher)
+    private static <I, N extends Fallible<I, N>> void absorb(String step, Fallible<I, N> node, Watcher watcher)
     {
-        switch (node) {
-            case Source<?> source -> source.nonFatal(letter -> watcher.failed(step, letter));
-            case Pipe<?, ?> pipe -> pipe.nonFatal(letter -> watcher.failed(step, letter));
-            case Join<?, ?, ?> join -> join.nonFatal(letter -> watcher.failed(step, letter));
-            case StreamJoin<?, ?, ?> join -> join.nonFatal(letter -> watcher.failed(step, letter));
-            case Sink<?> sink -> sink.nonFatal(letter -> watcher.failed(step, letter));
-            default -> throw new IllegalStateException("nonFatal is for a step that makes one node, which can fail");
-        }
+        node.nonFatal(letter -> watcher.failed(step, letter));
     }
 
     /**

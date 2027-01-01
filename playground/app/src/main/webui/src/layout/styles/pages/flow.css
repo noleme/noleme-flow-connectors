@@ -107,12 +107,25 @@
 /* What is around a step. A link goes through it, so only its first line hides what is under it */
 .frame { position: absolute; border: 1px solid var(--link); border-radius: var(--radius); }
 .frame.loose { border-style: dashed; }
+.frame.of-failure { border-color: color-mix(in srgb, var(--wrong) 55%, var(--link)); }
+.frame.of-failure > button { display: flex; align-items: center; gap: 4px; padding: 0 9px 0 7px; }
+.frame.of-failure > button .icon { flex: none; margin: 0; color: var(--wrong); }
+.frame.of-failure .frame-told { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.frame-output { flex: none; margin-left: auto; color: var(--wrong); }
+.frame > .vue-flow__handle { top: 9px; z-index: 1; }
+.vue-flow__handle.of-failure { border-color: var(--wrong); }
+:is(.vue-flow__edge, svg).of-failure path { stroke-dasharray: 6 4; }
+.vue-flow__edge.of-failure { --xy-edge-stroke: var(--wrong); }
+.canvas-legend svg.of-failure { stroke: var(--wrong); stroke-width: 1.5; margin-right: 6px; vertical-align: middle; }
 .frame.wrong { border-color: var(--wrong); }
 .frame > button { width: 100%; height: 18px; padding: 0 6px; display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: left; font: 10.5px/18px var(--sans); color: var(--text-muted); background: var(--surface2); border: none; border-radius: calc(var(--radius) - 1px) calc(var(--radius) - 1px) 0 0; cursor: pointer; }
 .frame b { font: 600 10.5px/18px var(--mono); color: var(--text); }
 .frame .icon { margin-right: 4px; font-size: 11px; vertical-align: -1px; color: var(--accent); }
 .frame > button:hover { color: var(--text); }
-.frame > button:focus { outline: 2px solid var(--accent); outline-offset: 0; }
+/* All of it, as for a step that is selected */
+.frame:has(> button:focus) { outline: 2px solid var(--accent); outline-offset: 0; }
+.frame > button:focus { outline: none; }
+.frame:has(> button:focus) ~ .step.selected { outline: none; }
 .frame-add { position: absolute; bottom: calc(100% + 6px); right: 0; padding: 1px 7px 1px 4px; display: inline-flex; align-items: center; gap: 3px; font: 11px/16px var(--sans); color: var(--text); background: var(--surface); border: 1px dashed var(--accent); border-radius: var(--radius); cursor: pointer; }
 .frame-add:hover { background: var(--surface2); }
 .step-title { position: relative; height: 42px; padding: 4px 12px 4px 30px; line-height: 17px; }
@@ -219,6 +232,8 @@ button.inner:is(:hover, :focus-visible) { border-color: var(--accent); border-to
 .setting > select.setting-inputs { align-self: end; justify-self: start; width: 68px; padding: 0 22px 0 8px; background-position: right 12px center, right 7px center; font: 12px var(--mono); color: var(--text-muted); }
 .setting-taken { display: flex; align-items: center; gap: 8px; min-height: var(--control); }
 .setting-words { font-size: 12px; line-height: 1.5; color: var(--text-muted); }
+.branch-order { display: flex; align-items: center; gap: 6px; }
+.branch-order .setting-words { margin-right: 4px; }
 .setting-source { margin-top: -10px; font-size: 12px; line-height: 1.5; color: var(--text-muted); overflow-wrap: anywhere; }
 .setting-wrong { font-size: 12px; line-height: 1.5; color: var(--wrong); }
 

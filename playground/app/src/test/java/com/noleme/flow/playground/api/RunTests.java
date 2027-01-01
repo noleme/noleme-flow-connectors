@@ -213,7 +213,10 @@ abstract class RunTests extends RunningPlayground
         /* Each order goes one way, or fails: nothing is counted twice, nor lost */
         var given = this.measures.find(run).orElseThrow().progress().given();
         assertEquals(2000, given.get("large").get("value") + given.get("small").get("value"));
-        assertEquals(given.get("large").get("value"), given.get("by-courier").get("value") + failed.path("seen").asInt());
+        var refused = given.get("by-courier").get("dear");
+        assertTrue(refused > 20, given.toString());
+        assertEquals(refused, given.get("by-post-instead").get("value"));
+        assertEquals(given.get("large").get("value"), given.get("by-courier").get("value") + refused + failed.path("seen").asInt());
         assertEquals(2000 - failed.path("seen").asInt(), given.get("shipped").get("value"));
         assertEquals(2000, given.get("answer").get("value"));
     }

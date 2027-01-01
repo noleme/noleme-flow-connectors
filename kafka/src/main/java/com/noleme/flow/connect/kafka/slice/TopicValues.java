@@ -1,5 +1,6 @@
 package com.noleme.flow.connect.kafka.slice;
 
+import com.noleme.flow.Endable;
 import com.noleme.flow.Flow;
 import com.noleme.flow.FlowOut;
 import com.noleme.flow.Watermarks;
@@ -49,7 +50,7 @@ final class TopicValues
     }
 
     /** Stops after that many records, as if there was nothing more for now. */
-    private static final class Limited implements Generator<ConsumerRecord<byte[], byte[]>>, AutoCloseable
+    private static final class Limited implements Generator<ConsumerRecord<byte[], byte[]>>, Endable, AutoCloseable
     {
         private final Generator<ConsumerRecord<byte[], byte[]>> records;
         private int left;
@@ -69,6 +70,13 @@ final class TopicValues
             if (next instanceof Next.Item<ConsumerRecord<byte[], byte[]>>(var record, _) && !FlowKafka.isTime().transform(record))
                 this.left--;
             return next;
+        }
+
+        /** Those of a topic can always be told. */
+        @Override
+        public void end()
+        {
+            ((Endable) this.records).end();
         }
 
         @Override

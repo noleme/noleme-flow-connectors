@@ -18,6 +18,9 @@ export interface Activation {
   endedAt: string | null
 }
 
+/** What a run does once someone asked it to stop. One that never ends takes its time. */
+export const STOPS = 'It is stopping, and completes what it already took. Stop now cuts that short'
+
 export interface ActivationDetail {
   activation: Activation
   yaml: string

@@ -7,7 +7,7 @@ import NameField from '@/components/NameField.vue'
 import ResizeHandle from '@/components/ResizeHandle.vue'
 import StatePill from '@/components/StatePill.vue'
 import CodeEditor from '@/components/CodeEditor.vue'
-import { isOver, type Pace } from '@/domain/activation'
+import { isOver, STOPS, type Pace } from '@/domain/activation'
 import type { Checked, FlowDefinition, Module, Offered, Place, SavedFlow, StepType } from '@/domain/flow'
 import type { ToldEndpoint } from '@/domain/endpoint'
 import { whenText, type ToldSchedule } from '@/domain/schedule'
@@ -28,10 +28,10 @@ import StepPanel from '@/pages/flow/components/StepPanel.vue'
 import TimelineView from '@/pages/flow/components/TimelineView.vue'
 import VersionsView from '@/pages/flow/components/VersionsView.vue'
 import { below, linkBack, newStep, reachable, type Adding } from '@/pages/flow/model/adding'
-import { framesOf, NON_FATAL, offered } from '@/pages/flow/model/around'
+import { branchOf, decidedBy, frameOf, framesOf, NON_FATAL, offered } from '@/pages/flow/model/around'
 import { givenAs } from '@/pages/flow/model/settings'
 import { changed, setInside, writtenAt } from '@/pages/flow/model/changes'
-import { addConnection, addStep, link, putBack, readFlow, removeConnection, removeSteps, renameConnection, renameStep, setConnectionSetting, setOption, setSetting, setWith, type Option, type Path } from '@/pages/flow/model/edit'
+import { addBranch, addConnection, addStep, freeName, link, moveBranch, putBack, readFlow, removeBranch, removeConnection, removeSteps, renameBranch, renameConnection, renameStep, setBranch, setConnectionSetting, setOption, setSetting, setWith, type Option, type Path } from '@/pages/flow/model/edit'
 import { refOf } from '@/pages/flow/model/fits'
 import { graphOf, sizeOf, STEP_WIDTH, type LinkView } from '@/pages/flow/model/graph'
 import { freePlace } from '@/pages/flow/model/layout'
@@ -245,7 +245,8 @@ const paused = computed(() => Object.keys(run.paces.value).filter(step => run.pa
 const goToFlow = (name: string) => attempt(async () => { await router.push(`/flows/${(await getFlowNamed(name)).id}`) })
 
 const stop = () => attempt(async () => {
-  await stopActivation(run.activation.value!.id)
+  const { id, stopAskedAt } = run.activation.value!
+  await stopActivation(id, stopAskedAt !== null)
   await count()
 })
 
@@ -335,7 +336,7 @@ function add(type: StepType) {
   adding.value = null
   edit(text => {
     const added = addStep(text, name, step)
-    return back ? linked(added, loose!.step, back.index, back.ref) : added
+    return back ? linkedTo(added, loose!.step, loose!.port, back) : added
   })
   const added = graph.value.steps.find(one => one.name === name)
   if (!added)
@@ -355,7 +356,7 @@ const offers = computed(() => {
   if (!after)
     return []
   const written = writtenAt(definition.value, after), source = sourceOf(after), step = source ? changed(source, written) : written
-  return offered(step, types.value.get(step.type ?? ''), frames.value)
+  return offered(step, types.value.get(step.type ?? ''), frames.value, source !== undefined)
 })
 
 /** @param path starts with `config`, `with`, or the name of another option */
@@ -368,13 +369,24 @@ const change = (at: string, path: Path, value: unknown) => edit(text => {
   return first === 'with' ? setWith(text, at, rest, value) : setOption(text, at, first as Option, value)
 })
 
-const setFrame = (at: string, id: string, isThere: boolean) => id === NON_FATAL ? change(at, [NON_FATAL], isThere || undefined) : change(at, ['with', id], isThere ? {} : undefined)
+function setFrame(at: string, id: string, isThere: boolean) {
+  const branch = branchOf(id)
+  if (branch !== undefined)
+    return edit(text => removeBranch(text, at, branch))
+  id === NON_FATAL ? change(at, [NON_FATAL], isThere || undefined) : change(at, ['with', id], isThere ? {} : undefined)
+}
 
 function putAround(id: string) {
-  const step = adding.value!.after!
+  const step = adding.value!.after!, takes = offers.value.find(frame => frame.id === id)?.takes
   adding.value = null
-  setFrame(step, id, true)
-  showFrame(step, id, true)
+  if (!takes) {
+    setFrame(step, id, true)
+    return showFrame(step, id, true)
+  }
+  const { type, onError } = definition.value.steps![step]!
+  const branch = freeName('failed', name => Object.hasOwn(onError ?? {}, name) || types.value.get(type!)!.outputs.some(output => output.name === name))
+  edit(text => addBranch(text, step, branch, takes))
+  showFrame(step, frameOf(branch), true)
 }
 
 function showFrame(step: string, id: string, isNew = false) {
@@ -398,16 +410,23 @@ function linked(text: string, step: string, index: number, ref: string) {
   return ref && input?.isSetting ? setSetting(next, step, [input.name], undefined) : next
 }
 
+/** @param input one of the step, or what decides on one of its failures */
+function linkedTo(text: string, step: string, input: string, ref: string) {
+  const branch = decidedBy(input)
+  if (branch !== undefined)
+    return setBranch(text, step, branch, { if: ref })
+  return linked(text, step, types.value.get(definition.value.steps![step]!.type!)!.inputs.findIndex(port => port.name === input), ref)
+}
+
 function connect(from: string, output: string, to: string, input: string) {
-  const outputs = types.value.get(definition.value.steps![from]!.type!)!.outputs
-  const index = types.value.get(definition.value.steps![to]!.type!)!.inputs.findIndex(port => port.name === input)
-  edit(text => linked(text, to, index, refOf(from, output, outputs)))
+  const outputs = types.value.get(definition.value.steps![from]!.type!)?.outputs ?? []
+  edit(text => linkedTo(text, to, input, refOf(from, output, outputs)))
 }
 
 function remove(steps: string[], links: LinkView[] = []) {
   const places = placesOf()
   edit(text => {
-    const unlinked = links.reduce((before, one) => link(before, one.to, Number(one.id.slice(one.to.length + 1)), ''), text)
+    const unlinked = links.reduce((before, one) => decidedBy(one.input) === undefined ? link(before, one.to, Number(one.id.slice(one.to.length + 1)), '') : linkedTo(before, one.to, one.input, ''), text)
     return steps.length ? removeSteps(unlinked, steps) : unlinked
   })
   /* The others don't jump to where they would be without them */
@@ -548,7 +567,7 @@ onBeforeUnmount(() => {
         <button v-if="endpoint?.endpoint.isOn" type="button" class="flow-schedule" :class="{ wrong: endpoint.problems.length }" :title="endpoint.problems.length ? `It can't be called: ${endpoint.problems.map(problem => problem.message).join(', ')}` : 'Programs can call this flow'" @click="runForm!.open('api')"><AppIcon name="api" />API</button>
 
         <RunForm ref="runForm" :inputs="checked.inputs" :values="inputs" :missing="missing" :why="whyNotRun" :turns="schedule?.schedule.isOn ? whenText(schedule.schedule.when) : 'disabled'" :api="endpoint?.endpoint.isOn ? 'enabled' : 'disabled'" :is-busy="!flow || isBusy" @set="(key, value) => inputs[key] = value" @run="start">
-          <button v-if="isActive && mayRun" type="button" class="btn-stop" :disabled="run.activation.value?.stopAskedAt !== null" title="Stop this run" @click="stop"><AppIcon name="stop" />{{ run.activation.value?.stopAskedAt ? 'Stopping' : 'Stop' }}</button>
+          <button v-if="isActive && mayRun" type="button" class="btn-stop" :title="run.activation.value?.stopAskedAt ? STOPS : 'Stop this run'" @click="stop"><AppIcon name="stop" />{{ run.activation.value?.stopAskedAt ? 'Stop now' : 'Stop' }}</button>
           <button v-if="going > 1 && mayRun" type="button" class="btn-stop" title="Stop all runs of this flow, including those waiting" @click="stopEach"><AppIcon name="stop" />Stop all {{ going }}</button>
           <template #schedule>
             <p v-if="isNew" class="setting-words">Save the flow first: scheduled runs use its last saved version.</p>
@@ -599,6 +618,7 @@ onBeforeUnmount(() => {
           <StepPanel
             v-if="selected.length === 1 && isThere(selected[0]!)" :key="current" :name="current" :source="isInside ? sourceOf(current) : undefined" :pace="run.paces.value[current]" @pace="pace(current, $event)" :definition="definition" :graph="graph" :types="types" :frames="frames" :shown="shown?.step === current ? shown : undefined" :connections="checked.connections" :run-inputs="[...checked.inputs, ...variables]" :problems="checked.problems" :is-editable="isReadable"
             @rename="rename(selected[0]!, $event)" @remove="remove(selected)" @unframe="setFrame(current, $event, false)" @frame="adding = { ...below($event), after: current, at: null, link: null, isAround: true }" @link="(input, ref) => edit(text => linked(text, selected[0]!, input, ref))"
+            @set-branch="(branch, takes) => edit(text => setBranch(text, current, branch, takes))" @rename-branch="(from, to) => edit(text => renameBranch(text, current, from, to))" @move-branch="(branch, by) => edit(text => moveBranch(text, current, branch, by))"
             @set="(path, value) => change(current, ['config', ...path], value)" @set-option="(option, value) => change(current, [option], value)" @set-with="(path, value) => change(current, ['with', ...path], value)"
             @pick="inner => inner ? pointOut(`${selected[0]}/${inner}`) : pick(selected[0]!)" @put-back="inner => edit(text => putBack(text, `${selected[0]}/${inner}`))"
           />
@@ -614,6 +634,7 @@ onBeforeUnmount(() => {
             <p class="setting-words"><b>Link steps.</b> Drag from the right side of a step to the left side of the next one. To remove a link, click it and press Delete.</p>
             <p class="setting-words"><b>Look inside a flow.</b> When a step is itself a flow, click its arrow to open it. What you change inside applies to this step only.</p>
             <p class="setting-words"><b>Wrap a step.</b> Right-click it, for example to add a retry. Click the frame to edit it, or press Delete to remove it.</p>
+            <p class="setting-words"><b>Do something with failures.</b> Wrap a step in “on error”, and drag from the right side of that frame to another step.</p>
             <p class="setting-words"><b>Select several steps.</b> Drag a box around them, or hold Cmd or Ctrl and click each one.</p>
             <p class="setting-words"><b>Copy steps.</b> Use Cmd or Ctrl with C, X and V, within a flow or between flows. Steps are copied as YAML.</p>
             <p class="setting-words"><b>Move around.</b> Scroll, or hold Space and drag. To zoom, pinch, or hold Cmd or Ctrl and scroll.</p>

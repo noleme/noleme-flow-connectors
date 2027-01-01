@@ -18,6 +18,7 @@ import com.noleme.flow.connect.module.internal.core.CoreModule;
 import com.noleme.flow.connect.module.internal.core.FlowInput;
 import com.noleme.flow.connect.module.internal.step.Arguments;
 import com.noleme.flow.connect.module.internal.step.StepClass;
+import com.noleme.flow.connect.module.item.Failed;
 import com.noleme.flow.io.output.Recipient;
 import com.noleme.flow.node.Node;
 
@@ -33,6 +34,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.SequencedMap;
 import java.util.Set;
+import java.util.TreeMap;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 import java.util.stream.IntStream;
@@ -65,6 +67,8 @@ final class MethodWriter
     /* Those of the steps that are flows, by the names of the steps */
     private final Map<String, Method> methods = new HashMap<>();
     private final Map<String, Given> given = new HashMap<>();
+    /* Those of the error branches, as they are linked: price.refused */
+    private final Map<String, Given> failures = new HashMap<>();
     private final List<Kept> kept = new ArrayList<>();
     private final List<String> before = new ArrayList<>();
     private final List<Problem> problems = new ArrayList<>();
@@ -217,10 +221,37 @@ final class MethodWriter
                     default -> {
                         var made = this.made(name, step);
                         this.keep(name, made, ends, _ -> made.access());
+                        if (hasBranches(step))
+                            this.writeBranches(name, step);
                     }
                 }
             }
         }
+    }
+
+    private static boolean hasBranches(ReadyStep ready)
+    {
+        return ready instanceof ReadyStep.OfModule<?, ?> step && !step.step().onError().isEmpty();
+    }
+
+    /** Each has a variable, and so does the step: they have to come right after it, and {@code nonFatal} after them. */
+    private void writeBranches(String name, ReadyStep.OfModule<?, ?> step)
+    {
+        var node = this.given.get(name).chain().write();
+        var failed = this.file.types().of(Failed.class);
+        var named = this.namedInputs(name);
+        var values = new JavaValues(this.file.types(), named);
+        step.step().onError().forEach((branch, takes) -> {
+            var condition = Optional.ofNullable(step.conditions().get(branch)).map(link -> this.source(link, false).chain().write() + ", " + this.file.types().name(Boolean.class) + ".TRUE::equals")
+                .or(() -> takes.type().map(type -> failed.text() + ".ofType(" + values.of(type, String.class, "onError." + branch + ".type") + ")"))
+                .or(() -> takes.matching().map(text -> failed.text() + ".matching(" + values.of(text, String.class, "onError." + branch + ".matching") + ")"))
+                .orElse("");
+            var variable = this.names.of(branch, "Of" + Names.ofClass(name));
+            this.say(name, "var " + variable + " = " + node + ".failures(" + condition + ").pipe(" + failed.text() + "::of);");
+            this.failures.put(name + "." + branch, new Given(Chain.of(variable), new TreeMap<>(Map.of(branch, new Output(failed, "")))));
+        });
+        if (step.step().nonFatal().orElse(false))
+            this.say(name, node + ".nonFatal();");
     }
 
     private boolean isLeftOut(String step)
@@ -342,7 +373,7 @@ final class MethodWriter
         for (var one : step.wrappings())
             made = made.with(".with(" + values.make(one.type().made(), one.settings(), "with." + one.name() + ".", () -> "null") + ")");
         named.requireAllWritten();
-        return isNonFatal ? made.with(".nonFatal()") : made;
+        return isNonFatal && !hasBranches(step) ? made.with(".nonFatal()") : made;
     }
 
     private String clientOf(ReadyStep.OfModule<?, ?> step)
@@ -355,7 +386,7 @@ final class MethodWriter
 
     private Source source(Link link, boolean isNonFatal)
     {
-        var step = this.given.get(link.step());
+        var step = this.failures.getOrDefault(link.step() + "." + link.output().name(), this.given.get(link.step()));
         var output = step.outputs().get(link.output().name());
         if (output == null)
             return new Source(step.chain(), JavaTypes.OBJECT, isNonFatal);
@@ -384,7 +415,7 @@ final class MethodWriter
             this.say(name, made.chain().write() + ";");
             return;
         }
-        if (own.isEmpty() && uses.size() == 1 && (uses.getFirst() || made.chain().calls().isEmpty()))
+        if (own.isEmpty() && !hasBranches(this.flow.steps().get(name)) && uses.size() == 1 && (uses.getFirst() || made.chain().calls().isEmpty()))
         {
             this.given.put(name, made);
             return;
@@ -399,8 +430,8 @@ final class MethodWriter
     private List<Boolean> usesOf(String name)
     {
         return this.flow.steps().entrySet().stream().flatMap(one -> switch (one.getValue()) {
-            case ReadyStep.OfModule<?, ?> step -> IntStream.range(0, step.links().size())
-                .filter(i -> step.links().get(i).step().equals(name))
+            case ReadyStep.OfModule<?, ?> step -> IntStream.range(0, step.needs().size())
+                .filter(i -> step.needs().get(i).step().equals(name))
                 .mapToObj(i -> i == 0 && !takesRecord(step) && this.isLeftOut(one.getKey()) == this.isLeftOut(name));
             case ReadyStep.OfFlow used -> used.linked().values().stream().filter(link -> link.step().equals(name) && !this.isValue(link)).map(_ -> false);
         }).toList();

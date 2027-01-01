@@ -1,4 +1,4 @@
-description: Sends the large orders by courier and the others by post, and continues when one can't be sent
+description: Sends the large orders by courier and the others by post. When no courier takes one, the dearest go by post, and the run continues without the others
 
 steps:
   how-many:
@@ -25,12 +25,29 @@ steps:
     type: flow.interrupt-if
     in: [orders, is-large]
 
-  # No courier goes to farid: the run goes on without these orders, and tells which
+  is-dear:
+    type: shop.is-over
+    in: orders
+    config: { amount: 16000 }
+
+  # No courier goes to farid. The run goes on without the orders that aren't dear, and tells which
   by-courier:
     type: shop.ship
     in: large
     config: { by: COURIER }
+    onError:
+      dear: { if: is-dear }
     nonFatal: true
+
+  # The order itself, only once it was refused
+  refused:
+    type: flow.wait-for
+    in: [large, by-courier.dear]
+
+  by-post-instead:
+    type: shop.ship
+    in: refused
+    config: { by: POST }
 
   by-post:
     type: shop.ship
@@ -38,9 +55,13 @@ steps:
     config: { by: POST }
 
   # Back together
+  large-shipped:
+    type: flow.or
+    in: [by-courier, by-post-instead]
+
   shipped:
     type: flow.or
-    in: [by-courier, by-post]
+    in: [large-shipped, by-post]
 
   # What neither took
   answer:

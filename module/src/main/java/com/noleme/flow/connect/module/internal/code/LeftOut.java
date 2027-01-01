@@ -30,7 +30,7 @@ final class LeftOut
         var steps = new LinkedHashMap<String, ReadyStep>();
         /* Each comes after those that it follows */
         flow.steps().forEach((name, ready) -> {
-            if (!ready.links().stream().allMatch(link -> isGiven(steps.get(link.step()), link)))
+            if (!ready.needs().stream().allMatch(link -> isGiven(steps.get(link.step()), link)))
                 return;
             switch (ready) {
                 case ReadyStep.OfModule<?, ?> step when classesOf(step).noneMatch(isOwn) -> steps.put(name, step);
@@ -86,7 +86,7 @@ final class LeftOut
     private static Stream<String> follow(CheckedFlow flow, String name)
     {
         return flow.steps().entrySet().stream()
-            .filter(one -> one.getValue().links().stream().anyMatch(link -> link.step().equals(name)))
+            .filter(one -> one.getValue().needs().stream().anyMatch(link -> link.step().equals(name)))
             .map(Map.Entry::getKey)
         ;
     }

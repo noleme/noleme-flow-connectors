@@ -3,6 +3,7 @@ package com.noleme.flow.playground.engine.activation;
 import com.noleme.flow.connect.module.FlowModule;
 import com.noleme.flow.connect.module.definition.FlowDefinition;
 import com.noleme.flow.connect.module.graph.FlowTypes;
+import com.noleme.flow.connect.module.run.Pace;
 import com.noleme.flow.playground.TestProperties;
 import com.noleme.flow.playground.engine.activation.Activation.Origin;
 import com.noleme.flow.playground.engine.activation.Activation.State;
@@ -66,6 +67,13 @@ class RunTest
           kept:     { type: flow.collect-all, in: slowly, config: { name: orders } }
         """;
 
+    private static final String RINGS = """
+        steps:
+          rings:    { type: com.acme.doors.rings }
+          slowly:   { type: flow.slow-down, in: rings, config: { each: %s } }
+          answered: { type: flow.collect-all, in: slowly, config: { name: answered } }
+        """;
+
     @BeforeEach
     void makeTheDatabase()
     {
@@ -95,7 +103,7 @@ class RunTest
         var detail = this.activations.detail(run.id()).orElseThrow();
         assertEquals(State.SUCCEEDED, detail.activation().state());
         assertEquals(10, detail.outcome().orElseThrow().at("/results/orders/value").size());
-        var told = this.activations.newsAfter(run.id(), 0).stream().map(ActivationStore.News::content).collect(Collectors.joining());
+        var told = this.toldBy(run);
         assertEquals(10, told.split("\"step\":\"told\"", -1).length - 1, told);
     }
 
@@ -157,12 +165,55 @@ class RunTest
         assertEquals(0, this.activations.newsAfter(early.id(), 0).size());
     }
 
+    @Test
+    void whatNeverEndsCompletesWhatItTook() throws Exception
+    {
+        var run = this.run(this.activations, RINGS.formatted("PT0.2S"), Map.of(), Duration.ofMinutes(1));
+        assertFalse(run.isEndless(), "nobody knows yet");
+        var follower = Thread.ofVirtual().start(run::follow);
+        this.await(() -> run.log().progress().given().containsKey("slowly"));
+        assertTrue(run.isEndless());
+        run.log().pace("rings", Pace.WAIT);
+        run.end(Reason.ASKED);
+        assertTrue(follower.join(Duration.ofSeconds(20)));
+
+        assertEquals(State.SUCCEEDED, this.stateOf(run));
+        int rang = run.log().progress().given().get("rings").values().iterator().next();
+        assertEquals(rang, this.outcomeOf(run).at("/results/answered/value").size());
+        assertTrue(this.toldBy(run).contains("Someone stopped this run: it completes what it already took"), this.toldBy(run));
+        assertFalse(run.log().pace("rings", Pace.WAIT), "nobody can hold it back any more");
+    }
+
+    @Test
+    void whatTakesTooLongToEndIsCut() throws Exception
+    {
+        var run = this.run(this.activations, RINGS.formatted("PT1M"), Map.of(), Duration.ofMinutes(1));
+        var follower = Thread.ofVirtual().start(run::follow);
+        this.await(() -> run.log().progress().given().containsKey("rings"));
+        run.end(Reason.ASKED);
+        assertFalse(follower.join(Duration.ofMillis(300)));
+        run.stop(Reason.ASKED);
+        assertTrue(follower.join(Duration.ofSeconds(20)));
+        assertEquals(State.STOPPED, this.stateOf(run));
+
+        /* It has nothing to complete */
+        var early = this.run(this.activations, RINGS.formatted("PT1M"), Map.of(), Duration.ofMinutes(1));
+        early.end(Reason.CHANGED);
+        early.follow();
+        assertEquals(State.STOPPED, this.stateOf(early));
+    }
+
     private Run run(ActivationStore store, int orders, Duration longest)
     {
-        var id = store.ask("orders", ORDERS, "{}", Origin.MANUAL, ZonedDateTime.now());
-        var flow = TYPES.check(FlowDefinition.ofYaml(ORDERS)).forRun(Map.of("orders", String.valueOf(orders)));
+        return this.run(store, ORDERS, Map.of("orders", String.valueOf(orders)), longest);
+    }
+
+    private Run run(ActivationStore store, String yaml, Map<String, String> inputs, Duration longest)
+    {
+        var id = store.ask("orders", yaml, "{}", Origin.MANUAL, ZonedDateTime.now());
+        var flow = TYPES.check(FlowDefinition.ofYaml(yaml)).forRun(inputs);
         assertEquals(List.of(), flow.problems());
-        var work = new Work(new Asked(id, "orders", Optional.empty(), ORDERS, "{}", Origin.MANUAL, ZonedDateTime.now()), () -> {
+        var work = new Work(new Asked(id, "orders", Optional.empty(), yaml, "{}", Origin.MANUAL, ZonedDateTime.now()), () -> {
             var connections = flow.connect(_ -> Optional.empty());
             return new Ready(flow, connections, connections);
         }, Optional.of(longest));
@@ -172,6 +223,11 @@ class RunTest
     private State stateOf(Run run)
     {
         return this.activations.find(run.id()).orElseThrow().state();
+    }
+
+    private String toldBy(Run run)
+    {
+        return this.activations.newsAfter(run.id(), 0).stream().map(ActivationStore.News::content).collect(Collectors.joining());
     }
 
     private JsonNode outcomeOf(Run run)

@@ -59,6 +59,22 @@ class KafkaSamplesTest
         assertEquals(0, this.broker.openConnections());
     }
 
+    @Test
+    void service() throws Exception
+    {
+        for (var order : List.of(A, C))
+        {
+            this.send(0, order);
+            try (var _ = KafkaSamples.service(connect(this.broker), this.producer)) {
+                while (!this.sent().contains(order.id()))
+                    Thread.sleep(5);
+            }
+            assertTrue(this.broker.isDone("orders"));
+            assertEquals(0, this.broker.openConnections());
+        }
+        assertEquals(List.of("1", "3"), this.sent());
+    }
+
     @ParameterizedTest @EnumSource
     void everyNight(Runner runner) throws Exception
     {

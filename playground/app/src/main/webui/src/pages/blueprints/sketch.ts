@@ -1,5 +1,5 @@
 import type { FlowDefinition, Place } from '@/domain/flow'
-import { refs, stepOf } from '@/pages/flow/model/edit'
+import { conditions, refs, stepOf } from '@/pages/flow/model/edit'
 import { arrange } from '@/pages/flow/model/layout'
 
 /** A flow as a few squares: no name, port nor setting. */
@@ -20,7 +20,7 @@ const LEAST = { width: 480, height: 150 }
 export function sketchOf(definition: FlowDefinition): Sketch {
   const steps = definition.steps ?? {}
   const names = Object.keys(steps)
-  const before = (name: string) => [...new Set(refs(steps[name]!).map(stepOf))].filter(from => Object.hasOwn(steps, from))
+  const before = (name: string) => [...new Set([...refs(steps[name]!), ...conditions(steps[name]!).map(([, ref]) => ref)].map(stepOf))].filter(from => Object.hasOwn(steps, from))
   const places = arrange(names, before, () => ({ width: SIDE, height: SIDE }), GAP)
 
   const links = names.flatMap(name => before(name).map(from => {

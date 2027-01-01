@@ -36,7 +36,7 @@ final class Changes
     private static Step changed(Step step, Change change)
     {
         var all = both(new Change(step.connection(), step.config(), step.maxParallelism(), step.nonFatal(), Optional.of(step.with()), step.inside()), change);
-        return new Step(step.type(), all.connection(), step.in(), all.config(), all.maxParallelism(), all.nonFatal(), all.with().orElse(Map.of()), all.inside());
+        return new Step(step.type(), all.connection(), step.in(), all.config(), all.maxParallelism(), all.nonFatal(), all.with().orElse(Map.of()), all.inside(), step.onError());
     }
 
     /** The later one wins. */

@@ -6,14 +6,15 @@ import MarkdownText from '@/components/MarkdownText.vue'
 import ModuleIcon from '@/components/ModuleIcon.vue'
 import NameField from '@/components/NameField.vue'
 import type { Pace } from '@/domain/activation'
-import type { FlowDefinition, Offered, Problem, Reachable, Step, StepType } from '@/domain/flow'
+import type { FlowDefinition, InputPort, Offered, Problem, Reachable, Step, StepType } from '@/domain/flow'
+import BranchFields from '@/pages/flow/components/BranchFields.vue'
 import PaceButtons from '@/pages/flow/components/PaceButtons.vue'
 import SettingField from '@/pages/flow/components/SettingField.vue'
-import { around, offered, type Frame } from '@/pages/flow/model/around'
+import { around, offered, type Frame, type FrameSet } from '@/pages/flow/model/around'
 import { changed, problemsOf, writtenAt } from '@/pages/flow/model/changes'
-import { refs, stepOf, whyNotNamed, type Option, type Path } from '@/pages/flow/model/edit'
+import { refs, stepOf, whyNotNamed, type Option, type Path, type Takes } from '@/pages/flow/model/edit'
 import { FAMILY_NAMES, familyOf, shortType } from '@/domain/families'
-import { comesAfter, fits, referencesOf } from '@/pages/flow/model/fits'
+import { comesAfter, fits, inputsOf, referencesOf } from '@/pages/flow/model/fits'
 import type { Graph } from '@/pages/flow/model/graph'
 import { pathOf, titleOf, toldOf } from '@/pages/flow/model/settings'
 
@@ -31,6 +32,9 @@ const emit = defineEmits<{
   setWith: [path: Path, value: unknown]
   frame: [event: MouseEvent]
   unframe: [id: string]
+  setBranch: [branch: string, takes: Takes]
+  renameBranch: [from: string, to: string]
+  moveBranch: [branch: string, by: -1 | 1]
   remove: []
   pick: [inner: string]
   putBack: [inner: string]
@@ -49,16 +53,19 @@ const inside = computed(() => Object.keys(step.value.inside ?? {}))
 const type = computed(() => props.types.get(step.value.type ?? ''))
 const mine = computed(() => problemsOf(props.problems, props.name))
 const own = computed(() => around(step.value, props.frames))
-const hasRoom = computed(() => offered(step.value, type.value, props.frames).length > 0)
+/* Where the failures of a step inside go is up to its flow */
+const isMine = ({ output }: FrameSet) => props.isEditable && !(props.source && output)
+/* In the order in which they are tried */
+const branches = computed(() => own.value.flatMap(one => one.output ?? []).toReversed())
+const taken = computed(() => Object.fromEntries([...branches.value, ...type.value?.outputs.map(output => output.name) ?? []].map(name => [name, true])))
+const hasRoom = computed(() => offered(step.value, type.value, props.frames, props.source !== undefined).length > 0)
+const isIn = (setting: string | null, frame: string) => setting === frame || setting?.startsWith(`${frame}.`) === true
 /* Those of a setting are next to it, if there is one of that name */
 const others = computed(() => mine.value.filter(({ setting }) => !setting
-  || !(Object.hasOwn(type.value?.settings.properties ?? {}, setting.split(/[.[]/)[0]!) || own.value.some(one => Object.keys(one.settings.properties ?? {}).some(name => setting.startsWith(pathOf(['with', one.id, name])))))))
+  || !(own.value.some(({ id, output }) => output && isIn(setting, id)) || Object.hasOwn(type.value?.settings.properties ?? {}, setting.split(/[.[]/)[0]!) || own.value.some(one => Object.keys(one.settings.properties ?? {}).some(name => setting.startsWith(pathOf(['with', one.id, name])))))))
 
-const inputs = computed(() => type.value?.inputs.map((input, index) => ({
-  ...input,
-  ref: refs(step.value)[index] ?? '',
-  offered: referencesOf(props.definition, props.types).filter(output => fits(output, input) && !comesAfter(props.graph, stepOf(output.ref), props.name)),
-})) ?? [])
+const offeredTo = (input: InputPort) => referencesOf(props.definition, props.types).filter(output => fits(output, input) && !comesAfter(props.graph, stepOf(output.ref), props.name))
+const inputs = computed(() => type.value?.inputs.map((input, index) => ({ ...input, ref: refs(step.value)[index] ?? '', offered: offeredTo(input) })) ?? [])
 
 /* An input can't take another, nor a variable */
 const offeredInputs = computed(() => type.value?.kind === 'input' ? [] : props.runInputs)
@@ -150,7 +157,7 @@ function rename(to: string) {
 
     <template v-if="own.length || hasRoom">
       <h3 v-if="own.length">Wrapped in</h3>
-      <div v-for="one in own" :key="one.id" ref="cards" class="setting" :data-frame="one.id">
+      <div v-for="one in own" :key="one.output ? `branch ${branches.indexOf(one.output)}` : one.id" ref="cards" class="setting" :data-frame="one.id">
         <fieldset :class="{ shown: shown?.id === one.id }">
           <legend><ModuleIcon :path="one.pictogram" />{{ one.name }}</legend>
           <p class="setting-words"><MarkdownText :text="one.description" is-line /></p>
@@ -158,7 +165,11 @@ function rename(to: string) {
             v-for="(setting, key) in one.settings.properties" :key="key" :path="['with', one.id, String(key)]" :schema="setting" :value="one.set[key]"
             :is-required="one.settings.required?.includes(String(key)) ?? false" :problems="mine" :is-editable="isEditable" :inputs="offeredInputs" @set="(path, value) => emit('setWith', path.slice(1), value)"
           />
-          <button type="button" class="btn-small" :disabled="!isEditable" :aria-label="`Remove ${one.name}`" @click="emit('unframe', one.id)"><AppIcon name="remove" />Remove</button>
+          <BranchFields
+            v-if="one.output" :name="one.output" :takes="one.set" :all="branches" :taken="taken" :offered="one.input ? offeredTo(inputsOf(undefined, [one])[0]!) : []" :problems="mine" :is-editable="isMine(one)"
+            @rename="emit('renameBranch', one.output, $event)" @set="emit('setBranch', one.output, $event)" @move="emit('moveBranch', one.output, $event)"
+          />
+          <button type="button" class="btn-small" :disabled="!isMine(one)" :aria-label="`Remove ${one.output ?? one.name}`" @click="emit('unframe', one.id)"><AppIcon name="remove" />Remove</button>
         </fieldset>
       </div>
       <button v-if="hasRoom" type="button" class="btn-small" :disabled="!isEditable" title="For example, retry it or continue when it fails" @click="emit('frame', $event)"><AppIcon name="add" />Wrap it</button>

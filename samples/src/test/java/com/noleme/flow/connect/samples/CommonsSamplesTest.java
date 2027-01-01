@@ -152,6 +152,7 @@ class CommonsSamplesTest
         var totals = CommonsSamples.refusedLines(orders, refused);
         assertEquals(TOTALS, runner.run(totals).get(totals));
         assertTrue(Files.readString(refused).startsWith("{oops\n# "), Files.readString(refused));
+        assertEquals(2, Files.list(this.dir).count());
     }
 
     @ParameterizedTest @EnumSource

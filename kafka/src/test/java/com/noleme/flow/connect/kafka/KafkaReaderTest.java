@@ -4,6 +4,7 @@ import com.noleme.flow.Flow;
 import com.noleme.flow.Window;
 import com.noleme.flow.actor.extractor.Extractor;
 import com.noleme.flow.actor.generator.Next;
+import com.noleme.flow.actor.loader.Loader;
 import com.noleme.flow.compiler.RunException;
 import com.noleme.flow.connect.support.Broker;
 import com.noleme.flow.connect.support.Runner;
@@ -302,6 +303,39 @@ class KafkaReaderTest
         assertEquals(0, this.broker.committed("b"));
     }
 
+    /* An interruption would cut what is being written, and the next run would write it again */
+    @ParameterizedTest @EnumSource
+    void aRunThatIsEndedFinishesWhatItTook(Runner runner) throws Exception
+    {
+        for (int i = 0; i < 60; i++)
+            this.broker.send("a", i % 2, "" + i);
+        var begun = new CopyOnWriteArrayList<String>();
+        Loader<ConsumerRecord<byte[], byte[]>> slowly = record -> {
+            begun.add(new String(record.value()));
+            Thread.sleep(10);
+            this.write(record);
+        };
+        var run = runner.start(Flow.open(this.connect()).stream(FlowKafka.read("a")).setMaxParallelism(4).sink(slowly));
+        this.await(() -> begun.size() > 5);
+        assertTrue(run.end(Duration.ofSeconds(20)));
+        assertEquals(Set.copyOf(begun), Set.copyOf(this.written));
+        assertTrue(this.written.size() < 60);
+        assertEquals(0, this.broker.openConnections());
+
+        runner.run(Flow.open(this.connect()).stream(FlowKafka.readAvailable("a")).setMaxParallelism(4).sink(slowly));
+        assertEquals(IntStream.range(0, 60).mapToObj(String::valueOf).sorted().toList(), this.written.stream().sorted().toList());
+    }
+
+    @ParameterizedTest @EnumSource
+    void aQuietTopicEndsAtOnce(Runner runner) throws Exception
+    {
+        this.broker.send("b", 0, "b0");
+        var run = runner.start(Flow.open(this.connect()).stream(FlowKafka.read("b")).sink(this::write));
+        this.await(() -> !this.written.isEmpty());
+        assertTrue(run.end(Duration.ofSeconds(20)));
+        assertEquals(List.of("b0"), this.written);
+    }
+
     @ParameterizedTest @EnumSource
     void aTopicThatDoesntExist(Runner runner)
     {
@@ -345,6 +379,16 @@ class KafkaReaderTest
     }
 
     /* These flows never end: they are interrupted, as an application that is told to stop does */
+    private void await(BooleanSupplier isThere) throws InterruptedException
+    {
+        long start = System.nanoTime();
+        while (!isThere.getAsBoolean())
+        {
+            assertTrue(System.nanoTime() - start < Duration.ofSeconds(20).toNanos(), () -> "it didn't get there, written " + this.written);
+            Thread.sleep(5);
+        }
+    }
+
     private void runUntil(Runner runner, BooleanSupplier done, Node... nodes) throws Exception
     {
         var failure = new AtomicReference<Exception>();

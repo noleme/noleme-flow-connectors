@@ -1,6 +1,6 @@
 description: >-
   Lists the datasets that were just published on data.gouv.fr. It reads the site's feed, skips the datasets it has already seen and opens
-  the page of each new one. The first run opens about 50 pages and takes up to a minute
+  the page of each new one. The first run opens about 50 pages and takes up to a minute. The pages that can't be read are listed apart
 
 connections:
   data-gouv:
@@ -54,12 +54,13 @@ steps:
     in: each
     config: { field: link }
 
-  # One page every half second. One that can't be read doesn't stop the others
+  # One page every half second
   page:
     type: crawl.page
     in: link
     config: { pause: PT0.5S }
-    nonFatal: true
+    onError:
+      unread: {}
 
   about:
     type: crawl.extract
@@ -86,3 +87,8 @@ steps:
     type: flow.collect-all
     in: dataset
     config: { name: new-datasets }
+
+  not-read:
+    type: flow.collect-all
+    in: page.unread
+    config: { name: unread }

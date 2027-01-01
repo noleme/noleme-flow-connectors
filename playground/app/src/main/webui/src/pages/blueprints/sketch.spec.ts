@@ -10,6 +10,11 @@ describe('sketchOf', () => {
     expect(x + width / 2).toBe(90)
   })
 
+  it('puts a step after what decides on its failures', () => {
+    const { steps, links } = sketchOf({ steps: { a: { onError: { late: { if: 'b' } } }, b: {} } })
+    expect([steps.map(step => step.x), links.length]).toEqual([[70, 0], 1])
+  })
+
   it('makes room for a long flow', () => {
     const steps = Object.fromEntries(Array.from({ length: 12 }, (_, i) => [`s${i}`, { type: 'm.t', in: i ? [`s${i - 1}`] : [] }]))
     expect(Number(sketchOf({ steps }).viewBox.split(' ')[2])).toBe(12 * 40 + 11 * 30 + 40)

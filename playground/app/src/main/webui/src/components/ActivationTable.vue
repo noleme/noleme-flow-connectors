@@ -6,7 +6,7 @@ import InputsLine from '@/components/InputsLine.vue'
 import SortHeader from '@/components/SortHeader.vue'
 import StatePill from '@/components/StatePill.vue'
 import TablePages from '@/components/TablePages.vue'
-import { isOver, type Activation } from '@/domain/activation'
+import { isOver, STOPS, type Activation } from '@/domain/activation'
 import { listActivations, stopActivation, type RunFilter } from '@/services/api/activations'
 import { errorText } from '@/services/api/client'
 import type { Page } from '@/domain/page'
@@ -46,7 +46,7 @@ async function look() {
 
 /* Its refusal stays, when the next look finds nothing wrong */
 const { refused, attempt } = useAttempt()
-const stop = (id: string) => attempt(() => stopActivation(id))
+const stop = ({ id, stopAskedAt }: Activation) => attempt(() => stopActivation(id, stopAskedAt !== null))
 
 watch([page, pageSize], look)
 watch(() => JSON.stringify([props.of, sort.value]), () => {
@@ -74,7 +74,7 @@ onBeforeUnmount(() => {
           <td><RouterLink :to="{ path: `/flows/${one.flow}`, query: { run: one.id } }" class="table-link">{{ dateText(one.askedAt) }}</RouterLink> <span v-if="one.origin === 'CALL'" class="table-origin" title="Called by a program"><AppIcon name="api" /><span class="sr-only">called by a program</span></span><span v-else-if="one.origin !== 'MANUAL'" class="table-origin" title="Started by its schedule"><AppIcon name="clock" /><span class="sr-only">by its schedule</span></span></td>
           <td><InputsLine :inputs="one.inputs" /></td>
           <td>{{ lasted(one, now) }}</td>
-          <td class="table-action"><button v-if="!isOver(one.state) && mayRun" type="button" class="btn-danger" :disabled="one.stopAskedAt !== null" @click="stop(one.id)"><AppIcon name="stop" />{{ one.stopAskedAt ? 'Stopping' : 'Stop' }}</button></td>
+          <td class="table-action"><button v-if="!isOver(one.state) && mayRun" type="button" class="btn-danger" :title="one.stopAskedAt ? STOPS : undefined" @click="stop(one)"><AppIcon name="stop" />{{ one.stopAskedAt ? 'Stop now' : 'Stop' }}</button></td>
         </tr>
       </tbody>
     </table>

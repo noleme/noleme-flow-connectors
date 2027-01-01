@@ -29,6 +29,7 @@ Git ignores the last two. `application-dev.yaml.dist` is the template for `appli
 | `playground.scheduler.max-concurrent-runs` | how many of the runs that people start go on at the same time. The others wait for their turn |
 | `playground.scheduler.max-concurrent-scheduled-runs` | the same for the runs that schedules start. Limits saved under *Run limits* replace both settings |
 | `playground.scheduler.timeout` | the time limit of a run |
+| `playground.scheduler.end-timeout` | how long a flow that is always active has to complete what it took, once its schedule is changed, paused or removed: `30S` by default. It is stopped then |
 | `playground.history.max-runs` | how many runs are kept for each flow: 1,000 by default. Runs that people start, runs of its schedule and calls are counted separately |
 | `playground.history.cleaning-interval` | how often older runs are deleted: every 10 seconds by default |
 | `playground.scheduler.restart-delay`, `restart-max-delay` | how long a flow that is always active waits before it restarts. The wait doubles after each failure, up to the second setting |

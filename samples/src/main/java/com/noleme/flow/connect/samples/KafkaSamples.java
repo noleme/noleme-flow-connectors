@@ -1,5 +1,6 @@
 package com.noleme.flow.connect.samples;
 
+import com.noleme.flow.Concurrency;
 import com.noleme.flow.Flow;
 import com.noleme.flow.FlowOut;
 import com.noleme.flow.Watermarks;
@@ -75,6 +76,15 @@ final class KafkaSamples
             .pipe(order -> new ProducerRecord<>("large-orders", bytes(order.customer()), bytes(order.id())))
             .sink(FlowKafka.send(producer)) // an order is committed once this is done
         ;
+    }
+
+    /**
+     * The same flow in a service, which completes what it took when it stops.
+     */
+    static AutoCloseable service(Extractor<KafkaReader> kafka, Producer<byte[], byte[]> producer)
+    {
+        var run = Flow.createParallel(Concurrency.of(16), topicToTopic(kafka, producer)).start();
+        return () -> run.end(Duration.ofSeconds(20)); // what isn't done by then is interrupted, and read again at the next start
     }
 
     /**
